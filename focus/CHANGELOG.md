@@ -4,6 +4,10 @@ Semantic versioning: MAJOR.MINOR.PATCH. New features bump MINOR, fixes bump PATC
 The version lives in `focus/VERSION`; `build.sh` stamps it into the app. Releases are tagged `focus-vX.Y.Z`.
 New features are built on `focus/feat-<name>` branches, cut from `focus/main`.
 
+## 0.29.1 — 2026-11-28
+- **The search bar edits like any text box.** ⌘A selects everything, ⌘C copies, ⌘X cuts, ⌘V pastes, ⌘Z undoes and
+  ⇧⌘Z redoes. The bar has no Edit menu to carry them, so it now handles them itself.
+
 ## 0.29.0 — 2026-11-27
 - **Name a window from Super Smart Search: ⌘R.** On a tab or a window, ⌘R suggests a name to see at a glance what's
   in it — a short summary, then each tab: "PARADOX | Brand | Shop | Designer | Lockup | Colours | +2". Return gives

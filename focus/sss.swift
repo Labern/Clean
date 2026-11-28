@@ -998,7 +998,7 @@ struct SSSField: NSViewRepresentable {
         /// A search box is not prose: no autocorrect, no completions, no predictions changing what was typed.
         func plain(_ f: NSTextField, _ ink: NSColor) {
             guard let e = f.currentEditor() as? NSTextView else { return }
-            e.insertionPointColor = ink
+            e.insertionPointColor = ink; e.allowsUndo = true
             e.isAutomaticSpellingCorrectionEnabled = false; e.isAutomaticTextCompletionEnabled = false; e.isContinuousSpellCheckingEnabled = false
             e.isAutomaticTextReplacementEnabled = false; e.isAutomaticQuoteSubstitutionEnabled = false; e.isAutomaticDashSubstitutionEnabled = false
             if #available(macOS 14.0, *) { e.inlinePredictionType = .no }
@@ -1021,6 +1021,7 @@ struct SSSField: NSViewRepresentable {
                     return e
                 }
                 let composing = (f.currentEditor() as? NSTextView)?.hasMarkedText() == true
+                if !composing, let editor = f.currentEditor() as? NSTextView, Keys.edit(e, editor) { return nil }
                 switch code {
                 case kVK_Return, kVK_ANSI_KeypadEnter:
                     if composing { flog("SSS: Return finished a word being composed by the keyboard's input method; press it again to go"); return e }
@@ -1034,6 +1035,23 @@ struct SSSField: NSViewRepresentable {
                 default: return e
                 }
             }
+        }
+        /// The bar has no Edit menu to route ⌘A, ⌘C, ⌘V, ⌘X, ⌘Z and ⇧⌘Z, so it sends them to the text itself, as any text box would.
+        static func edit(_ e: NSEvent, _ editor: NSTextView) -> Bool {
+            let mods = e.modifierFlags.intersection([.command, .shift, .option, .control])
+            guard mods == .command || mods == [.command, .shift],
+                  let key = e.charactersIgnoringModifiers?.lowercased() else { return false }
+            let shift = mods.contains(.shift)
+            switch (key, shift) {
+            case ("a", false): editor.selectAll(nil)
+            case ("c", false): editor.copy(nil)
+            case ("x", false): editor.cut(nil)
+            case ("v", false): editor.pasteAsPlainText(nil)
+            case ("z", false): editor.undoManager?.undo()
+            case ("z", true): editor.undoManager?.redo()
+            default: return false
+            }
+            return true
         }
         func unwatch() { if let m = monitor { NSEvent.removeMonitor(m) }; monitor = nil }
         deinit { unwatch() }
@@ -1616,6 +1634,25 @@ func sssSelfTest() -> Int32 {
     nm.startNaming(); nm.query = "never"; nm.escape(); let cancelled = given.count == 1 && nm.naming == nil && nm.query == "lockup"
     check(227, "SSS: ⌘R names the chosen thing's window (Return gives it, Esc backs out)", lockupFirst && suggested == n1 && frozen && back && cancelled && given == ["7:Brand work"],
           "suggested “\(suggested)”; given \(given)")
+    // The bar's text keys, on a real text view in a real window (the clipboard is put back afterwards).
+    let kw = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 40), styleMask: [.titled], backing: .buffered, defer: true)
+    let tv = NSTextView(frame: kw.contentView!.bounds); tv.allowsUndo = true; kw.contentView!.addSubview(tv); kw.makeFirstResponder(tv)
+    func key(_ c: String, _ m: NSEvent.ModifierFlags = .command) -> Bool {
+        guard let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: m, timestamp: 0, windowNumber: kw.windowNumber, context: nil,
+                                       characters: c, charactersIgnoringModifiers: c, isARepeat: false, keyCode: 0) else { return false }
+        return SSSField.Keys.edit(e, tv)
+    }
+    let pb = NSPasteboard.general, saved = pb.string(forType: .string)
+    tv.insertText("paradox", replacementRange: NSRange(location: NSNotFound, length: 0)); tv.breakUndoCoalescing()
+    let selAll = key("a") && tv.selectedRange() == NSRange(location: 0, length: 7)
+    let copied = key("c") && pb.string(forType: .string) == "paradox"
+    tv.insertText("brand", replacementRange: tv.selectedRange()); tv.breakUndoCoalescing()
+    let undone = key("z") && tv.string != "brand", afterUndo = tv.string, redone = key("Z", [.command, .shift]) && tv.string == "brand"
+    let pasted = key("a") && key("v") && tv.string == "paradox"
+    let others = !key("r") && !key("a", [.command, .option])
+    pb.clearContents(); if let saved { pb.setString(saved, forType: .string) }
+    check(228, "SSS: ⌘A, ⌘C, ⌘V, ⌘Z and ⇧⌘Z work in the bar as in any text box", selAll && copied && undone && redone && pasted && others,
+          "select \(selAll), copy \(copied), undo \(undone) “\(afterUndo)”, redo \(redone), paste \(pasted), leaves others \(others)")
     SSSIndex.fixture = desk; SSSIndex.shared.refresh()
     let menuMark = SSSGlyph.image()
     check(217, "SSS: its mark draws for the menu", menuMark.isTemplate && menuMark.size.width > menuMark.size.height, "\(Int(menuMark.size.width)) × \(Int(menuMark.size.height))")
