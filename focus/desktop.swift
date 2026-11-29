@@ -403,6 +403,34 @@ final class DesktopModel: ObservableObject {
         }.resume()
     }
 
+    // — one app, restarted: quit normally (it saves), wait until it has gone, open it again. Flushes the memory an app
+    //   has grown into and no longer needs. Chrome comes back with its tabs.
+    @Published var restarting: Set<String> = []
+    func restart(_ id: String) {
+        let ws = NSWorkspace.shared
+        let apps = ws.runningApplications.filter { $0.bundleIdentifier == id && !$0.isTerminated }
+        guard !restarting.contains(id), id != Bundle.main.bundleIdentifier, let url = apps.first?.bundleURL else { return }
+        restarting.insert(id); flog("tool: restart \(id)")
+        apps.forEach { if !$0.terminate() { ferr(.quitRefused, "restart: macOS would not ask it to quit", ["id": id]) } }
+        let started = Date()
+        func check() {
+            if apps.allSatisfy(\.isTerminated) {
+                let c = NSWorkspace.OpenConfiguration(); c.activates = false
+                if id == "com.google.Chrome" { c.arguments = ["--restore-last-session", "--autoplay-policy=user-gesture-required"] }
+                ws.openApplication(at: url, configuration: c) { [weak self] _, err in
+                    if let err { ferr(.appOpenFailed, "restart: the app would not open again", ["id": id, "error": err.localizedDescription]) }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self?.restarting.remove(id); self?.refresh() }
+                }
+            } else if Date().timeIntervalSince(started) > 20 {         // waiting on a "Save changes?" prompt, or stuck
+                ferr(.quitTimedOut, "restart: still open after 20 s, so it was left as it is", ["id": id])
+                restarting.remove(id)
+            } else {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: check)
+            }
+        }
+        check()
+    }
+
     // — one app, from a right-click —
     func quit(_ id: String, force: Bool) {
         for a in NSWorkspace.shared.runningApplications where a.bundleIdentifier == id && !a.isTerminated { _ = force ? a.forceTerminate() : a.terminate() }
@@ -569,6 +597,8 @@ final class DesktopModel: ObservableObject {
 struct AppRowView: View {
     let app: DesktopModel.AppLine, icon: NSImage, mark: String, action: (() -> Void)?
     var quit: ((Bool) -> Void)? = nil                           // right-click: Quit / Force Quit this app (running apps only)
+    var restart: (() -> Void)? = nil                            // a Restart button, and Restart in the right-click menu
+    var restarting = false
     var hovered: ((Bool) -> Void)? = nil                        // tells the memory bar which app to light
     var lit = false                                             // lit from the memory bar
     @State private var hover = false
@@ -578,6 +608,14 @@ struct AppRowView: View {
             Text(app.name).font(Site.font(18, .medium)).foregroundColor(app.on ? Site.head : Site.muted)
             Spacer(minLength: 12)
             Text(app.note.isEmpty ? app.usage : app.note).font(Site.font(16)).foregroundColor(Site.muted).monospacedDigit()
+            if let restart {
+                Button { restart() } label: {
+                    Text(restarting ? "Restarting…" : "Restart").font(Site.font(14, .medium)).foregroundColor(Site.head)
+                        .padding(.horizontal, 10).frame(height: 26)
+                        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(Site.muted.opacity(0.6), lineWidth: 1))
+                        .contentShape(Rectangle())
+                }.buttonStyle(.plain).disabled(restarting).help("Quit \(app.name) and open it again, to give back memory it no longer needs.")
+            }
             Image(systemName: hover && action != nil ? (app.on ? "xmark.circle.fill" : "plus.circle") : mark)
                 .font(.system(size: 19)).foregroundColor(app.on ? Site.head : Site.muted).frame(width: 24)
         }
@@ -588,6 +626,7 @@ struct AppRowView: View {
         .onHover { hover = $0; hovered?($0) }
         .onTapGesture { action?() }
         .contextMenu {
+            if let restart { Button("Restart \(app.name)") { restart() } }
             if let quit {
                 Button("Quit \(app.name)") { quit(false) }
                 Button("Force Quit \(app.name)") { quit(true) }
@@ -2612,12 +2651,15 @@ struct ToolsPage: View {
             SectionLabel("Apps Using the Most Memory").padding(.horizontal, -14)
             let heavy = m.heavyApps, ram = Double(ProcessInfo.processInfo.physicalMemory)
             if heavy.isEmpty { Note("No app is using more than \(gb(DesktopModel.heavyBytes)) right now.") }
+            else { Note("Restart closes an app and opens it again, which gives back memory it has built up and no longer needs.") }
             ForEach(heavy) { app in
                 AppRowView(app: DesktopModel.AppLine(id: app.id, path: app.path, name: app.name,
                                                      usage: "\(app.usage) · \(Int((Double(app.bytes) / ram * 100).rounded()))% of memory",
                                                      on: true, note: ""),
                            icon: m.icon(app.path), mark: "memorychip", action: nil,
-                           quit: DesktopModel.gated ? nil : { m.quit(app.id, force: $0) }).padding(.horizontal, -14)
+                           quit: DesktopModel.gated ? nil : { m.quit(app.id, force: $0) },
+                           restart: { if DesktopModel.gated { m.openUpgrade() } else { m.restart(app.id) } },
+                           restarting: m.restarting.contains(app.id)).padding(.horizontal, -14)
             }
         }
     }

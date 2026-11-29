@@ -4,6 +4,11 @@ Semantic versioning: MAJOR.MINOR.PATCH. New features bump MINOR, fixes bump PATC
 The version lives in `focus/VERSION`; `build.sh` stamps it into the app. Releases are tagged `focus-vX.Y.Z`.
 New features are built on `focus/feat-<name>` branches, cut from `focus/main`.
 
+## 0.30.0 — 2026-11-29
+- Tools ▸ Apps Using the Most Memory: a Restart button on each app (and Restart in any app row's right-click menu).
+  It quits the app normally, waits until it has gone, and opens it again, giving back memory it has built up and no
+  longer needs. Chrome comes back with its tabs. Pro. Failures carry codes (F102, F101, F202).
+
 ## 0.29.2 — 2026-11-29
 - Focus stays in the Dock and ⌘-Tab when its window is closed, so the window is always one ⌘-Tab away; switching to
   Focus with no window open opens it. Before, closing the window took Focus out of ⌘-Tab entirely.
