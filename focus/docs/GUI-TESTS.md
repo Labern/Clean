@@ -88,3 +88,5 @@ build and release over time, the click line animating, ⌘Q/⌘H in a live windo
     code, version, run and the Focus.log lines before it; a repeat inside 10 s is counted, not written; script errors
     map to their codes; `--diagnose` lists them. Crash capture is proved separately by `--selftest-crash DIR crash`
     then `--selftest-crash DIR check` (F902 with a stack, and F903). A SIGTERM (`--selftest-crash DIR wait`, kill, then `term-check`) must record nothing.
+38. **In ⌘-Tab by default:** with the window closed Focus stays in the Dock and ⌘-Tab unless Settings ▸ Hide from
+    ⌘-Tab is on (off on a new copy); with the window open it is always there.

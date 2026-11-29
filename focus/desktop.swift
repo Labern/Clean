@@ -2641,6 +2641,9 @@ struct SettingsPage: View {
             SettingLine(title: "Reopen windows as they were", note: "Asks macOS to bring each app's windows back when it reopens.") {
                 Choice(options: ["Off", "On"], selected: f.keepWindows ? 1 : 0) { i in m.act { f.keepWindows = i == 1 } }
             }
+            SettingLine(title: "Hide from ⌘-Tab", note: "When on, Focus leaves the Dock and ⌘-Tab while its window is closed. Reach it from the menu bar.") {
+                Choice(options: ["Off", "On"], selected: DesktopController.hideFromSwitcher ? 1 : 0) { i in m.act { DesktopController.hideFromSwitcher = i == 1 } }
+            }
             SettingLine(title: "Open at login", note: "") {
                 Choice(options: ["Off", "On"], selected: SMAppService.mainApp.status == .enabled ? 1 : 0) { i in
                     if (SMAppService.mainApp.status == .enabled) != (i == 1) { m.act { f.login() } }
@@ -2755,6 +2758,29 @@ final class DesktopController: NSObject, NSWindowDelegate, NSApplicationDelegate
     }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         focus.openDesktop(); return false                          // opened again while running: show the window
+    }
+    /// Settings ▸ Behaviour ▸ Hide from ⌘-Tab. Off by default: Focus is in the Dock and ⌘-Tab like any app, so the
+    /// window is always one ⌘-Tab away (his rule, 29 Nov 2026: "how the fuck else do I use the GUI?").
+    static var hideFromSwitcher: Bool {
+        get { UserDefaults.standard.bool(forKey: "hideFromSwitcher") }
+        set { UserDefaults.standard.set(newValue, forKey: "hideFromSwitcher"); desktop.applyPresence() }
+    }
+    static func policy(windowOpen: Bool, hidden: Bool) -> NSApplication.ActivationPolicy { windowOpen || !hidden ? .regular : .accessory }
+    /// In the Dock and ⌘-Tab unless he hid it; while the window is open it is always there.
+    func applyPresence() {
+        guard renderArgs.isEmpty, testSettingsName == nil else { return }
+        NSApp.setActivationPolicy(Self.policy(windowOpen: shown, hidden: Self.hideFromSwitcher))
+        if !shown && !Self.hideFromSwitcher { NSApp.applicationIconImage = siteLogo(512, grid: true) }
+    }
+    /// Switched to with ⌘-Tab (or the Dock) while no window is open: open it. Not when Focus came forward for its own
+    /// panels (Super Smart Search, the menu, a dialog): those are already on screen.
+    func applicationDidBecomeActive(_ n: Notification) {
+        guard !Self.hideFromSwitcher, !shown else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+            guard NSApp.isActive, !self.shown else { return }
+            let others = NSApp.windows.filter { $0.isVisible && !String(describing: type(of: $0)).contains("StatusBar") }
+            if others.isEmpty { focus.openDesktop() }
+        }
     }
     /// The week's sessions ran out (from the menu or a key): bring the window up on the out-of-sessions Upgrade page.
     func outOfSessions(_ f: Focus) { show(f); model?.openOutOfSessions() }
@@ -2921,7 +2947,7 @@ final class DesktopController: NSObject, NSWindowDelegate, NSApplicationDelegate
         if !Self.quitting { Self.wasOpen = false }                    // closed by the person (or ⌘⇧E / ⌘H), not by quitting
         model?.stop()
         NSApp.mainMenu = nil
-        NSApp.setActivationPolicy(.accessory)                    // back to the menu bar only
+        DispatchQueue.main.async { self.applyPresence() }        // stays in ⌘-Tab, unless hidden in Settings
     }
 }
 let desktop = DesktopController()
@@ -3545,6 +3571,15 @@ func guiSelfTest(only: Set<Int>?) -> Int32 {
     try? FileManager.default.removeItem(at: ErrorLog.dir); ErrorLog.dir = savedDir
     check(37, "Error codes", Set(codes).count == codes.count && undocumented.isEmpty && wellFormed && mapped && diag,
           "\(codes.count) codes, unique \(Set(codes).count == codes.count); undocumented \(undocumented); record well formed \(wellFormed) (\(recs.count) written); script errors mapped \(mapped); diagnose lists it \(diag)")
+
+    // 38. In ⌘-Tab by default: with the window closed Focus stays in the Dock and ⌘-Tab unless Hide from ⌘-Tab is on;
+    // with the window open it is always there; the setting is off on a new copy.
+    let hideWas = UserDefaults.standard.object(forKey: "hideFromSwitcher"); UserDefaults.standard.removeObject(forKey: "hideFromSwitcher")
+    let offByDefaultSw = !DesktopController.hideFromSwitcher
+    if let hideWas { UserDefaults.standard.set(hideWas, forKey: "hideFromSwitcher") }
+    let pol = DesktopController.policy(windowOpen: false, hidden: false) == .regular && DesktopController.policy(windowOpen: true, hidden: true) == .regular
+        && DesktopController.policy(windowOpen: false, hidden: true) == .accessory
+    check(38, "In ⌘-Tab by default", offByDefaultSw && pol, "hide off on a new copy \(offByDefaultSw); closed → regular, open+hidden → regular, closed+hidden → accessory \(pol)")
 
     print("gui: \(failures == 0 ? "all passed" : "\(failures) failed")")
     return Int32(failures)

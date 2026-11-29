@@ -4,6 +4,12 @@ Semantic versioning: MAJOR.MINOR.PATCH. New features bump MINOR, fixes bump PATC
 The version lives in `focus/VERSION`; `build.sh` stamps it into the app. Releases are tagged `focus-vX.Y.Z`.
 New features are built on `focus/feat-<name>` branches, cut from `focus/main`.
 
+## 0.29.2 — 2026-11-29
+- Focus stays in the Dock and ⌘-Tab when its window is closed, so the window is always one ⌘-Tab away; switching to
+  Focus with no window open opens it. Before, closing the window took Focus out of ⌘-Tab entirely.
+- Settings ▸ Behaviour ▸ Hide from ⌘-Tab: the old behaviour, as a choice. Off by default.
+- GUI check 38.
+
 ## 0.29.1 — 2026-11-28
 - **The search bar edits like any text box.** ⌘A selects everything, ⌘C copies, ⌘X cuts, ⌘V pastes, ⌘Z undoes and
   ⇧⌘Z redoes. The bar has no Edit menu to carry them, so it now handles them itself.

@@ -4173,6 +4173,7 @@ ErrorLog.start()                                                 // error codes:
 let focus = Focus()
 Scheduler.shared.start(focus)                                   // Schedule: blocks and timed modes, window or not
 desktop.adopt()                                                  // reopening Focus from Finder, Spotlight or the Dock opens its window
+desktop.applyPresence()                                          // in the Dock and ⌘-Tab from launch (Settings can hide it)
 // The window was open when Focus last stopped (an update restarts it): bring it back, as it was.
 if DesktopController.wasOpen && !CommandLine.arguments.contains("--open-desktop") {
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { focus.openDesktop() }
