@@ -349,7 +349,7 @@ THEMES = {
 }
 
 
-def code_html(text, theme_name, numbered):
+def code_html(text, theme_name, numbered, classes=False):
     """Code as coloured spans, VS Code style: line numbers, colour by role, coloured bracket pairs."""
     theme = THEMES[theme_name]
     palette = theme["palette"]
@@ -363,6 +363,8 @@ def code_html(text, theme_name, numbered):
     def gutter(n):
         if not numbered:
             return ""
+        if classes:
+            return f'<span class="ln">{str(n).rjust(width)}    </span>'
         return f'<span class="ln" style="color: {palette["lines"]}">{str(n).rjust(width)}    </span>'
 
     out.append(gutter(line_number))
@@ -384,13 +386,18 @@ def code_html(text, theme_name, numbered):
                 for c in piece:
                     if c in ")]}":
                         depth = max(0, depth - 1)
-                    if c in "()[]{}":
+                    if c in "()[]{}" and classes:
+                        out.append(f'<span class="br{depth % 3}">{html.escape(c)}</span>')
+                    elif c in "()[]{}":
                         colour = palette["brackets"][depth % 3]
                         out.append(f'<span style="color: {colour}">{html.escape(c)}</span>')
                     else:
                         out.append(html.escape(c))
                     if c in "([{":
                         depth += 1
+                continue
+            if classes:
+                out.append(f'<span class="r-{role}">{html.escape(piece)}</span>' if piece.strip() else html.escape(piece))
                 continue
             colour = palette.get(role, palette["text"])
             out.append(f'<span style="color: {colour}">{html.escape(piece)}</span>' if piece.strip()
@@ -436,7 +443,8 @@ h2 {{ font-family: {head_font}; font-weight: bold; font-size: 17pt; line-height:
 h3 {{ font-family: {head_font}; font-weight: bold; font-size: 13pt; line-height: 1.3; color: {t['heading']};
       margin: 14pt 0 4pt 0; }}
 .chapnum {{ font-family: {head_font}; font-size: 54pt; line-height: 1; color: {t['muted']}; margin: 10pt 0 4pt 0; }}
-.epigraph {{ font-style: italic; color: {t['muted']}; margin: 0 0 12pt 0; text-align: left; }}
+.epigraph {{ font-style: italic; color: {t['muted']}; margin: 0 0 4pt 0; text-align: left; }}
+.attrib {{ color: {t['muted']}; margin: 0 0 14pt 0; text-align: left; }}
 ul.toc {{ margin: 0 0 14pt 0; padding: 0 0 0 14pt; color: {t['muted']}; }}
 ul.toc li {{ margin: 0 0 2pt 0; }}
 pre {{ font-family: {code_font}; font-size: {t['code_size']}pt; line-height: {t['code_line_height']};
@@ -478,7 +486,7 @@ def page_body(number, items, theme_name, links, images, for_pdf, ids):
             ids["block"] = ids.get("block", 0) + 1
             n = ids["block"]
             vscode, clion = links.pop(0)
-            parts.append(f'<pre id="b{n}">{code_html(content, theme_name, numbered)}</pre>')
+            parts.append(f'<pre id="b{n}">{code_html(content, theme_name, numbered, classes=not for_pdf and theme_name != "emc")}</pre>')
             parts.append(f'<p class="open"><a id="v{n}" href="{vscode}">&#8599; VS Code</a>&#160;&#160;&#160;'
                          f'<a id="k{n}" href="{clion}">&#8599; CLion</a></p>')
             ids.setdefault("links", {})[f"v{n}"] = vscode
@@ -498,8 +506,12 @@ def page_body(number, items, theme_name, links, images, for_pdf, ids):
             parts.append(f'<p class="chapnum">{html.escape(content)}</p>')
         elif kind == "toc":
             toc.extend(content)
-        elif kind == "epigraph":
-            parts.append(f'<p class="epigraph">{segments_html(content, counter)}</p>')
+        elif kind.startswith(("epigraph", "attrib")):
+            base, _, where = kind.partition(":")
+            style = ("text-align: center" if where == "c" else
+                     f"margin-left: {float(where) * 100:.1f}%" if where else "")
+            parts.append(f'<p class="{base}"{f" style={chr(34)}{style}{chr(34)}" if style else ""}>'
+                         f'{segments_html(content, counter).replace(chr(0x2028), "<br/>")}</p>')
         elif kind in ("h1", "h2", "h3"):
             ids["head"] = ids.get("head", 0) + 1
             title = "".join(t for t, _ in content).strip()
@@ -580,6 +592,20 @@ def page_items(page, rows, blocks, figures, body_size):
 
     bullet = [False]
     bullet_x = [0.0]
+    prose = [r for r in rows if not r["is_code"]] or rows
+    col_left = min((r["x0"] for r in prose), default=0)
+    col_right = max(max((r["visible"][-1]["x1"] for r in prose), default=0), page.rect.width - col_left)
+    col_width = max(col_right - col_left, 1)
+
+    def placed(kind, row):
+        """Where the line sits in the original column: left, centred, or set in from the left by a share of the width."""
+        indent = row["x0"] - col_left
+        gap = col_right - row["visible"][-1]["x1"]
+        if indent < col_width * 0.06:
+            return kind
+        if abs(indent - gap) < col_width * 0.06:
+            return kind + ":c"
+        return f"{kind}:{indent / col_width:.3f}"
 
     def flush():
         if paragraph:
@@ -656,11 +682,15 @@ def page_items(page, rows, blocks, figures, body_size):
             after_title = level == "h1"
             last_base = None
             continue
+        if after_title and items and items[-1][0].startswith("epigraph") and text.lstrip().startswith(("–", "—", "-", "―")):
+            items.append((placed("attrib", row), segments))  # the quote's author, where the book puts it
+            after_title = False
+            continue
         if after_title and all(k == "em" or not t.strip() for t, k in segments):
-            if items and items[-1][0] == "epigraph" and not text.startswith(("–", "—", "-")):
-                items[-1] = ("epigraph", items[-1][1] + [(" ", "text")] + segments)
+            if items and items[-1][0].startswith("epigraph"):
+                items[-1] = (items[-1][0], items[-1][1] + [("\u2028", "text")] + segments)  # keep the book's line break
             else:
-                items.append(("epigraph", segments))
+                items.append((placed("epigraph", row), segments))
             continue
         after_title = False
         if last_base is not None and row["base"] - last_base > row["size"] * 1.9:
@@ -768,69 +798,151 @@ def render_pdf(book, pages, theme_name, fonts, figure_images, path):
     doc.save(path, garbage=3, deflate=True)
 
 
+def mark_svg():
+    """The *Parser++; mark for the reading bar, with its word in the page's text colour."""
+    path = os.path.join(os.path.dirname(os.path.realpath(__file__)), "logo", "parserpp-mark-dark.svg")
+    if not os.path.exists(path):
+        return '<span style="font: italic 22px Georgia, serif">*Parser++;</span>'
+    svg = open(path, encoding="utf-8").read()
+    svg = re.sub(r'<rect width="100%" height="100%"[^>]*/>', "", svg)
+    svg = re.sub(r'(<svg[^>]*?) width="\d+" height="\d+"', r'\1', svg, count=1)
+    return svg.replace("#F0F6FC", "currentColor").replace("#E6EDF3", "currentColor")
+
+
+CODE_VARS = {"keyword": "k", "type": "t", "function": "f", "variable": "v", "string": "s", "number": "n",
+             "comment": "c", "operator": "o", "preprocessor": "pp", "text": "x"}
+
+
+def theme_vars(t):
+    p = t["palette"]
+    out = [f"--bg:{t['page'] or '#FFFFFF'}", f"--text:{t['text']}", f"--muted:{t['muted']}", f"--head:{t['heading']}",
+           f"--box:{t['box']}", f"--line:{t['box_line']}", f"--inline:{t['inline_bg']}", f"--pill:{t['pill']}",
+           f"--pilltext:{t['pill_text']}", f"--ln:{p['lines']}"]
+    out += [f"--{v}:{p[role]}" for role, v in CODE_VARS.items()]
+    out += [f"--b{i}:{c}" for i, c in enumerate(p["brackets"])]
+    return ";".join(out)
+
+
 def write_html(pages, path, title, theme_name, fonts, figure_images):
+    """One page to read on any screen: the book's page numbers, a bar that follows you, adjustable type, light or dark."""
     t = THEMES[theme_name]
+    emc = theme_name == "emc"
     css = font_face_css(fonts, inline=True) + "\n" + style_css(theme_name, False)
     images = {k: ("data:image/png;base64," + base64.b64encode(v[0]).decode(), v[1])
               for k, v in figure_images.items()}
-    parts = []
-    ids = {}
+    parts, ids = [], {}
     for index, number, items, links, _paths in pages:
-        parts.append(f'<div class="page" id="p{html.escape(number)}">Page {html.escape(number)}</div>')
+        parts.append(f'<div class="page" id="p{html.escape(number)}" data-page="{html.escape(number)}">{html.escape(number)}</div>')
         parts.append(page_body(number, items, theme_name, list(links), images, False, ids))
-    page_bg = t["page"] or "#FFFFFF"
-    box_line = f"border: 1px solid {t['box_line']};" if t["box_line"] else ""
+    roles = "".join(f".r-{role}{{color:var(--{v})}}" for role, v in CODE_VARS.items())
+    start = "dark" if theme_name == "dark" else "light"
     page_html = f"""<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="en" data-theme="{start}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(title)}</title>
 <style>
 {css}
-html {{ background: {page_bg}; }}
-body {{ max-width: 44rem; margin: 0 auto; padding: 1rem 1.2rem; font-size: 18px; background: {page_bg}; }}
-pre {{ overflow-x: auto; font-size: 14px; {box_line} }}
-.open a {{ background: {t['pill']}; padding: 3px 8px; border-radius: 10px; font-size: 11px; }}
-.page {{ position: sticky; top: 3rem; background: {page_bg}; color: {t['muted']}; font: 600 .8rem -apple-system, sans-serif;
-         border-top: 1px solid {t['box_line'] or '#ddd'}; margin-top: 1.5rem; padding: .3rem 0; scroll-margin-top: 3.2rem; }}
-.bar {{ position: sticky; top: 0; z-index: 2; background: {page_bg}; display: flex; gap: .5rem; align-items: center;
-        padding: .5rem 0; border-bottom: 1px solid {t['box_line'] or '#ddd'}; font-family: -apple-system, sans-serif; }}
-.bar input {{ width: 5rem; font-size: 1rem; padding: .3rem; }} .bar button {{ font-size: .95rem; padding: .35rem .7rem; }}
-.ln {{ user-select: none; -webkit-user-select: none; }}
-pre[contenteditable] {{ outline: none; caret-color: {t['text']}; }}
-pre[contenteditable]:focus {{ box-shadow: 0 0 0 2px {t['box_line'] or '#999'}; }}
-.open button {{ font: 11px Code, Menlo, monospace; background: {t['pill']}; color: {t['pill_text']}; border: 0;
-               padding: 3px 8px; border-radius: 10px; margin-left: 6px; cursor: pointer; }}
-body.code-only p:not(.open), body.code-only h1, body.code-only h2, body.code-only h3, body.code-only img,
-body.code-only ul {{ display: none; }}
-img {{ max-width: 100%; }}
+:root{{{theme_vars(THEMES['light'])};--fs:20px;--lh:1.6}}
+[data-theme=dark]{{{theme_vars(THEMES['dark'])}}}
+{'' if emc else roles + '.br0{color:var(--b0)}.br1{color:var(--b1)}.br2{color:var(--b2)}.ln{color:var(--ln)}'}
+html{{background:var(--bg)}}
+body{{max-width:44rem;margin:0 auto;padding:0 1.2rem 4rem;background:var(--bg);color:var(--text);
+     font-size:var(--fs);line-height:var(--lh)}}
+{'' if emc else 'h1,h2,h3{color:var(--head)} pre{background:var(--box);border:1px solid var(--line)} code{background:var(--inline);color:var(--text)} .open a,.open button{background:var(--pill);color:var(--pilltext)} table.tocl a{color:var(--text)}'}
+pre{{overflow-x:auto;font-size:calc(var(--fs) * .78);line-height:1.6}}
+code{{font-size:.86em}}
+p,li{{font-size:var(--fs);line-height:var(--lh)}}
+.page{{color:var(--muted);font:600 .75rem -apple-system,sans-serif;text-align:right;border-top:1px solid var(--line,#ddd);
+       margin-top:1.6rem;padding:.3rem 0;scroll-margin-top:5.5rem}}
+.bar{{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line,#ddd);
+      margin:0 -1.2rem 1rem;padding:.55rem 1.2rem;display:flex;flex-wrap:wrap;align-items:center;gap:.45rem .7rem;
+      font:500 13px/1.2 -apple-system,'Helvetica Neue',sans-serif;color:var(--muted)}}
+.bar a.home{{color:var(--text);display:flex;align-items:center}}
+.bar a.home svg{{height:24px;width:auto;display:block}}
+.bar .crumbs{{display:flex;align-items:center;gap:.4rem;min-width:0;flex:1 1 12rem}}
+.bar .crumbs b{{color:var(--text);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:14rem}}
+.bar .crumbs span{{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:16rem}}
+.bar input{{font:inherit;color:var(--text);background:var(--box,#f3f3f3);border:1px solid var(--line,#ddd);border-radius:6px;
+           padding:.25rem .45rem}}
+.bar input[name=n]{{width:3.6rem}} .bar input[type=search]{{width:7rem}}
+.bar input[type=range]{{width:4rem;padding:0;accent-color:var(--muted)}}
+.bar button{{font:inherit;color:var(--text);background:var(--box,#f3f3f3);border:1px solid var(--line,#ddd);border-radius:6px;
+            padding:.25rem .6rem;cursor:pointer}}
+.bar label{{display:flex;align-items:center;gap:.3rem}}
+.bar .sep{{opacity:.5}}
+.hit{{outline:3px solid #d29922;outline-offset:3px;border-radius:3px}}
+.ln{{user-select:none;-webkit-user-select:none}}
+pre[contenteditable]{{outline:none}} pre[contenteditable]:focus{{box-shadow:0 0 0 2px var(--line)}}
+.open button{{font:11px Code,Menlo,monospace;border:0;padding:3px 8px;border-radius:10px;margin-left:6px;cursor:pointer}}
+img{{max-width:100%}}
 </style></head><body>
 <div class="bar">
-  <form onsubmit="var e=document.getElementById('p'+this.n.value); if(e) e.scrollIntoView(); return false;">
-    <input name="n" placeholder="Page" inputmode="numeric"> <button>Go</button>
-  </form>
-  <button onclick="document.body.classList.toggle('code-only'); this.textContent =
-    document.body.classList.contains('code-only') ? 'Show text' : 'Code only';">Code only</button>
+  <a class="home" href="https://paradoxica.co.uk" aria-label="Parser, by ★★★★★ × PARADOX">{mark_svg()}</a>
+  <div class="crumbs"><b>{html.escape(title)}</b><span class="sep">/</span><span id="chap"></span><span class="sep" id="chapsep">/</span>
+    <form id="go" style="display:flex;gap:.3rem;align-items:center">Page <input name="n" inputmode="text" aria-label="Go to page"><button>Go</button></form>
+  </div>
+  <input type="search" id="find" placeholder="Search" aria-label="Search">
+  <label>Aa <input type="range" id="fs" min="15" max="28" step="1" value="20" aria-label="Font size"></label>
+  <label>&#8597; <input type="range" id="lh" min="1.2" max="2.2" step="0.05" value="1.6" aria-label="Line height"></label>
+  {'' if emc else '<button id="theme" aria-label="Light or dark">Dark</button>'}
 </div>
 {chr(10).join(parts)}
 <script>
-// Every code example can be edited in place; edits are kept in this browser. Copy and Save leave the line numbers out.
-const code = pre => {{ const c = pre.cloneNode(true); c.querySelectorAll('.ln').forEach(n => n.remove()); return c.textContent; }};
+const root = document.documentElement;
 const store = (() => {{ try {{ localStorage.setItem('_p', '1'); return localStorage; }} catch (e) {{ return null; }} }})();
+const get = (k, d) => (store && store.getItem('parser:' + k)) || d, put = (k, v) => store && store.setItem('parser:' + k, v);
+// type size, line height and theme, remembered
+const fs = document.getElementById('fs'), lh = document.getElementById('lh'), th = document.getElementById('theme');
+const apply = () => {{ root.style.setProperty('--fs', fs.value + 'px'); root.style.setProperty('--lh', lh.value); }};
+fs.value = get('fs', fs.value); lh.value = get('lh', lh.value); apply();
+fs.oninput = () => {{ apply(); put('fs', fs.value); }}; lh.oninput = () => {{ apply(); put('lh', lh.value); }};
+if (th) {{
+  const setTheme = m => {{ root.dataset.theme = m; th.textContent = m === 'dark' ? 'Light' : 'Dark'; }};
+  setTheme(get('theme', root.dataset.theme));
+  th.onclick = () => {{ const m = root.dataset.theme === 'dark' ? 'light' : 'dark'; setTheme(m); put('theme', m); }};
+}}
+// chapter and page follow the scroll
+const marks = [...document.querySelectorAll('.page')], chapters = [...document.querySelectorAll('h1')];
+const go = document.getElementById('go'), chap = document.getElementById('chap');
+const track = () => {{
+  const y = window.scrollY + 90;
+  let page = marks[0], ch = null;
+  for (const m of marks) {{ if (m.offsetTop <= y) page = m; else break; }}
+  for (const h of chapters) {{ if (h.offsetTop <= y) ch = h; else break; }}
+  if (page && document.activeElement !== go.n) go.n.value = page.dataset.page;
+  chap.textContent = ch ? ch.textContent : ''; chap.hidden = document.getElementById('chapsep').hidden = !ch;
+}};
+addEventListener('scroll', track, {{ passive: true }}); track();
+go.onsubmit = e => {{ e.preventDefault(); const el = document.getElementById('p' + go.n.value.trim().toLowerCase()) ||
+  document.getElementById('p' + go.n.value.trim()); if (el) el.scrollIntoView(); go.n.blur(); }};
+// search: Enter jumps to the next match below where you are
+const find = document.getElementById('find');
+const blocks = () => [...document.querySelectorAll('h1,h2,h3,p,li,pre,td')].filter(el => !el.closest('.bar'));
+find.onkeydown = e => {{
+  if (e.key !== 'Enter') return;
+  const q = find.value.trim().toLowerCase(); if (!q) return;
+  const all = blocks(), y = window.scrollY + 100;
+  const next = all.find(el => el.getBoundingClientRect().top + window.scrollY > y + 4 && el.textContent.toLowerCase().includes(q))
+            || all.find(el => el.textContent.toLowerCase().includes(q));
+  document.querySelectorAll('.hit').forEach(el => el.classList.remove('hit'));
+  if (next) {{ next.classList.add('hit'); next.scrollIntoView({{ block: 'center' }}); }}
+}};
+// every code example can be edited in place; Copy and Save leave the line numbers out
+const code = pre => {{ const c = pre.cloneNode(true); c.querySelectorAll('.ln').forEach(n => n.remove()); return c.textContent; }};
 document.querySelectorAll('pre[id]').forEach(pre => {{
   pre.contentEditable = 'true'; pre.spellcheck = false;
-  const key = 'parser:' + document.title + ':' + pre.id;
-  if (store && store.getItem(key)) pre.innerHTML = store.getItem(key);
+  const key = 'code:' + document.title + ':' + pre.id;
+  const kept = get(key, ''); if (kept) pre.innerHTML = kept;
   pre.querySelectorAll('.ln').forEach(n => n.contentEditable = 'false');
-  pre.addEventListener('input', () => {{ if (store) store.setItem(key, pre.innerHTML); }});
-  const bar = pre.nextElementSibling;
-  if (!bar) return;
+  pre.addEventListener('input', () => put(key, pre.innerHTML));
+  const bar = pre.nextElementSibling; if (!bar) return;
   const copy = document.createElement('button'); copy.textContent = 'Copy';
   copy.onclick = () => navigator.clipboard.writeText(code(pre)).then(() => {{ copy.textContent = 'Copied'; setTimeout(() => copy.textContent = 'Copy', 1200); }});
   const save = document.createElement('button'); save.textContent = 'Save .cpp';
   save.onclick = () => {{ const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([code(pre)], {{ type: 'text/plain' }}));
     a.download = pre.id + '.cpp'; a.click(); }};
   const reset = document.createElement('button'); reset.textContent = 'Reset';
-  reset.onclick = () => {{ if (store) store.removeItem(key); location.reload(); }};
+  reset.onclick = () => {{ if (store) store.removeItem('parser:' + key); location.reload(); }};
   bar.append(copy, save, reset);
 }});
 </script>
@@ -858,7 +970,9 @@ def write_markdown(pages, path):
             else:
                 text = "".join(f"`{t}`" if k == "code" else (f"*{t.strip()}* " if k == "em" else t)
                                for t, k in content).strip()
-                out.append({"h1": "# ", "h2": "## ", "h3": "### ", "li": "- "}.get(kind, "") + text + "\n")
+                text = text.replace("\u2028", " ")
+                prefix = "> " if kind.startswith(("epigraph", "attrib")) else ""
+                out.append(prefix + {"h1": "# ", "h2": "## ", "h3": "### ", "li": "- "}.get(kind, "") + text + "\n")
     with open(path, "w", encoding="utf-8") as f:
         f.write("\n".join(out))
 
