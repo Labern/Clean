@@ -42,6 +42,7 @@ Parser/
 | `--emc EMC.pdf` | add the Effective Modern C++ style, using the fonts from your own copy |
 | `--no-html` | PDFs only |
 | `--open` | open the folder when done |
+| `--email you@example.com` | send the finished PDFs and HTML pages to yourself with Mail, to read anywhere |
 | `--detect colour\|font` | how code is recognised (default: blue text or a typewriter font) |
 
 ## How it works

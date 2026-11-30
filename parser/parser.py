@@ -212,7 +212,7 @@ CLANG_STYLE = ("{BasedOnStyle: LLVM, IndentWidth: 4, ColumnLimit: 64, BreakBefor
                "AllowShortFunctionsOnASingleLine: All, AllowShortBlocksOnASingleLine: Always, "
                "AlignTrailingComments: true, SpacesBeforeTrailingComments: 2, ReflowComments: true, "
                "PointerAlignment: Left, AccessModifierOffset: -4, "
-               "SortIncludes: Never, KeepEmptyLinesAtTheStartOfBlocks: true}")
+               "AlwaysBreakTemplateDeclarations: Yes, SortIncludes: Never, KeepEmptyLinesAtTheStartOfBlocks: true}")
 
 
 WRAP = 66  # characters that fit in a code panel beside the line numbers
@@ -843,6 +843,31 @@ def parse_pages(spec, count):
     return range(int(first) - 1, min(int(last or first), count))
 
 
+def email_files(address, subject, files):
+    """Send the editions with the Mac's Mail app, so one run can be read anywhere."""
+    files = [f for f in files if os.path.exists(f)]
+    q = lambda v: v.replace("\\", "\\\\").replace('"', '\\"')
+    attach = "\n".join(f'make new attachment with properties {{file name:(POSIX file "{q(f)}")}} at after the last paragraph'
+                       for f in files)
+    script = f'''tell application "Mail"
+  set m to make new outgoing message with properties {{subject:"{q(subject)}", content:"Your Parser editions are attached." & return & return, visible:false}}
+  tell m
+    make new to recipient at end of to recipients with properties {{address:"{q(address)}"}}
+    tell content
+      {attach}
+    end tell
+  end tell
+  delay 2
+  send m
+end tell'''
+    if not shutil.which("osascript"):
+        print("Emailing needs a Mac with Mail set up; skipped.")
+        return
+    result = subprocess.run(["osascript", "-e", script], capture_output=True, text=True)
+    print(f"emailed {len(files)} files to {address}" if result.returncode == 0
+          else f"couldn't email: {result.stderr.strip()}")
+
+
 def default_out(pdf, name):
     """iCloud Drive/Parser/<book> when iCloud is there (so it reaches the phone), else beside the PDF."""
     icloud = os.path.expanduser("~/Library/Mobile Documents/com~apple~CloudDocs")
@@ -863,6 +888,7 @@ def main():
     parser.add_argument("--emc", metavar="PDF", help="your Effective Modern C++ PDF, for the EMC-style edition's fonts")
     parser.add_argument("--no-html", action="store_true", help="PDFs only")
     parser.add_argument("--open", action="store_true", help="open the output folder when done")
+    parser.add_argument("--email", metavar="ADDRESS", help="email the finished PDFs and HTML pages to this address (Mac Mail)")
     parser.add_argument("--detect", choices=["either", "colour", "font"], default="either",
                         help="how code is recognised in the book (default: blue text or a typewriter font)")
     args = parser.parse_args()
@@ -925,6 +951,9 @@ def main():
         print(f"wrote {theme_name}/", flush=True)
     print(f"{examples} code examples in {code_dir}")
     print(f"done: {out_dir}")
+    if args.email:
+        files = [os.path.join(out_dir, e, f"{name}.{ext}") for e in wanted for ext in ("pdf", "html")]
+        email_files(args.email, f"{name}, set by Parser", files)
     if args.open and shutil.which("open"):
         subprocess.run(["open", out_dir])
 

@@ -1,0 +1,32 @@
+from make3 import SERIFS, MONO, draw
+from fontTools.ttLib import TTFont
+
+def logo(out, dark=True, size=220, key="bodoni"):
+    sf, mf = TTFont(SERIFS[key]), TTFont(MONO)
+    ink = "#F0F6FC" if dark else "#14171C"; bg = "#0D1117" if dark else "#FFFFFF"
+    p = ({"var": "#FFA657", "op": "#FF7B72", "member": "#D2A8FF", "punct": "#E6EDF3", "comment": "#8B949E"}
+         if dark else {"var": "#953800", "op": "#CF222E", "member": "#8250DF", "punct": "#1F2328", "comment": "#6E7781"})
+    x0, base = 70, 250
+    mono = size * 0.52
+    # the * sits high on the left, where a dereference operator goes
+    star, x = draw(mf, "*", x0, base - size * 0.40, mono, p["op"])
+    word, x = draw(sf, "Parser", x - mono * 0.05, base, size, ink)
+    semi, end = draw(mf, ";", x + 2, base, mono, p["punct"])
+    sub = size * 0.12; lh = sub * 1.6; sb = base + size * 0.36
+    lines = [[("ugly_src", "var"), ("->", "op"), ("syntax_highlighting", "member"), (";", "punct")],
+             [("// Make ugly PDFs readable and editable", "comment")],
+             [("// Inc. interactive code, line printing, and syntax highlighting.", "comment")],
+             [("delete", "op"), (" ugly_src", "var"), (";", "punct")]]
+    sub_svg, widest = [], 0
+    for n, line in enumerate(lines):
+        sx = x0 + 6
+        for text, role in line:
+            svg, sx = draw(mf, text, sx, sb + n * lh, sub, p[role]); sub_svg.append(svg)
+        widest = max(widest, sx)
+    W = max(end, widest) + 80; H = sb + lh * (len(lines) - 1) + 60
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W:.0f} {H:.0f}" width="{W:.0f}" height="{H:.0f}">'
+           f'<rect width="100%" height="100%" rx="28" fill="{bg}"/>{star}{word}{semi}{"".join(sub_svg)}</svg>')
+    open(out, "w").write(svg)
+
+logo("parser-logo-dark.svg", True)
+logo("parser-logo-light.svg", False)
