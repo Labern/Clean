@@ -719,7 +719,7 @@ def default_out(pdf, name):
     icloud = os.path.expanduser("~/Library/Mobile Documents/com~apple~CloudDocs")
     if os.path.isdir(icloud):
         return os.path.join(icloud, "Parser", name)
-    return os.path.join(os.path.dirname(os.path.abspath(pdf)), f"{name} (Parser)")
+    return os.path.join(os.path.dirname(os.path.abspath(pdf)), "Parser", name)
 
 
 def main():
@@ -727,7 +727,7 @@ def main():
     parser = argparse.ArgumentParser(
         prog="parser", description="Re-set an ugly programming book as a beautiful one.")
     parser.add_argument("pdf", help="the book")
-    parser.add_argument("-o", "--out", help="output folder (default: iCloud Drive/Parser/<book>)")
+    parser.add_argument("-o", "--out", help="output folder (default: iCloud Drive/Parser/<book>, with light/, dark/ and code/ inside)")
     parser.add_argument("-p", "--pages", help="only these pages, e.g. 30-40")
     parser.add_argument("-e", "--editions", default="light,dark",
                         help="comma list from light, dark, emc (default: light,dark; emc is added with --emc)")
@@ -786,15 +786,14 @@ def main():
         print(f"\rread page {number} ({len(pages)}/{len(indices)})", end="", flush=True)
     print()
 
-    write_markdown(pages, os.path.join(out_dir, f"{name}.md"))
-    labels = {"light": "Light", "dark": "Dark", "emc": "EMC style"}
-    for theme_name in wanted:
-        label = labels[theme_name]
-        render_pdf(book, pages, theme_name, fonts, figure_images, os.path.join(out_dir, f"{name} ({label}).pdf"))
+    for theme_name in wanted:  # Parser/<book>/light/<book>.pdf, .html, .md (and dark/, emc/)
+        folder = os.path.join(out_dir, theme_name)
+        os.makedirs(folder, exist_ok=True)
+        render_pdf(book, pages, theme_name, fonts, figure_images, os.path.join(folder, f"{name}.pdf"))
         if not args.no_html:
-            write_html(pages, os.path.join(out_dir, f"{name} ({label}).html"), f"{name} ({label})",
-                       theme_name, fonts, figure_images)
-        print(f"wrote the {label} edition", flush=True)
+            write_html(pages, os.path.join(folder, f"{name}.html"), name, theme_name, fonts, figure_images)
+        write_markdown(pages, os.path.join(folder, f"{name}.md"))
+        print(f"wrote {theme_name}/", flush=True)
     print(f"{examples} code examples in {code_dir}")
     print(f"done: {out_dir}")
     if args.open and shutil.which("open"):

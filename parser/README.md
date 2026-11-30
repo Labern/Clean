@@ -16,7 +16,15 @@ printed book and the new one side by side. What changes:
 - **Every example is its own `.cpp` file**, opened from the tag under its panel.
 - **Editions:** Light and Dark, each as a PDF and a phone-friendly HTML page (Go to page, Code only), plus Markdown.
 
-Output goes to `iCloud Drive/Parser/<book>/`, so it's on the iPhone and iPad as soon as it's written.
+Output goes to iCloud Drive, so it's on the iPhone and iPad as soon as it's written:
+
+```
+Parser/
+  <book>/
+    light/  <book>.pdf  <book>.html  <book>.md
+    dark/   <book>.pdf  <book>.html  <book>.md
+    code/   p034-1.cpp …
+```
 
 ## Setup (once)
 
