@@ -12,3 +12,6 @@ IDE and interact with: a dual focus on typography and syntax highlighting." Buil
   the user's own copy at run time, never committed).
 - Never ship or commit book content. Test renders of a few pages are fine locally.
 - On the homepage (paradoxica-hub) under Free software as "Parser".
+
+## Later (owner, 30 Nov 2026)
+- Let people tweak the line height, the fonts and similar settings (flags first, maybe a settings page).

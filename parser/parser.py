@@ -215,6 +215,41 @@ CLANG_STYLE = ("{BasedOnStyle: LLVM, IndentWidth: 4, ColumnLimit: 64, BreakBefor
                "SortIncludes: Never, KeepEmptyLinesAtTheStartOfBlocks: true}")
 
 
+WRAP = 66  # characters that fit in a code panel beside the line numbers
+
+
+def wrap_code(text, limit=WRAP):
+    text = text.strip("\n")
+    """Lines too long for the panel: a trailing comment continues on aligned // lines; code breaks with an indent."""
+    out = []
+    for line in text.split("\n"):
+        while len(line) > limit:
+            at = line.find("//")
+            if at > 0 and at < limit - 12:
+                head, comment = line[:at], line[at + 2:].strip()
+                words, first, rest = comment.split(), "", []
+                room = limit - at - 3
+                for w in words:
+                    if not rest and len(first) + len(w) + 1 <= room:
+                        first = (first + " " + w).strip()
+                    else:
+                        rest.append(w)
+                out.append(f"{head}// {first}")
+                line = (" " * at + "// " + " ".join(rest)) if rest else ""
+                if not rest:
+                    break
+                continue
+            cut = line.rfind(" ", 0, limit)
+            if cut <= len(line) - len(line.lstrip()) + 4:
+                break
+            indent = len(line) - len(line.lstrip()) + 8
+            out.append(line[:cut].rstrip())
+            line = " " * indent + line[cut:].strip()
+        if line or not out or out[-1] != "":
+            out.append(line)
+    return "\n".join(out)
+
+
 def format_code(text):
     """Proper spacing with clang-format (int x = 10, i != n, a << b); the original if it can't parse it."""
     try:
@@ -222,10 +257,10 @@ def format_code(text):
                                 input=text, capture_output=True, text=True, timeout=20)
         if result.returncode == 0 and result.stdout.strip():
             # a fragment cut off at a page break can leave "}" and ";" on separate lines
-            return re.sub(r"\}\n\s*;", "};", result.stdout.rstrip("\n"))
+            return wrap_code(re.sub(r"\}\n\s*;", "};", result.stdout.rstrip("\n")))
     except (OSError, subprocess.SubprocessError):
         pass
-    return text
+    return wrap_code(text)
 
 
 # ---------------------------------------------------------------- fonts
@@ -318,6 +353,7 @@ def code_html(text, theme_name, numbered):
     """Code as coloured spans, VS Code style: line numbers, colour by role, coloured bracket pairs."""
     theme = THEMES[theme_name]
     palette = theme["palette"]
+    text = text.rstrip("\n")
     lines = text.split("\n")
     width = len(str(len(lines)))
     out = []
@@ -335,6 +371,8 @@ def code_html(text, theme_name, numbered):
         for i, piece in enumerate(pieces):
             if i > 0:
                 line_number += 1
+                if line_number > len(lines):
+                    break
                 out.append("\n" + gutter(line_number))
             if not piece:
                 continue
@@ -366,7 +404,7 @@ def segments_html(segments, counter):
         piece = html.escape(text)
         if kind == "code":
             counter[0] += 1
-            piece = f'<code id="i{counter[0]}">{piece}</code>'
+            piece = f'&#8202;<code id="i{counter[0]}">{piece}</code>&#8202;'
         elif kind == "em":
             piece = f"<em>{piece}</em>"
         out.append(piece)
@@ -402,13 +440,22 @@ h3 {{ font-family: {head_font}; font-weight: bold; font-size: 13pt; line-height:
 ul.toc {{ margin: 0 0 14pt 0; padding: 0 0 0 14pt; color: {t['muted']}; }}
 ul.toc li {{ margin: 0 0 2pt 0; }}
 pre {{ font-family: {code_font}; font-size: {t['code_size']}pt; line-height: {t['code_line_height']};
-       padding: {pad}; margin: {box_margin}; white-space: {'pre-wrap' if for_pdf else 'pre'}; {box} {radius}
+       padding: {pad}; margin: {box_margin}; white-space: pre; {box} {radius}
        color: {t['text']}; }}
 code {{ font-family: {code_font}; font-size: {t['code_size'] * 0.95:.1f}pt; color: {t['inline_text']}; {inline} }}
 .open {{ margin: {'12pt' if for_pdf and t['box'] else '0'} 0 12pt 0; text-align: right; line-height: 1; }}
 .open a {{ font-family: {code_font}; font-size: 7.5pt; color: {t['pill_text']}; text-decoration: none; }}
 .num {{ font-family: {body_font}; font-size: 8pt; color: {t['muted']}; text-align: right; margin: 0 0 6pt 0; }}
 img {{ display: block; margin: 8pt auto; }}
+ul.body {{ margin: 0 0 6pt 0; padding: 0 0 0 16pt; }}
+ul.body li {{ text-align: {'justify' if t['justify'] else 'left'}; }}
+table.tocl {{ width: 100%; border-collapse: collapse; margin: 0; }}
+table.tocl td {{ padding: 1.5pt 0; }}
+table.tocl td.pg {{ text-align: right; width: 40pt; color: {t['muted']}; }}
+table.tocl a {{ color: {t['text']}; text-decoration: none; }}
+table.lv1 {{ margin-top: 9pt; }}
+table.lv1 td {{ font-weight: bold; }}
+table.lv2 td:first-child {{ padding-left: 16pt; }}
 """
 
 
@@ -436,6 +483,14 @@ def page_body(number, items, theme_name, links, images, for_pdf, ids):
                          f'<a id="k{n}" href="{clion}">&#8599; CLion</a></p>')
             ids.setdefault("links", {})[f"v{n}"] = vscode
             ids["links"][f"k{n}"] = clion
+        elif kind == "tocline":
+            title, target, level = content
+            ids["toc"] = ids.get("toc", 0) + 1
+            n = ids["toc"]
+            ids.setdefault("toclinks", {})[f"t{n}"] = target
+            href = f' href="#p{html.escape(target)}"' if not for_pdf else ""
+            parts.append(f'<table class="tocl lv{level}"><tr><td><a id="t{n}"{href}>{html.escape(title)}</a></td>'
+                         f'<td class="pg">{html.escape(target)}</td></tr></table>')
         elif kind == "fig":
             name, width = images[content]
             parts.append(f'<img src="{name}" width="{width}"/>')
@@ -446,7 +501,12 @@ def page_body(number, items, theme_name, links, images, for_pdf, ids):
         elif kind == "epigraph":
             parts.append(f'<p class="epigraph">{segments_html(content, counter)}</p>')
         elif kind in ("h1", "h2", "h3"):
-            parts.append(f"<{kind}>{segments_html(content, counter)}</{kind}>")
+            ids["head"] = ids.get("head", 0) + 1
+            title = "".join(t for t, _ in content).strip()
+            ids.setdefault("heads", {})[f"h{ids['head']}"] = (int(kind[1]), title)
+            parts.append(f'<{kind} id="h{ids["head"]}">{segments_html(content, counter)}</{kind}>')
+        elif kind == "li":
+            parts.append(f'<ul class="body"><li>{segments_html(content, counter)}</li></ul>')
         else:
             parts.append(f"<p>{segments_html(content, counter)}</p>")
     flush_toc()
@@ -457,18 +517,31 @@ def page_body(number, items, theme_name, links, images, for_pdf, ids):
 
 def page_figures(page):
     """Diagrams and pictures on the page, as rectangles (merged when they touch)."""
-    rects = [d["rect"] for d in page.get_drawings() if d["rect"].width > 30 and d["rect"].height > 12]
+    rects = [d["rect"] for d in page.get_drawings() if max(d["rect"].width, d["rect"].height) > 8]
     for image in page.get_images(full=True):
         rects += page.get_image_rects(image[0])
     merged = []
     for rect in sorted(rects, key=lambda r: r.y0):
-        grown = fitz.Rect(rect.x0 - 10, rect.y0 - 10, rect.x1 + 10, rect.y1 + 10)
-        for m in merged:
+        grown = fitz.Rect(rect.x0 - 30, rect.y0 - 14, rect.x1 + 30, rect.y1 + 14)
+        for k, m in enumerate(merged):
             if m.intersects(grown):
-                m |= rect
+                merged[k] = fitz.Rect(m) | rect
                 break
         else:
             merged.append(fitz.Rect(rect))
+    changed = True
+    while changed:  # keep merging until no two pieces of a diagram are left apart
+        changed = False
+        for a in range(len(merged)):
+            for b in range(a + 1, len(merged)):
+                ra, rb = merged[a], merged[b]
+                if fitz.Rect(ra.x0 - 30, ra.y0 - 14, ra.x1 + 30, ra.y1 + 14).intersects(rb):
+                    merged[a] = fitz.Rect(ra) | rb
+                    del merged[b]
+                    changed = True
+                    break
+            if changed:
+                break
     return [r for r in merged if r.height > 30 and r.width > 60]
 
 
@@ -504,6 +577,9 @@ def page_items(page, rows, blocks, figures, body_size):
     paragraph, last_base = [], None
     after_title = False
 
+    bullet = [False]
+    bullet_x = [0.0]
+
     def flush():
         if paragraph:
             joined = []
@@ -513,10 +589,21 @@ def page_items(page, rows, blocks, figures, body_size):
                 elif joined:
                     joined.append((" ", "text"))
                 joined.extend(line)
-            items.append(("p", joined))
+            items.append(("li" if bullet[0] else "p", joined))
             paragraph.clear()
+            bullet[0] = False
 
+    toc_page = sum(1 for r in rows if "...." in "".join(c["c"] for c in r["chars"])) >= 3
     for row in rows:
+        if toc_page and not row["is_code"] and row["size"] < body_size * 1.15:
+            if row["base"] < height * 0.07 or row["base"] > height * 0.95:
+                continue
+            text = "".join(t for t, _ in prose_segments(row)).strip()
+            m = re.match(r"^(.*?)[\s.…]*?\s*([0-9]+|[ivxlcdm]+)$", text)
+            if m and m.group(1).strip(" ."):
+                title = re.sub(r"[\s.]{4,}$", "", m.group(1)).strip()
+                items.append(("tocline", (title, m.group(2), 1 if row["bold"] else 2)))
+            continue
         while figure_at and figure_at[0][0] <= row["base"]:
             flush()
             items.append(("fig", figure_at.pop(0)[1]))
@@ -539,6 +626,16 @@ def page_items(page, rows, blocks, figures, body_size):
             flush()
             items.append(("chapnum", text))
             continue
+        opener = any(k == "chapnum" for k, _ in items)
+        if not opener and text.startswith("•"):  # a bullet in running text starts a list item
+            flush()
+            bullet[0] = True
+            after = [c for c in row["visible"] if c["c"] != "\u2022"]
+            bullet_x[0] = after[0]["x0"] if after else row["x0"]
+            segments = [(t.lstrip("• ") if i == 0 else t, k) for i, (t, k) in enumerate(segments)]
+            paragraph.append(segments)
+            last_base = row["base"]
+            continue
         if items and items[-1][0] == "toc" and "•" not in text and row["size"] < body_size * 1.15:
             items[-1][1][-1] += ": " + text  # sub-sections of the entry above
             continue
@@ -558,11 +655,16 @@ def page_items(page, rows, blocks, figures, body_size):
             last_base = None
             continue
         if after_title and all(k == "em" or not t.strip() for t, k in segments):
-            items.append(("epigraph", segments))
+            if items and items[-1][0] == "epigraph" and not text.startswith(("–", "—", "-")):
+                items[-1] = ("epigraph", items[-1][1] + [(" ", "text")] + segments)
+            else:
+                items.append(("epigraph", segments))
             continue
         after_title = False
         if last_base is not None and row["base"] - last_base > row["size"] * 1.9:
             flush()
+        elif bullet[0] and row["x0"] < bullet_x[0] - 3:
+            flush()  # back at the margin: the list item is over
         paragraph.append(segments)
         last_base = row["base"]
     flush()
@@ -609,11 +711,22 @@ def render_pdf(book, pages, theme_name, fonts, figure_images, path):
         story.element_positions(lambda p: found.append((p.id, fitz.Rect(p.rect))) if p.id else None)
         story.draw(device)
         writer.end_page()
-        decorations.append((found, ids.get("links", {}), local_paths))
+        decorations.append((found, ids, local_paths))
     writer.close()
 
     doc = fitz.open("pdf", buffer.getvalue())
-    for page, (found, links, local_paths) in zip(doc, decorations):
+    label_index = {}
+    for i, (_index, number, *_rest) in enumerate(pages):
+        label_index.setdefault(number.lower(), i)
+    outline = []
+    for page_no, (page, (found, ids, local_paths)) in enumerate(zip(doc, decorations)):
+        links = ids.get("links", {})
+        for element_id, (level, title) in ids.get("heads", {}).items():
+            numbered = re.match(r"^(\d+(?:\.\d+)*)\s", title)
+            if numbered:  # 3.2.1 is a third-level entry, whatever its type size
+                level = numbered.group(1).count(".") + 1
+            if title:
+                outline.append([level, title, page_no + 1])
         seen = set()
         for element_id, rect in found:
             if rect.width < 1 or (element_id, tuple(rect)) in seen:
@@ -624,10 +737,16 @@ def render_pdf(book, pages, theme_name, fonts, figure_images, path):
                 page.draw_rect(rect, color=hex_to_rgb(t["box_line"]), fill=hex_to_rgb(t["box"]), width=0.6,
                                radius=min(0.06, 10 / max(rect.height, 1)), overlay=False)
             elif element_id.startswith("i") and t["inline_bg"]:
-                pill = fitz.Rect(rect.x0 - 2.5, rect.y0 + 1.5, rect.x1 + 2.5, rect.y1 - 0.5)
+                pill = fitz.Rect(rect.x0 - 3.5, rect.y0 + 1, rect.x1 + 3.5, rect.y1)
                 page.draw_rect(pill, color=None, fill=hex_to_rgb(t["inline_bg"]),
                                radius=min(0.3, 4 / max(pill.height, 1)), overlay=False)
-            elif element_id[0] in "vk":
+            elif element_id.startswith("t") and element_id[1:].isdigit():
+                target = ids.get("toclinks", {}).get(element_id, "").lower()
+                if target in label_index:  # contents entries jump to their page
+                    row = fitz.Rect(rect.x0, rect.y0, page.rect.width - 48, rect.y1)
+                    page.insert_link({"kind": fitz.LINK_GOTO, "from": row, "page": label_index[target],
+                                      "to": fitz.Point(0, 0)})
+            elif element_id[0] in "vk" and element_id[1:].isdigit():
                 pill = fitz.Rect(rect.x0 - 5, rect.y0 - 1, rect.x1 + 5, rect.y1 + 2)
                 page.draw_rect(pill, color=None, fill=hex_to_rgb(t["pill"]), radius=0.45, overlay=False)
                 # Preview won't open app links (vscode://), so the PDF opens the example file itself
@@ -637,6 +756,13 @@ def render_pdf(book, pages, theme_name, fonts, figure_images, path):
                                   else links[element_id]})
         if t["page"]:  # drawn last so it ends up beneath everything else
             page.draw_rect(page.rect, color=None, fill=hex_to_rgb(t["page"]), overlay=False)
+    if outline:  # the sidebar in Preview: every chapter and section, clickable
+        top = min(level for level, _t, _p in outline)
+        fixed, last = [], top - 1
+        for level, title, page_no in outline:
+            level = min(level - top + 1, last + 1)
+            fixed.append([level, title, page_no]); last = level
+        doc.set_toc(fixed)
     doc.save(path, garbage=3, deflate=True)
 
 
@@ -697,10 +823,13 @@ def write_markdown(pages, path):
                 out.append(f"# Chapter {content}\n")
             elif kind == "toc":
                 out.append("\n".join(f"- {e}" for e in content) + "\n")
+            elif kind == "tocline":
+                title, target, level = content
+                out.append(("" if level == 1 else "  ") + f"- [{title}](#page-{target}) {target}")
             else:
                 text = "".join(f"`{t}`" if k == "code" else (f"*{t.strip()}* " if k == "em" else t)
                                for t, k in content).strip()
-                out.append({"h1": "# ", "h2": "## ", "h3": "### "}.get(kind, "") + text + "\n")
+                out.append({"h1": "# ", "h2": "## ", "h3": "### ", "li": "- "}.get(kind, "") + text + "\n")
     with open(path, "w", encoding="utf-8") as f:
         f.write("\n".join(out))
 
