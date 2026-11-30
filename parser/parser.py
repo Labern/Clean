@@ -482,7 +482,7 @@ def segments_html(segments, counter, pills=True):
             piece = f'<span class="tc">{piece}</span>'
         elif kind == "code":
             counter[0] += 1
-            tail = "" if after and after in ".,;:!?)]’'\"" else "&#8201;"  # no gap before punctuation: "std:"
+            tail = "&#8202;" if after and after in ".,;:!?)]’'\"" else "&#8201;"  # a hair's room before punctuation
             piece = f'&#8201;<code id="i{counter[0]}">{piece}</code>{tail}'
         elif kind == "em":
             piece = f"<em>{piece}</em>"
@@ -738,6 +738,10 @@ def prose_segments(row):
         else:
             segments.append([c["c"], kind])
         previous = c
+    for k in range(1, len(segments) - 1):  # "enum class": a plain space between two code words is part of the code
+        if (segments[k][1] != "code" and not segments[k][0].strip() and len(segments[k][0]) <= 2
+                and segments[k - 1][1] == segments[k + 1][1] == "code"):
+            segments[k][1] = "code"
     merged = []
     for text, kind in segments:
         if merged and merged[-1][1] == kind:
@@ -962,6 +966,21 @@ def render_pdf(book, pages, theme_name, fonts, figure_images, path):
                 level = numbered.group(1).count(".") + 1
             if title:
                 outline.append([level, title, page_no + 1])
+        # A code pill can come back as one rectangle per word ("enum", "class"): join the pieces on each line
+        # so "enum class" is one pill. Pieces on different lines stay separate, as the text really wraps there.
+        joined, rest = {}, []
+        for element_id, rect in found:
+            if element_id.startswith("i") and element_id[1:].isdigit():
+                pieces = joined.setdefault(element_id, [])
+                for k, other in enumerate(pieces):
+                    if abs(other.y0 - rect.y0) < 2 and abs(other.y1 - rect.y1) < 2:
+                        pieces[k] = fitz.Rect(other) | rect
+                        break
+                else:
+                    pieces.append(fitz.Rect(rect))
+            else:
+                rest.append((element_id, rect))
+        found = rest + [(element_id, r) for element_id, pieces in joined.items() for r in pieces]
         seen = set()
         for element_id, rect in found:
             if rect.width < 1 or (element_id, tuple(rect)) in seen:
@@ -972,7 +991,7 @@ def render_pdf(book, pages, theme_name, fonts, figure_images, path):
                 page.draw_rect(rect, color=hex_to_rgb(t["box_line"]), fill=hex_to_rgb(t["box"]), width=0.6,
                                radius=min(0.06, 10 / max(rect.height, 1)), overlay=False)
             elif element_id.startswith("i") and t["inline_bg"]:
-                pill = fitz.Rect(rect.x0 - 3, rect.y0 + 0.5, rect.x1 + 3, rect.y1 + 0.5)
+                pill = fitz.Rect(rect.x0 - 2.5, rect.y0 + 0.5, rect.x1 + 2.5, rect.y1 + 0.5)
                 page.draw_rect(pill, color=hex_to_rgb(t["inline_line"]), fill=hex_to_rgb(t["inline_bg"]), width=0.5,
                                radius=min(0.3, 4 / max(pill.height, 1)), overlay=False)
             elif element_id.startswith("t") and element_id[1:].isdigit():
