@@ -1,6 +1,6 @@
 # *Parser;
 
-Turns an ugly programming book into a readable one.
+Makes any PDF readable, code especially.
 
 ```
 parser book.pdf
@@ -25,25 +25,12 @@ bash install
 ## Usage
 
 ```
-parser book.pdf                       light and dark editions (.pdf .html .md) and every example as .cpp
-parser book.pdf -fontSize 12          bigger text (points; default 11, 9 to 16 reads well)
-parser book.pdf -lineHeight 1.7       more space between lines (default 1.5, 1.3 to 1.9 reads well)
-parser help                           how to use it
-```
-
-## Flags
-
-```
--fontSize 11      text size in points; code keeps its proportion
--lineHeight 1.5   space between lines
--p 30-40          only these pages
--o FOLDER         write somewhere else
--e light,dark     choose the editions
---emc EMC.pdf     add the Effective Modern C++ style, using the fonts from your own copy
---email ADDRESS   send the finished editions to yourself
---open            open the folder when done
---no-html         PDFs only
---no-ask-ai       leave out the Ask AI button under each example
+parser book.pdf          light and dark .pdf .html .md, in ./book/
+-fontSize 11             text size
+-lineHeight 1.5          line spacing
+-p 30-40                 only these pages
+-o FOLDER                save somewhere else
+--no-ask-ai              no Ask AI button
 ```
 
 Each example has three buttons: VS Code and CLion open its `.cpp`; Ask AI opens Claude with the example and the book's name, ready to explain it.

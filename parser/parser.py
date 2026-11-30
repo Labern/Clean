@@ -307,8 +307,19 @@ def wrap_code(text, limit=None):
     return "\n".join(out)
 
 
+C_FAMILY = re.compile(r"[;{}]\s*$|#include|::|->|\bstd::|\btemplate\s*<|\b(int|void|char|double|auto|const|class|struct|public|private)\b", re.M)
+NOT_C = re.compile(r"^\s*(def |elif |import \w+$|from \w+ import|fn |let mut |func |end$|puts |print\()|:\s*$", re.M)
+
+
+def is_c_family(text):
+    """C, C++, Java, C#, JavaScript: clang-format knows these. Python, Ruby, Go, Rust and the rest keep their spacing."""
+    return bool(C_FAMILY.search(text)) and len(NOT_C.findall(text)) <= len(C_FAMILY.findall(text)) // 3
+
+
 def format_code(text):
-    """Proper spacing with clang-format (int x = 10, i != n, a << b); the original if it can't parse it."""
+    """Proper spacing with clang-format (int x = 10, i != n, a << b) for C-family code; anything else as printed."""
+    if not is_c_family(text):
+        return wrap_code(text)
     try:
         result = subprocess.run(["clang-format", "--style=" + CLANG_STYLE, "--assume-filename=x.cpp"],
                                 input=text, capture_output=True, text=True, timeout=20)
@@ -1250,22 +1261,14 @@ def default_out(pdf, name):
 
 ASK_AI = {"on": True, "book": ""}  # the Ask AI button under each example; parser --no-ask-ai turns it off
 
-USAGE = """*Parser++;  turns an ugly programming book into a beautiful one
+USAGE = """*Parser++;  makes any PDF readable, code especially
 
-  parser book.pdf                     light and dark editions (.pdf .html .md) and every example as .cpp
-
-  -fontSize 11                        text size in points (default 11; 9 to 16 reads well)
-  -lineHeight 1.5                     space between lines (default 1.5; 1.3 to 1.9 reads well)
-  -p 30-40                            only these pages
-  -o FOLDER                           write somewhere else (default: a <book> folder where you run parser)
-  -e light,dark                       choose the editions
-  --emc EMC.pdf                       add the Effective Modern C++ style, with the fonts from your copy
-  --email ADDRESS                     send the finished editions to yourself
-  --open                              open the folder when done
-  --no-html                           PDFs only
-  --no-ask-ai                         leave out the Ask AI button under each example
-
-  parser help                         this
+  parser book.pdf          light and dark .pdf .html .md, in ./book/
+  -fontSize 11             text size
+  -lineHeight 1.5          line spacing
+  -p 30-40                 only these pages
+  -o FOLDER                save somewhere else
+  --no-ask-ai              no Ask AI button
 """
 
 
