@@ -1264,6 +1264,65 @@ ASK_AI = {"on": True, "book": ""}  # the Ask AI button under each example; parse
 
 
 
+TTY = sys.stdout.isatty() and os.environ.get("NO_COLOR") is None
+COLOURS = {"green": "38;2;63;185;80", "blue": "38;2;121;192;255", "grey": "38;2;125;133;144",
+           "pink": "38;2;255;123;114", "white": "1;38;2;230;237;243", "violet": "38;2;210;168;255"}
+
+
+def paint(text, colour):
+    return f"\033[{COLOURS[colour]}m{text}\033[0m" if TTY else text
+
+
+def progress(label, done, total):
+    """One line that fills as the book is read."""
+    if not TTY:
+        return
+    width = 28
+    filled = round(width * done / max(total, 1))
+    bar = paint("━" * filled, "blue") + paint("━" * (width - filled), "grey")
+    print(f"\r\033[K  {label} {bar} {paint(f'{done}/{total}', 'grey')}", end="", flush=True)
+
+
+def finished(out_dir, editions):
+    """Where everything went, read back from the disk: only files that really exist are listed, with their sizes."""
+    def size(path):
+        n = os.path.getsize(path)
+        return f"{n / 1e6:.1f} MB" if n >= 1e6 else f"{max(1, round(n / 1e3))} KB"
+    home = os.path.expanduser("~")
+    shown = "~" + out_dir[len(home):] if out_dir.startswith(home) else out_dir
+    order = {"pdf": 0, "html": 1, "md": 2}
+    branches = []
+    for folder in editions + ["code"]:
+        path = os.path.join(out_dir, folder)
+        if not os.path.isdir(path):
+            continue
+        files = sorted((f for f in os.listdir(path) if os.path.isfile(os.path.join(path, f))),
+                       key=lambda f: (order.get(f.rsplit(".", 1)[-1], 9), f))
+        if folder == "code":
+            cpp = [f for f in files if f.endswith(".cpp")]
+            total = sum(os.path.getsize(os.path.join(path, f)) for f in cpp)
+            if cpp:
+                branches.append((folder, [(f"{len(cpp)} examples (.cpp)", f"{max(1, round(total / 1e3))} KB")]))
+        elif files:
+            branches.append((folder, [(f, size(os.path.join(path, f))) for f in files]))
+    if not branches:
+        print(paint("  Nothing was written.", "pink"))
+        return
+    width = max(len(f) for _, fs in branches for f, _ in fs)
+    lines = ["", f"  {paint('*Parser++;', 'pink')}  {paint('Finished: you can find your files here:', 'white')}", "",
+             f"  {paint(shown + '/', 'blue')}"]
+    for i, (folder, files) in enumerate(branches):
+        last = i == len(branches) - 1
+        lines.append(f"  {paint('└── ' if last else '├── ', 'grey')}{paint(folder + '/', 'violet')}")
+        for j, (f, bytes_) in enumerate(files):
+            stem = "    " if last else "│   "
+            twig = "└── " if j == len(files) - 1 else "├── "
+            colour = {"pdf": "pink", "html": "blue", "md": "green"}.get(f.rsplit(".", 1)[-1], "grey")
+            lines.append(f"  {paint(stem + twig, 'grey')}{paint(f.ljust(width), colour)}  {paint(bytes_, 'grey')}")
+    lines.append("")
+    print("\n".join(lines))
+
+
 def main():
     here = os.path.dirname(os.path.realpath(__file__))
     S = argparse.SUPPRESS  # working options kept out of the help, so it stays short
@@ -1313,6 +1372,10 @@ def main():
     out_dir = os.path.abspath(os.path.expanduser(args.out or default_out(args.pdf, name)))
     code_dir = os.path.join(out_dir, "code")
     os.makedirs(code_dir, exist_ok=True)
+    if not args.pages:  # a full run replaces the examples from any earlier run, so the folder matches this book
+        for old in os.listdir(code_dir):
+            if re.fullmatch(r"p[\w]+-\d+\.cpp", old):
+                os.remove(os.path.join(code_dir, old))
     wanted = [e.strip() for e in args.editions.split(",") if e.strip()]
     if args.emc and "emc" not in wanted:
         wanted.append("emc")
@@ -1372,7 +1435,7 @@ def main():
             else:
                 final.append((kind, content))
         pages.append((index, number, final, links, paths))
-        print(f"\rread page {number} ({len(pages)}/{len(indices)})", end="", flush=True)
+        progress("Reading", len(pages), len(indices))
     print()
 
     for theme_name in wanted:  # Parser/<book>/light/<book>.pdf, .html, .md (and dark/, emc/)
@@ -1382,9 +1445,9 @@ def main():
         if not args.no_html:
             write_html(pages, os.path.join(folder, f"{name}.html"), ASK_AI["book"], theme_name, fonts, figure_images)
         write_markdown(pages, os.path.join(folder, f"{name}.md"))
-        print(f"wrote {theme_name}/", flush=True)
-    print(f"{examples} code examples in {code_dir}")
-    print(f"done: {out_dir}")
+        print(f"\r\033[K  {paint('✓', 'green')} {theme_name.capitalize()} edition" if TTY
+              else f"{theme_name.capitalize()} edition", flush=True)
+    finished(out_dir, wanted)
     if args.email:
         files = [os.path.join(out_dir, e, f"{name}.{ext}") for e in wanted for ext in ("pdf", "html")]
         email_files(args.email, f"{name}, set by Parser", files)
