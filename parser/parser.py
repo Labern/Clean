@@ -508,12 +508,12 @@ def style_css(theme_name, for_pdf):
     return f"""
 body {{ font-family: {body_font}; font-size: {t['size']}pt; line-height: {t['line_height']}; color: {t['text']}; }}
 p {{ margin: 0 0 8pt 0; {justify} }}
-h1 {{ font-family: {head_font}; font-weight: bold; font-size: 24pt; line-height: 1.15; color: {t['heading']};
+h1 {{ font-family: {head_font}; font-weight: bold; font-size: {t['size'] * 2.4:.1f}pt; line-height: 1.15; color: {t['heading']};
       margin: 4pt 0 10pt 0; }}
-h2 {{ font-family: {head_font}; font-weight: bold; font-size: 17pt; line-height: 1.2; color: {t['heading']};
-      margin: 16pt 0 6pt 0; }}
-h3 {{ font-family: {head_font}; font-weight: bold; font-size: 13pt; line-height: 1.3; color: {t['heading']};
-      margin: 14pt 0 4pt 0; }}
+h2 {{ font-family: {head_font}; font-weight: bold; font-size: {t['size'] * 1.75:.1f}pt; line-height: 1.2; color: {t['heading']};
+      margin: 18pt 0 7pt 0; }}
+h3 {{ font-family: {head_font}; font-weight: bold; font-size: {t['size'] * 1.4:.1f}pt; line-height: 1.3; color: {t['heading']};
+      margin: 16pt 0 5pt 0; }}
 .chapnum {{ font-family: {head_font}; font-size: 54pt; line-height: 1; color: {t['muted']}; margin: 10pt 0 4pt 0; }}
 .epigraph {{ font-style: italic; color: {t['muted']}; margin: 0 0 4pt 0; text-align: left; }}
 .attrib {{ color: {t['muted']}; margin: 0 0 14pt 0; text-align: left; }}
@@ -787,8 +787,11 @@ def page_items(page, rows, blocks, figures, body_size):
         if paragraph:
             joined = []
             for line in paragraph:
-                if joined and joined[-1][0].endswith("-") and line and line[0][0][:1].islower():
-                    joined[-1] = (joined[-1][0][:-1], joined[-1][1])  # word split across lines
+                last_word = joined[-1][0].rstrip("-").split(" ")[-1] if joined else ""
+                if (joined and joined[-1][0].endswith("-") and line and line[0][0][:1].islower()
+                        and last_word[:1].islower()):
+                    # A word split across lines joins up; a real hyphen after a capital stays (Windows-based)
+                    joined[-1] = (joined[-1][0][:-1], joined[-1][1])
                 elif joined:
                     joined.append((" ", "text"))
                 joined.extend(line)
@@ -877,7 +880,15 @@ def page_items(page, rows, blocks, figures, body_size):
             continue
         if row["size"] >= body_size * 1.15 and row["bold"]:
             flush()
-            level = "h1" if row["size"] >= body_size * 1.8 else ("h2" if row["size"] >= body_size * 1.4 else "h3")
+            # The book's own numbering says how deep a heading is (1.2 is a section, 1.2.1 a subsection); without a
+            # number, its size against the body text decides. A 13 pt heading over 10 pt text is a section.
+            number = re.match(r"\s*(\d+(?:\.\d+)+)\s", text)
+            if row["size"] >= body_size * 1.8:
+                level = "h1"
+            elif number:
+                level = "h2" if number.group(1).count(".") == 1 else "h3"
+            else:
+                level = "h2" if row["size"] >= body_size * 1.25 else "h3"
             items.append((level, segments))
             after_title = level == "h1"
             last_base = None
