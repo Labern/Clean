@@ -1,11 +1,13 @@
 from make3 import SERIFS, MONO, draw
+import glob
+SERIFS["bodoni-i"] = glob.glob("/tmp/fs/fontsource-bodoni-moda-*/files/bodoni-moda-latin-400-italic.woff")[0]
 from fontTools.ttLib import TTFont
 
-def logo(out, dark=True, size=220, key="bodoni"):
+def logo(out, dark=True, size=220, key="bodoni-i"):
     sf, mf = TTFont(SERIFS[key]), TTFont(MONO)
     ink = "#F0F6FC" if dark else "#14171C"; bg = "#0D1117" if dark else "#FFFFFF"
-    p = ({"var": "#FFA657", "op": "#FF7B72", "member": "#D2A8FF", "punct": "#E6EDF3", "comment": "#8B949E"}
-         if dark else {"var": "#953800", "op": "#CF222E", "member": "#8250DF", "punct": "#1F2328", "comment": "#6E7781"})
+    p = ({"var": "#FFA657", "op": "#FF7B72", "member": "#D2A8FF", "punct": "#E6EDF3", "comment": "#8B949E", "type": "#FFA657", "plain": "#E6EDF3"}
+         if dark else {"var": "#953800", "op": "#CF222E", "member": "#8250DF", "punct": "#1F2328", "comment": "#6E7781", "type": "#953800", "plain": "#1F2328"})
     x0, base = 70, 250
     mono = size * 0.52
     # the * sits high on the left, where a dereference operator goes
@@ -16,7 +18,7 @@ def logo(out, dark=True, size=220, key="bodoni"):
     lines = [[("ugly_src", "var"), ("->", "op"), ("syntax_highlighting", "member"), (";", "punct")],
              [("// Make ugly PDFs readable and editable", "comment")],
              [("// Inc. interactive code, line printing, and syntax highlighting.", "comment")],
-             [("delete", "op"), (" ugly_src", "var"), (";", "punct")]]
+             [("src", "type"), ("*", "op"), (" ugly ", "plain"), ("=", "op"), (" in", "plain"), (";", "punct")]]
     sub_svg, widest = [], 0
     for n, line in enumerate(lines):
         sx = x0 + 6
