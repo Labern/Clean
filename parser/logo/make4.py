@@ -44,4 +44,6 @@ if __name__ == "__main__":
     logo("parserpp-logo-dark.svg", True, plus=True)
     logo("parserpp-logo-light.svg", False, plus=True)
     logo("parserpp-mark-dark.svg", True, plus=True, code=False)
+    logo("parser-mark-dark.svg", True, code=False)
+    logo("parser-mark-light.svg", False, code=False)
     logo("parserpp-mark-light.svg", False, plus=True, code=False)

@@ -4,7 +4,8 @@
 html,body{margin:0;background:#0d1117}
 .card{width:1000px;padding:40px 72px 72px;box-sizing:border-box;color:#e6edf3}
 .mark{width:600px;display:block;margin:0 0 0 -52px}
-.lead{font:400 25px/1.45 DMSans,sans-serif;color:#e6edf3;margin:6px 0 18px;max-width:38ch}
+.lead{font:400 19px/1.6 Code,monospace;color:#e6edf3;margin:10px 0 22px;max-width:52ch}
+.s{color:#a5d6ff}
 .line{font:400 19px/1.4 DMSans,sans-serif;color:rgba(230,237,243,.6);margin:0 0 14px}
 .cmd{display:inline-block;font:400 19px/1 Code,monospace;background:#161b22;border:1px solid #30363d;border-radius:10px;padding:14px 18px}
 .p{color:#6e7681}.c{color:#7ee787}
@@ -13,22 +14,22 @@ html,body{margin:0;background:#0d1117}
 .shots img{width:100%;aspect-ratio:552/797;object-fit:contain;background:#fff;display:block;border-radius:8px;border:1px solid #30363d}
 pre{font:400 17px/1.6 Code,monospace;margin:48px 0 0;color:#e6edf3}
 .t{color:#ffa657}.o{color:#ff7b72}.f{color:#d2a8ff}.b{color:#ffd700}.cm{color:#8b949e}.k{color:#ff7b72}
-.soon{margin:44px 0 0;display:inline-flex;align-items:center;gap:12px;font:500 17px/1 DMSans,sans-serif;color:#8b949e;border:1px solid #30363d;border-radius:999px;padding:14px 22px}
+.soon{margin:44px 0 0;display:inline-flex;align-items:center;gap:12px;font:500 15px/1 DMSans,sans-serif;letter-spacing:.1em;color:#8b949e;border:1px solid #30363d;border-radius:999px;padding:14px 22px}
 .soon i{width:8px;height:8px;border-radius:50%;background:#7ee787;display:inline-block}
 </style></head><body><div class="card">
-<img class="mark" src="parserpp-mark-dark.svg">
-<p class="lead">Reads, parses, and outputs beautiful PDFs with full interactive code and syntax highlighting.</p>
+<img class="mark" src="parser-mark-dark.svg">
+<p class="lead"><span class="f">Reads</span>, <span class="f">parses</span>, <span class="k">and</span> <span class="f">outputs</span> beautiful <span class="t">PDFs</span> <span class="k">with</span> full interactive code <span class="k">and</span> syntax highlighting <span class="o">&#8212;</span> <span class="f">outputs</span> <span class="s">.pdf</span> <span class="s">.html</span>, <span class="k">and</span> <span class="s">.md</span>.</p>
 <p class="line">A one-line command that turns ugly books into beautiful ones.</p>
 <span class="cmd"><span class="p">$</span> <span class="c">parser</span> name_of_book.pdf</span>
 <div class="shots">
 <div><h3>Original</h3><img src="orig.png"></div>
-<div><h3>Light Theme</h3><img src="light.png"></div>
-<div><h3>Dark Theme</h3><img src="dark.png" style="background:#0d1117"></div>
+<div><h3>Light</h3><img src="light.png"></div>
+<div><h3>Dark</h3><img src="dark.png" style="background:#0d1117"></div>
 </div>
 <pre><span class="t">pdf</span><span class="o">*</span> <span class="f">parser</span><span class="b">(</span><span class="t">pdf</span><span class="o">&amp;</span> ugly_src<span class="b">)</span>
 <span class="b">{</span>
     <span class="cm">// Interactive code, line printing, and syntax highlighting</span>
     <span class="k">return</span> pretty<span class="o">-&gt;</span><span class="f">out</span>;
 <span class="b">}</span></pre>
-<span class="soon"><i></i>Download coming soon</span>
+<span class="soon"><i></i>COMING SOON</span>
 </div></body></html>
