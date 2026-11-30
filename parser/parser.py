@@ -363,7 +363,7 @@ def code_html(text, theme_name, numbered):
     def gutter(n):
         if not numbered:
             return ""
-        return f'<span style="color: {palette["lines"]}">{str(n).rjust(width)}</span>    '
+        return f'<span class="ln" style="color: {palette["lines"]}">{str(n).rjust(width)}    </span>'
 
     out.append(gutter(line_number))
     for value, role in colourise(text):
@@ -517,7 +517,8 @@ def page_body(number, items, theme_name, links, images, for_pdf, ids):
 
 def page_figures(page):
     """Diagrams and pictures on the page, as rectangles (merged when they touch)."""
-    rects = [d["rect"] for d in page.get_drawings() if max(d["rect"].width, d["rect"].height) > 8]
+    rects = [fitz.Rect(d["rect"].x0 - 0.5, d["rect"].y0 - 0.5, d["rect"].x1 + 0.5, d["rect"].y1 + 0.5)  # lines have no height
+             for d in page.get_drawings() if max(d["rect"].width, d["rect"].height) > 8]
     for image in page.get_images(full=True):
         rects += page.get_image_rects(image[0])
     merged = []
@@ -542,7 +543,7 @@ def page_figures(page):
                     break
             if changed:
                 break
-    return [r for r in merged if r.height > 30 and r.width > 60]
+    return [r for r in merged if (r.height > 30 and r.width > 60) or (r.height > 14 and r.width > 150)]
 
 
 def prose_segments(row):
@@ -593,7 +594,8 @@ def page_items(page, rows, blocks, figures, body_size):
             paragraph.clear()
             bullet[0] = False
 
-    toc_page = sum(1 for r in rows if "...." in "".join(c["c"] for c in r["chars"])) >= 3
+    leaders = re.compile(r"(?:\.\s?){4,}")  # dot leaders, packed (....) or spaced (. . . .)
+    toc_page = sum(1 for r in rows if leaders.search("".join(c["c"] for c in r["chars"]))) >= 3
     for row in rows:
         if toc_page and not row["is_code"] and row["size"] < body_size * 1.15:
             if row["base"] < height * 0.07 or row["base"] > height * 0.95:
@@ -601,7 +603,7 @@ def page_items(page, rows, blocks, figures, body_size):
             text = "".join(t for t, _ in prose_segments(row)).strip()
             m = re.match(r"^(.*?)[\s.…]*?\s*([0-9]+|[ivxlcdm]+)$", text)
             if m and m.group(1).strip(" ."):
-                title = re.sub(r"[\s.]{4,}$", "", m.group(1)).strip()
+                title = re.sub(r"(?:[\s.]){4,}$", "", m.group(1)).strip(" .")
                 items.append(("tocline", (title, m.group(2), 1 if row["bold"] else 2)))
             continue
         while figure_at and figure_at[0][0] <= row["base"]:
@@ -793,6 +795,11 @@ pre {{ overflow-x: auto; font-size: 14px; {box_line} }}
 .bar {{ position: sticky; top: 0; z-index: 2; background: {page_bg}; display: flex; gap: .5rem; align-items: center;
         padding: .5rem 0; border-bottom: 1px solid {t['box_line'] or '#ddd'}; font-family: -apple-system, sans-serif; }}
 .bar input {{ width: 5rem; font-size: 1rem; padding: .3rem; }} .bar button {{ font-size: .95rem; padding: .35rem .7rem; }}
+.ln {{ user-select: none; -webkit-user-select: none; }}
+pre[contenteditable] {{ outline: none; caret-color: {t['text']}; }}
+pre[contenteditable]:focus {{ box-shadow: 0 0 0 2px {t['box_line'] or '#999'}; }}
+.open button {{ font: 11px Code, Menlo, monospace; background: {t['pill']}; color: {t['pill_text']}; border: 0;
+               padding: 3px 8px; border-radius: 10px; margin-left: 6px; cursor: pointer; }}
 body.code-only p:not(.open), body.code-only h1, body.code-only h2, body.code-only h3, body.code-only img,
 body.code-only ul {{ display: none; }}
 img {{ max-width: 100%; }}
@@ -805,6 +812,28 @@ img {{ max-width: 100%; }}
     document.body.classList.contains('code-only') ? 'Show text' : 'Code only';">Code only</button>
 </div>
 {chr(10).join(parts)}
+<script>
+// Every code example can be edited in place; edits are kept in this browser. Copy and Save leave the line numbers out.
+const code = pre => {{ const c = pre.cloneNode(true); c.querySelectorAll('.ln').forEach(n => n.remove()); return c.textContent; }};
+const store = (() => {{ try {{ localStorage.setItem('_p', '1'); return localStorage; }} catch (e) {{ return null; }} }})();
+document.querySelectorAll('pre[id]').forEach(pre => {{
+  pre.contentEditable = 'true'; pre.spellcheck = false;
+  const key = 'parser:' + document.title + ':' + pre.id;
+  if (store && store.getItem(key)) pre.innerHTML = store.getItem(key);
+  pre.querySelectorAll('.ln').forEach(n => n.contentEditable = 'false');
+  pre.addEventListener('input', () => {{ if (store) store.setItem(key, pre.innerHTML); }});
+  const bar = pre.nextElementSibling;
+  if (!bar) return;
+  const copy = document.createElement('button'); copy.textContent = 'Copy';
+  copy.onclick = () => navigator.clipboard.writeText(code(pre)).then(() => {{ copy.textContent = 'Copied'; setTimeout(() => copy.textContent = 'Copy', 1200); }});
+  const save = document.createElement('button'); save.textContent = 'Save .cpp';
+  save.onclick = () => {{ const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([code(pre)], {{ type: 'text/plain' }}));
+    a.download = pre.id + '.cpp'; a.click(); }};
+  const reset = document.createElement('button'); reset.textContent = 'Reset';
+  reset.onclick = () => {{ if (store) store.removeItem(key); location.reload(); }};
+  bar.append(copy, save, reset);
+}});
+</script>
 </body></html>"""
     with open(path, "w", encoding="utf-8") as f:
         f.write(page_html)
