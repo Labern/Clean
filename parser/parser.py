@@ -14,6 +14,9 @@ Flags: -o/--out, -p/--pages, -e/--editions, --emc, --no-html, --open. See parser
 """
 
 import argparse
+import atexit
+import hashlib
+import tempfile
 import sys
 import base64
 import collections
@@ -33,7 +36,7 @@ from pygments.token import Comment, Keyword, Name, Number, String, Token
 MONO_HINTS = ["mono", "courier", "code", "consol", "typewriter", "menlo", "fixed"]
 
 # "One Light" colours (the Atom/VS Code theme): purple keywords, blue functions,
-# amber types, green strings, red variables, teal operators, grey comments
+# Amber types, green strings, red variables, teal operators, grey comments
 COLOURS = {"text": "#383A42", "background": "#F3F3F3"}
 ROLE_COLOURS = {
     "keyword": "#A626A4", "type": "#C18401", "function": "#4078F2", "variable": "#E45649",
@@ -61,7 +64,7 @@ def colourise(text):
         nxt = tokens[following[i]][1] if i in following else ""
         prev = tokens[before[i]][1] if i in before else ""
         if nxt == "<" and i in after_next and tokens[after_next[i]][1] == "<":
-            nxt = "<<"  # the lexer splits << into two < signs
+            nxt = "<<"  # The lexer splits << into two < signs
         if ttype in Comment.Preproc or ttype in Comment.PreprocFile:
             role = "string" if ttype in Comment.PreprocFile else "preprocessor"
         elif ttype in Comment:
@@ -104,8 +107,13 @@ def hex_to_rgb(value):
 def is_code_span(span, mode):
     colour = span["color"]
     r, g, b = (colour >> 16) & 255, (colour >> 8) & 255, colour & 255
-    blue = b >= 100 and b > r + 50 and b > g + 30
-    mono = any(hint in span["font"].lower() for hint in MONO_HINTS)
+    font = span["font"].lower()
+    mono = any(hint in font for hint in MONO_HINTS)
+    # Blue type is code, unless it is set in the book's serif text face: that is a link, a cross-reference
+    # or a chapter's coloured introduction (Programming: Principles and Practice sets all three in blue Times)
+    serif = any(hint in font for hint in ("times", "georgia", "garamond", "minion", "palatino", "caslon",
+                                          "baskerville", "roman", "serif")) and "sans" not in font
+    blue = b >= 100 and b > r + 50 and b > g + 30 and not serif
     if mode == "colour":
         return blue
     if mode == "font":
@@ -116,6 +124,8 @@ def is_code_span(span, mode):
 LIGATURES = {"\ufb00": "ff", "\ufb01": "fi", "\ufb02": "fl", "\ufb03": "ffi", "\ufb04": "ffl", "\ufb05": "st",
              "\ufb06": "st"}
 
+
+EBOOK_JUNK = ("clickheretoviewcodeimage", "clickheretoviewimage")
 
 CODE_ASCII = {"\u2212": "-", "\u2013": "-", "\u2217": "*", "\u02dc": "~", "\u223c": "~", "\u02c6": "^",
               "\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u2032": "'", "\u2033": '"',
@@ -128,14 +138,14 @@ def page_rows(page, mode):
     for block in page.get_text("rawdict")["blocks"]:
         for line in block.get("lines", []):
             for span in line["spans"]:
-                code = is_code_span(span, mode) and span["size"] < 20  # huge chapter numbers are not code
+                code = is_code_span(span, mode) and span["size"] < 20  # Huge chapter numbers are not code
                 bold = "bold" in span["font"].lower() or bool(span["flags"] & 16)
                 italic = ("italic" in span["font"].lower() or "oblique" in span["font"].lower()
                           or bool(span["flags"] & 2))
                 for ch in span["chars"]:
                     x0, y0, x1, y1 = ch["bbox"]
                     c = LIGATURES.get(ch["c"], ch["c"])
-                    if code:  # books print code with typographic look-alikes; a compiler needs the real characters
+                    if code:  # Books print code with typographic look-alikes; a compiler needs the real characters
                         c = CODE_ASCII.get(c, c)
                     chars.append({"c": c, "x0": x0, "y0": y0, "x1": x1, "y1": y1,
                                   "base": ch["origin"][1], "code": code,
@@ -146,7 +156,11 @@ def page_rows(page, mode):
     result = []
     for key in sorted(rows):
         row = sorted(rows[key], key=lambda c: c["x0"])
-        visible = [c for c in row if c["c"].strip()]
+        visible = []
+        for k, c in enumerate(row):  # A space the PDF really has counts, however tight it is set
+            if c["c"].strip():
+                c["space_before"] = k > 0 and not row[k - 1]["c"].strip()
+                visible.append(c)
         if not visible:
             continue
         code_share = sum(c["code"] for c in visible) / len(visible)
@@ -187,7 +201,7 @@ def code_blocks(rows):
                     run = {"x": c["x0"], "base": c["base"], "text": "", "x1": c["x1"]}
                     runs.append(run)
                 elif gap > size * 0.15:
-                    run["text"] += " " * max(1, round(gap / (size * 0.28)))  # spaces as printed
+                    run["text"] += " " * max(1, round(gap / (size * 0.28)))  # Spaces as printed
                 run["text"] += c["c"]
                 run["x1"] = c["x1"]
                 previous_x1 = c["x1"]
@@ -207,7 +221,7 @@ def block_as_text(block):
     for run in block["runs"]:
         key = round(run["base"])
         if previous is not None and key != previous and run["base"] - previous > block["size"] * 2:
-            lines[key - 0.5] = ""  # keep the blank line between parts of a block
+            lines[key - 0.5] = ""  # Keep the blank line between parts of a block
         if key not in lines:
             lines[key] = " " * round((run["x"] - block["left"]) / unit) + run["text"]
         else:
@@ -231,7 +245,7 @@ CLANG_STYLE = ("{BasedOnStyle: LLVM, IndentWidth: 4, ColumnLimit: 0, BreakBefore
                "AlwaysBreakTemplateDeclarations: Yes, SortIncludes: Never, KeepEmptyLinesAtTheStartOfBlocks: true}")
 
 
-WRAP = 66  # characters that fit in a code panel beside the line numbers
+WRAP = 66  # Characters that fit in a code panel beside the line numbers
 
 
 def split_comment(line):
@@ -279,13 +293,13 @@ def wrap_code(text, limit=None):
         if comment is not None and code.strip():
             out += [indent + "// " + part for part in wrap_words(comment.split(), indent + "// ", limit)]
             line = code
-        elif comment is not None:  # a comment line on its own
+        elif comment is not None:  # A comment line on its own
             out += [indent + "// " + part for part in wrap_words(comment.split(), indent + "// ", limit)]
             continue
         first = True
         while len(line) > limit:
             body_start = len(line) - len(line.lstrip())
-            outside, quote = [], None  # break points outside string and character literals only
+            outside, quote = [], None  # Break points outside string and character literals only
             for i, ch in enumerate(line):
                 if quote:
                     if ch == quote and line[i - 1] != "\\":
@@ -297,7 +311,7 @@ def wrap_code(text, limit=None):
             commas = [i for c, i in outside if c]
             cut = max(commas) if commas else (max(i for _c, i in outside) if outside else -1)
             if cut <= body_start + 4:
-                break  # nothing sensible to break at
+                break  # Nothing sensible to break at
             out.append(line[:cut].rstrip())
             line = indent + " " * 8 + line[cut:].strip()
             if first is False and len(line) >= len(out[-1]):
@@ -324,7 +338,7 @@ def format_code(text):
         result = subprocess.run(["clang-format", "--style=" + CLANG_STYLE, "--assume-filename=x.cpp"],
                                 input=text, capture_output=True, text=True, timeout=20)
         if result.returncode == 0 and result.stdout.strip():
-            # a fragment cut off at a page break can leave "}" and ";" on separate lines
+            # A fragment cut off at a page break can leave "}" and ";" on separate lines
             return wrap_code(re.sub(r"\}\n\s*;", "};", result.stdout.rstrip("\n")))
     except (OSError, subprocess.SubprocessError):
         pass
@@ -333,7 +347,7 @@ def format_code(text):
 
 # ---------------------------------------------------------------- fonts
 
-EMC_FONTS = {  # role -> font name inside Effective Modern C++
+EMC_FONTS = {  # Role -> font name inside Effective Modern C++
     "serif": "MinionPro-Regular", "serif-i": "MinionPro-It", "serif-b": "MinionPro-Bold",
     "serif-bi": "MinionPro-SemiboldIt", "head": "MyriadPro-SemiboldCond",
     "emono": "UbuntuMono-Regular", "emono-b": "UbuntuMono-Bold",
@@ -372,7 +386,7 @@ def font_face_css(fonts, inline):
         italic = "italic" if "i" in style else "normal"
         if inline:
             if base not in ("sans", "mono"):
-                continue  # browsers can't use the fonts lifted from the PDF; they fall back to system fonts
+                continue  # Browsers can't use the fonts lifted from the PDF; they fall back to system fonts
             src = f"data:font/ttf;base64,{base64.b64encode(data).decode()}"
         else:
             src = role + ".font"
@@ -482,7 +496,7 @@ def segments_html(segments, counter, pills=True):
             piece = f'<span class="tc">{piece}</span>'
         elif kind == "code":
             counter[0] += 1
-            tail = "&#8202;" if after and after in ".,;:!?)]’'\"" else "&#8201;"  # a hair's room before punctuation
+            tail = "&#8202;" if after and after in ".,;:!?)]’'\"" else "&#8201;"  # A hair's room before punctuation
             piece = f'&#8201;<code id="i{counter[0]}">{piece}</code>{tail}'
         elif kind == "em":
             piece = f"<em>{piece}</em>"
@@ -631,8 +645,14 @@ def page_body(number, items, theme_name, links, images, for_pdf, ids):
 
 def page_figures(page):
     """Diagrams and pictures on the page, as rectangles (merged when they touch)."""
-    rects = [fitz.Rect(d["rect"].x0 - 0.5, d["rect"].y0 - 0.5, d["rect"].x1 + 0.5, d["rect"].y1 + 0.5)  # lines have no height
-             for d in page.get_drawings() if max(d["rect"].width, d["rect"].height) > 8]
+    # Underlines under link text are drawings too; they belong to the sentence, not to any diagram
+    words = [fitz.Rect(w[:4]) for w in page.get_text("words")]
+
+    def underline(r):
+        return r.height < 2 and r.width < 200 and any(
+            abs(w.y1 - r.y0) < 4 and w.x0 - 2 <= r.x0 and r.x1 <= w.x1 + 2 for w in words)
+    rects = [fitz.Rect(d["rect"].x0 - 0.5, d["rect"].y0 - 0.5, d["rect"].x1 + 0.5, d["rect"].y1 + 0.5)  # Lines have no height
+             for d in page.get_drawings() if max(d["rect"].width, d["rect"].height) > 8 and not underline(d["rect"])]
     for image in page.get_images(full=True):
         rects += page.get_image_rects(image[0])
     merged = []
@@ -645,7 +665,7 @@ def page_figures(page):
         else:
             merged.append(fitz.Rect(rect))
     changed = True
-    while changed:  # keep merging until no two pieces of a diagram are left apart
+    while changed:  # Keep merging until no two pieces of a diagram are left apart
         changed = False
         for a in range(len(merged)):
             for b in range(a + 1, len(merged)):
@@ -667,10 +687,10 @@ def page_table(page, rect, rows):
             continue
         for item in d["items"]:
             if item[0] != "l":
-                return None  # curves, boxes, images: a picture, not a table
+                return None  # Curves, boxes, images: a picture, not a table
             a, b = item[1], item[2]
             if abs(a.x - b.x) > 1 and abs(a.y - b.y) > 1:
-                return None  # a diagonal line: a diagram
+                return None  # A diagonal line: a diagram
     inside = [r for r in rows if rect.y0 - 2 <= r["base"] <= rect.y1 + 2]
     if len(inside) < 3:
         return None
@@ -729,7 +749,7 @@ def prose_segments(row):
     segments, previous = [], None
     for c in row["visible"]:
         kind = "code" if c["code"] else ("em" if c["italic"] else "text")
-        if previous is not None and c["x0"] - previous["x1"] > c["size"] * 0.2:
+        if previous is not None and (c["x0"] - previous["x1"] > c["size"] * 0.2 or c.get("space_before")):
             space_kind = "code" if (kind == "code" and segments[-1][1] == "code") else (
                 kind if kind == segments[-1][1] else "text")
             segments.append([" ", space_kind])
@@ -799,7 +819,7 @@ def page_items(page, rows, blocks, figures, body_size):
             paragraph.clear()
             bullet[0] = False
 
-    leaders = re.compile(r"(?:\.\s?){4,}")  # dot leaders, packed (....) or spaced (. . . .)
+    leaders = re.compile(r"(?:\.\s?){4,}")  # Dot leaders, packed (....) or spaced (. . . .)
     toc_page = sum(1 for r in rows if leaders.search("".join(c["c"] for c in r["chars"]))) >= 3
     for row in rows:
         if toc_page and not row["is_code"] and row["size"] < body_size * 1.15:
@@ -815,7 +835,7 @@ def page_items(page, rows, blocks, figures, body_size):
             flush()
             items.append(("fig", figure_at.pop(0)[1]))
         if any(f.y0 - 2 <= row["base"] <= f.y1 + 2 for f in figures):
-            continue  # labels inside a diagram are part of its picture
+            continue  # Labels inside a diagram are part of its picture
         if row["base"] in block_at:
             flush()
             items.append(("code", format_code(block_as_text(block_at[row["base"]]))))
@@ -824,7 +844,7 @@ def page_items(page, rows, blocks, figures, body_size):
         if row["is_code"]:
             continue
         if row["size"] < body_size * 2 and (row["base"] < height * 0.07 or row["base"] > height * 0.95):
-            continue  # running heads and page numbers
+            continue  # Running heads and page numbers
         segments = prose_segments(row)
         text = "".join(t for t, _ in segments).strip()
         if not text:
@@ -834,8 +854,8 @@ def page_items(page, rows, blocks, figures, body_size):
             items.append(("chapnum", text))
             continue
         opener = any(k == "chapnum" for k, _ in items)
-        numbered = re.match(r"^(\[\d+\])\s*", text)
-        if numbered and not row["bold"]:  # [1] Advice-style numbered points: one item each, number hanging
+        numbered = re.match(r"^(\[\d+\]|\d{1,3}\.)\s+(?=\S)", text)
+        if numbered and not row["bold"] and not re.match(r"^\d+\.\d", text):  # [1] Advice-style numbered points: one item each, number hanging
             flush()
             mark = numbered.group(1)
             bullet[0] = mark
@@ -858,7 +878,7 @@ def page_items(page, rows, blocks, figures, body_size):
             paragraph.append(trimmed)
             last_base = row["base"]
             continue
-        if not opener and text.startswith("•"):  # a bullet in running text starts a list item
+        if not opener and text.startswith("•"):  # A bullet in running text starts a list item
             flush()
             bullet[0] = True
             after = [c for c in row["visible"] if c["c"] != "\u2022"]
@@ -868,9 +888,9 @@ def page_items(page, rows, blocks, figures, body_size):
             last_base = row["base"]
             continue
         if items and items[-1][0] == "toc" and "•" not in text and row["size"] < body_size * 1.15:
-            items[-1][1][-1] = items[-1][1][-1] + [(": ", "text")] + segments  # sub-sections of the entry above, code kept
+            items[-1][1][-1] = items[-1][1][-1] + [(": ", "text")] + segments  # Sub-sections of the entry above, code kept
             continue
-        if "•" in text:  # the list of sections on a chapter's opening page
+        if "•" in text:  # The list of sections on a chapter's opening page
             flush()
             entries = [[(e.strip(" ;"), "text")] for e in text.split("•") if e.strip(" ;")]
             if items and items[-1][0] == "toc":
@@ -881,7 +901,7 @@ def page_items(page, rows, blocks, figures, body_size):
         if row["size"] >= body_size * 1.15 and row["bold"]:
             flush()
             # The book's own numbering says how deep a heading is (1.2 is a section, 1.2.1 a subsection); without a
-            # number, its size against the body text decides. A 13 pt heading over 10 pt text is a section.
+            # Number, its size against the body text decides. A 13 pt heading over 10 pt text is a section.
             number = re.match(r"\s*(\d+(?:\.\d+)+)\s", text)
             if row["size"] >= body_size * 1.8:
                 level = "h1"
@@ -894,19 +914,19 @@ def page_items(page, rows, blocks, figures, body_size):
             last_base = None
             continue
         if after_title and items and items[-1][0].startswith("epigraph") and text.lstrip().startswith(("–", "—", "-", "―")):
-            # the quote's author, anchored by its right edge as in the book, so it can't run off the page
+            # The quote's author, anchored by its right edge as in the book, so it can't run off the page
             gap = max(0.0, col_right - row["visible"][-1]["x1"]) / col_width
             items.append((f"attrib:r{gap:.3f}", segments))
             after_title = False
             continue
         if after_title and all(k == "em" or not t.strip() for t, k in segments):
-            # where the quote starts, pulled left just enough that its longest line still fits in the new type
+            # Where the quote starts, pulled left just enough that its longest line still fits in the new type
             width = (row["visible"][-1]["x1"] - row["x0"]) / col_width
             margin = max(0.0, min((row["x0"] - col_left) / col_width, 1 - width * 1.3 - 0.02))
             if items and items[-1][0].startswith("epigraph"):
                 before = float(items[-1][0].partition(":")[2] or 0)
                 items[-1] = (f"epigraph:{min(before, margin):.3f}",
-                             items[-1][1] + [("\u2028", "text")] + segments)  # keep the book's line break
+                             items[-1][1] + [("\u2028", "text")] + segments)  # Keep the book's line break
             else:
                 items.append((f"epigraph:{margin:.3f}", segments))
             continue
@@ -914,7 +934,7 @@ def page_items(page, rows, blocks, figures, body_size):
         if last_base is not None and row["base"] - last_base > row["size"] * 1.9:
             flush()
         elif bullet[0] and row["x0"] < bullet_x[0] - 3:
-            flush()  # back at the margin: the list item is over
+            flush()  # Back at the margin: the list item is over
         paragraph.append(segments)
         last_base = row["base"]
     flush()
@@ -932,131 +952,151 @@ def code_links(path):
     return vscode, clion
 
 
+CHUNK = 150  # Pages typeset at a time: a 2,000-page book in one go grows past what a PDF in memory can hold
+
+
 def render_pdf(book, pages, theme_name, fonts, figure_images, path):
-    """Typeset each book page as one PDF page, then draw rounded code boxes and code pills behind the text."""
+    """Typeset each book page as one PDF page, then draw rounded code boxes and code pills behind the text.
+    Long books are set in parts of CHUNK pages, each compressed on disk, then joined into one file."""
     t = THEMES[theme_name]
     archive = fitz.Archive()
     for role, data in fonts.items():
         archive.add(data, role + ".font")
-    for name, (data, _w) in figure_images.items():
-        archive.add(data, name)
+    for folder in {os.path.dirname(p) for p, _w in figure_images.values()}:
+        archive.add(folder)
     css = font_face_css(fonts, inline=False) + "\n" + style_css(theme_name, True)
-    buffer = io.BytesIO()
-    writer = fitz.DocumentWriter(buffer)
-    decorations = []
-    for index, number, items, links, local_paths in pages:
-        source = book[index].rect
-        width, margin = source.width + 80, 48
-        ids = {}
-        body = page_body(number, items, theme_name, list(links), {k: (k, v[1]) for k, v in figure_images.items()},
-                         True, ids)
-        # measure, then lay out on a page exactly that tall
-        story = fitz.Story(html=body, user_css=css, archive=archive)
-        _more, filled = story.place(fitz.Rect(margin, margin, width - margin, 20000))
-        height = max(source.height, fitz.Rect(filled).y1 + margin)
-        story = fitz.Story(html=body, user_css=css, archive=archive)
-        device = writer.begin_page(fitz.Rect(0, 0, width, height))
-        story.place(fitz.Rect(margin, margin, width - margin, height))
-        found = []
-        story.element_positions(lambda p: found.append((p.id, fitz.Rect(p.rect))) if p.id else None)
-        story.draw(device)
-        writer.end_page()
-        decorations.append((found, ids, local_paths))
-    writer.close()
-
-    doc = fitz.open("pdf", buffer.getvalue())
+    figures = {k: (k, v[1]) for k, v in figure_images.items()}
     label_index = {}
     for i, (_index, number, *_rest) in enumerate(pages):
         label_index.setdefault(number.lower(), i)
-    outline = []
-    for page_no, (page, (found, ids, local_paths)) in enumerate(zip(doc, decorations)):
-        links = ids.get("links", {})
-        for element_id, (level, title) in ids.get("heads", {}).items():
-            numbered = re.match(r"^(\d+(?:\.\d+)*)\s", title)
-            if numbered:  # 3.2.1 is a third-level entry, whatever its type size
-                level = numbered.group(1).count(".") + 1
-            if title:
-                outline.append([level, title, page_no + 1])
-        # A code pill can come back as one rectangle per word ("enum", "class"): join the pieces on each line
-        # so "enum class" is one pill. Pieces on different lines stay separate, as the text really wraps there.
-        joined, rest = {}, []
-        for element_id, rect in found:
-            if element_id.startswith("i") and element_id[1:].isdigit():
-                pieces = joined.setdefault(element_id, [])
-                for k, other in enumerate(pieces):
-                    if abs(other.y0 - rect.y0) < 2 and abs(other.y1 - rect.y1) < 2:
-                        pieces[k] = fitz.Rect(other) | rect
-                        break
-                else:
-                    pieces.append(fitz.Rect(rect))
-            else:
-                rest.append((element_id, rect))
-        found = rest + [(element_id, r) for element_id, pieces in joined.items() for r in pieces]
-        seen = set()
-        for element_id, rect in found:
-            if rect.width < 1 or (element_id, tuple(rect)) in seen:
-                continue
-            seen.add((element_id, tuple(rect)))
-            if element_id.startswith("b") and t["box"]:
-                rect = fitz.Rect(rect.x0 - 12, rect.y0 - 9, rect.x1 + 12, rect.y1 + 7)
-                page.draw_rect(rect, color=hex_to_rgb(t["box_line"]), fill=hex_to_rgb(t["box"]), width=0.6,
-                               radius=min(0.06, 10 / max(rect.height, 1)), overlay=False)
-            elif element_id.startswith("i") and t["inline_bg"]:
-                pill = fitz.Rect(rect.x0 - 2.5, rect.y0 + 0.5, rect.x1 + 2.5, rect.y1 + 0.5)
-                page.draw_rect(pill, color=hex_to_rgb(t["inline_line"]), fill=hex_to_rgb(t["inline_bg"]), width=0.5,
-                               radius=min(0.3, 4 / max(pill.height, 1)), overlay=False)
-            elif element_id.startswith("t") and element_id[1:].isdigit():
-                target = ids.get("toclinks", {}).get(element_id, "").lower()
-                if target in label_index:  # contents entries jump to their page
-                    row = fitz.Rect(rect.x0, rect.y0, page.rect.width - 48, rect.y1)
-                    page.insert_link({"kind": fitz.LINK_GOTO, "from": row, "page": label_index[target],
-                                      "to": fitz.Point(0, 0)})
-            elif element_id[0] == "a" and element_id[1:].isdigit():
-                pill = fitz.Rect(rect.x0 - 5, rect.y0 - 1, rect.x1 + 5, rect.y1 + 2)
-                page.draw_rect(pill, color=None, fill=hex_to_rgb(t["pill"]), radius=0.45, overlay=False)
-                page.insert_link({"kind": fitz.LINK_URI, "from": pill, "uri": links[element_id]})
-            elif element_id[0] in "vk" and element_id[1:].isdigit():
-                pill = fitz.Rect(rect.x0 - 5, rect.y0 - 1, rect.x1 + 5, rect.y1 + 2)
-                page.draw_rect(pill, color=None, fill=hex_to_rgb(t["pill"]), radius=0.45, overlay=False)
-                # Preview won't open app links (vscode://), so the PDF opens the example file itself
-                target = local_paths[int(element_id[1:]) - 1]
-                page.insert_link({"kind": fitz.LINK_URI, "from": pill,
-                                  "uri": ("file://" + urllib.parse.quote(target)) if element_id[0] == "v"
-                                  else links[element_id]})
-        if t["page"]:  # drawn last so it ends up beneath everything else
-            page.draw_rect(page.rect, color=None, fill=hex_to_rgb(t["page"]), overlay=False)
-    if outline:  # the sidebar in Preview: every chapter and section, clickable
-        top = min(level for level, _t, _p in outline)
-        fixed, last = [], top - 1
-        for level, title, page_no in outline:
-            level = min(level - top + 1, last + 1)
-            fixed.append([level, title, page_no]); last = level
-        doc.set_toc(fixed)
-    # the book's own page numbers (i, ii, ... 1, 2, ...) show in Preview's page box and Go to Page
+    outline, jumps, parts = [], [], []
+    work = tempfile.mkdtemp(prefix="parser-pdf-")
     try:
-        labels = [number for _i, number, _items, _links, _paths in pages]
-        rules, k = [], 0
-        while k < len(labels):
-            start = k
-            rules.append({"startpage": k, "prefix": labels[k], "style": "", "firstpagenum": 1})
-            k += 1
-            if labels[start].isdigit():
-                while k < len(labels) and labels[k].isdigit() and int(labels[k]) == int(labels[k - 1]) + 1:
-                    k += 1
-                rules[-1].update(prefix="", style="D", firstpagenum=int(labels[start]))
-            elif re.fullmatch(r"[ivxlcdm]+", labels[start]):
-                roman = lambda v: sum((1 if c == "i" else 5 if c == "v" else 10 if c == "x" else 50 if c == "l"
-                                       else 100 if c == "c" else 500 if c == "d" else 1000) * (
-                    -1 if j + 1 < len(v) and "ivxlcdm".index(c) < "ivxlcdm".index(v[j + 1]) else 1)
-                    for j, c in enumerate(v))
-                while (k < len(labels) and re.fullmatch(r"[ivxlcdm]+", labels[k])
-                       and roman(labels[k]) == roman(labels[k - 1]) + 1):
-                    k += 1
-                rules[-1].update(prefix="", style="r", firstpagenum=roman(labels[start]))
-        doc.set_page_labels(rules)
-    except Exception:
-        pass  # labels are a convenience; never fail a book over them
-    doc.save(path, garbage=3, deflate=True)
+        for start in range(0, len(pages), CHUNK):
+            part_path = os.path.join(work, f"part{start:06d}.pdf")
+            writer = fitz.DocumentWriter(part_path)
+            decorations = []
+            for index, number, items, links, local_paths in pages[start:start + CHUNK]:
+                source = book[index].rect
+                width, margin = source.width + 80, 48
+                ids = {}
+                body = page_body(number, items, theme_name, list(links), figures, True, ids)
+                # Measure, then lay out on a page exactly that tall
+                story = fitz.Story(html=body, user_css=css, archive=archive)
+                _more, filled = story.place(fitz.Rect(margin, margin, width - margin, 14000))
+                height = min(14400, max(source.height, fitz.Rect(filled).y1 + margin))  # 14,400 pt: a PDF's limit
+                story = fitz.Story(html=body, user_css=css, archive=archive)
+                device = writer.begin_page(fitz.Rect(0, 0, width, height))
+                story.place(fitz.Rect(margin, margin, width - margin, height))
+                found = []
+                story.element_positions(lambda p: found.append((p.id, fitz.Rect(p.rect))) if p.id else None)
+                story.draw(device)
+                writer.end_page()
+                decorations.append((found, ids, local_paths))
+            writer.close()
+            doc = fitz.open(part_path)
+            for offset, (page, (found, ids, local_paths)) in enumerate(zip(doc, decorations)):
+                page_no = start + offset
+                links = ids.get("links", {})
+                for element_id, (level, title) in ids.get("heads", {}).items():
+                    numbered = re.match(r"^(\d+(?:\.\d+)*)\s", title)
+                    if numbered:  # 3.2.1 is a third-level entry, whatever its type size
+                        level = numbered.group(1).count(".") + 1
+                    if title:
+                        outline.append([level, title, page_no + 1])
+                # A code pill can come back as one rectangle per word ("enum", "class"): join the pieces on each line
+                # So "enum class" is one pill. Pieces on different lines stay separate, as the text really wraps there.
+                joined, rest = {}, []
+                for element_id, rect in found:
+                    if element_id.startswith("i") and element_id[1:].isdigit():
+                        pieces = joined.setdefault(element_id, [])
+                        for k, other in enumerate(pieces):
+                            if abs(other.y0 - rect.y0) < 2 and abs(other.y1 - rect.y1) < 2:
+                                pieces[k] = fitz.Rect(other) | rect
+                                break
+                        else:
+                            pieces.append(fitz.Rect(rect))
+                    else:
+                        rest.append((element_id, rect))
+                found = rest + [(element_id, r) for element_id, pieces in joined.items() for r in pieces]
+                seen = set()
+                for element_id, rect in found:
+                    if rect.width < 1 or (element_id, tuple(rect)) in seen:
+                        continue
+                    seen.add((element_id, tuple(rect)))
+                    if element_id.startswith("b") and t["box"]:
+                        rect = fitz.Rect(rect.x0 - 12, rect.y0 - 9, rect.x1 + 12, rect.y1 + 7)
+                        page.draw_rect(rect, color=hex_to_rgb(t["box_line"]), fill=hex_to_rgb(t["box"]), width=0.6,
+                                       radius=min(0.06, 10 / max(rect.height, 1)), overlay=False)
+                    elif element_id.startswith("i") and t["inline_bg"]:
+                        pill = fitz.Rect(rect.x0 - 2.5, rect.y0 + 0.5, rect.x1 + 2.5, rect.y1 + 0.5)
+                        page.draw_rect(pill, color=hex_to_rgb(t["inline_line"]), fill=hex_to_rgb(t["inline_bg"]), width=0.5,
+                                       radius=min(0.3, 4 / max(pill.height, 1)), overlay=False)
+                    elif element_id.startswith("t") and element_id[1:].isdigit():
+                        target = ids.get("toclinks", {}).get(element_id, "").lower()
+                        if target in label_index:  # Contents entries jump to their page
+                            row = fitz.Rect(rect.x0, rect.y0, page.rect.width - 48, rect.y1)
+                            jumps.append((page_no, row, label_index[target]))  # Added once the whole book is joined
+                    elif element_id[0] == "a" and element_id[1:].isdigit():
+                        pill = fitz.Rect(rect.x0 - 5, rect.y0 - 1, rect.x1 + 5, rect.y1 + 2)
+                        page.draw_rect(pill, color=None, fill=hex_to_rgb(t["pill"]), radius=0.45, overlay=False)
+                        page.insert_link({"kind": fitz.LINK_URI, "from": pill, "uri": links[element_id]})
+                    elif element_id[0] in "vk" and element_id[1:].isdigit():
+                        pill = fitz.Rect(rect.x0 - 5, rect.y0 - 1, rect.x1 + 5, rect.y1 + 2)
+                        page.draw_rect(pill, color=None, fill=hex_to_rgb(t["pill"]), radius=0.45, overlay=False)
+                        # Preview won't open app links (vscode://), so the PDF opens the example file itself
+                        target = local_paths[int(element_id[1:]) - 1]
+                        page.insert_link({"kind": fitz.LINK_URI, "from": pill,
+                                          "uri": ("file://" + urllib.parse.quote(target)) if element_id[0] == "v"
+                                          else links[element_id]})
+                if t["page"]:  # Drawn last so it ends up beneath everything else
+                    page.draw_rect(page.rect, color=None, fill=hex_to_rgb(t["page"]), overlay=False)
+            packed = part_path.replace(".pdf", "z.pdf")
+            doc.save(packed, garbage=3, deflate=True)
+            doc.close()
+            os.remove(part_path)
+            parts.append(packed)
+            progress(f"Setting {theme_name}", min(start + CHUNK, len(pages)), len(pages))
+        doc = fitz.open()
+        for packed in parts:
+            with fitz.open(packed) as part:
+                doc.insert_pdf(part)
+        for page_no, row, target in jumps:  # Contents entries jump to their page
+            doc[page_no].insert_link({"kind": fitz.LINK_GOTO, "from": row, "page": target, "to": fitz.Point(0, 0)})
+        if outline:  # The sidebar in Preview: every chapter and section, clickable
+            top = min(level for level, _t, _p in outline)
+            fixed, last = [], top - 1
+            for level, title, page_no in outline:
+                level = min(level - top + 1, last + 1)
+                fixed.append([level, title, page_no]); last = level
+            doc.set_toc(fixed)
+        # The book's own page numbers (i, ii, ... 1, 2, ...) show in Preview's page box and Go to Page
+        try:
+            labels = [number for _i, number, _items, _links, _paths in pages]
+            rules, k = [], 0
+            while k < len(labels):
+                start = k
+                rules.append({"startpage": k, "prefix": labels[k], "style": "", "firstpagenum": 1})
+                k += 1
+                if labels[start].isdigit():
+                    while k < len(labels) and labels[k].isdigit() and int(labels[k]) == int(labels[k - 1]) + 1:
+                        k += 1
+                    rules[-1].update(prefix="", style="D", firstpagenum=int(labels[start]))
+                elif re.fullmatch(r"[ivxlcdm]+", labels[start]):
+                    roman = lambda v: sum((1 if c == "i" else 5 if c == "v" else 10 if c == "x" else 50 if c == "l"
+                                           else 100 if c == "c" else 500 if c == "d" else 1000) * (
+                        -1 if j + 1 < len(v) and "ivxlcdm".index(c) < "ivxlcdm".index(v[j + 1]) else 1)
+                        for j, c in enumerate(v))
+                    while (k < len(labels) and re.fullmatch(r"[ivxlcdm]+", labels[k])
+                           and roman(labels[k]) == roman(labels[k - 1]) + 1):
+                        k += 1
+                    rules[-1].update(prefix="", style="r", firstpagenum=roman(labels[start]))
+            doc.set_page_labels(rules)
+        except Exception:
+            pass  # Labels are a convenience; never fail a book over them
+        doc.save(path, garbage=3, deflate=True)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
 
 
 def mark_svg():
@@ -1089,12 +1129,18 @@ def write_html(pages, path, title, theme_name, fonts, figure_images):
     t = THEMES[theme_name]
     emc = theme_name == "emc"
     css = font_face_css(fonts, inline=True) + "\n" + style_css(theme_name, False)
-    images = {k: ("data:image/png;base64," + base64.b64encode(v[0]).decode(), v[1])
-              for k, v in figure_images.items()}
-    parts, ids = [], {}
-    for index, number, items, links, _paths in pages:
-        parts.append(f'<div class="page" id="p{html.escape(number)}" data-page="{html.escape(number)}">{html.escape(number)}</div>')
-        parts.append(page_body(number, items, theme_name, list(links), images, False, ids))
+    class LazyImages(dict):
+        """Each picture is read and encoded only when its page is written."""
+        def __getitem__(self, key):
+            path_, width = figure_images[key]
+            with open(path_, "rb") as fh:
+                kind = "jpeg" if path_.endswith(".jpg") else "png"
+                return f"data:image/{kind};base64," + base64.b64encode(fh.read()).decode(), width
+
+        def __contains__(self, key):
+            return key in figure_images
+    images = LazyImages()
+    ids = {}
     html_px = round(THEMES["light"]["size"] * 1.9)  # 11 pt on the page reads as 21 px on screen
     roles = "".join(f".r-{role}{{color:var(--{v})}}" for role, v in CODE_VARS.items())
     start = "dark" if theme_name == "dark" else "light"
@@ -1149,12 +1195,12 @@ img{{max-width:100%}}
   <label>&#8597; <input type="range" id="lh" min="1.1" max="2.4" step="0.05" value="{t['line_height']}" aria-label="Line height"></label>
   {'' if emc else '<button id="theme" aria-label="Light or dark">Dark</button>'}
 </div>
-{chr(10).join(parts)}
+\x00PAGES\x00
 <script>
 const root = document.documentElement;
 const store = (() => {{ try {{ localStorage.setItem('_p', '1'); return localStorage; }} catch (e) {{ return null; }} }})();
 const get = (k, d) => (store && store.getItem('parser:' + k)) || d, put = (k, v) => store && store.setItem('parser:' + k, v);
-// type size, line height and theme, remembered
+// Type size, line height and theme, remembered
 const fs = document.getElementById('fs'), lh = document.getElementById('lh'), th = document.getElementById('theme');
 const apply = () => {{ root.style.setProperty('--fs', fs.value + 'px'); root.style.setProperty('--lh', lh.value); }};
 fs.value = get('fs', fs.value); lh.value = get('lh', lh.value); apply();
@@ -1164,7 +1210,7 @@ if (th) {{
   setTheme(get('theme', root.dataset.theme));
   th.onclick = () => {{ const m = root.dataset.theme === 'dark' ? 'light' : 'dark'; setTheme(m); put('theme', m); }};
 }}
-// chapter and page follow the scroll
+// Chapter and page follow the scroll
 const marks = [...document.querySelectorAll('.page')], chapters = [...document.querySelectorAll('h1')];
 const go = document.getElementById('go'), chap = document.getElementById('chap');
 const track = () => {{
@@ -1178,7 +1224,7 @@ const track = () => {{
 addEventListener('scroll', track, {{ passive: true }}); track();
 go.onsubmit = e => {{ e.preventDefault(); const el = document.getElementById('p' + go.n.value.trim().toLowerCase()) ||
   document.getElementById('p' + go.n.value.trim()); if (el) el.scrollIntoView(); go.n.blur(); }};
-// search: Enter jumps to the next match below where you are
+// Search: Enter jumps to the next match below where you are
 const find = document.getElementById('find');
 const blocks = () => [...document.querySelectorAll('h1,h2,h3,p,li,pre,td')].filter(el => !el.closest('.bar'));
 find.onkeydown = e => {{
@@ -1190,7 +1236,7 @@ find.onkeydown = e => {{
   document.querySelectorAll('.hit').forEach(el => el.classList.remove('hit'));
   if (next) {{ next.classList.add('hit'); next.scrollIntoView({{ block: 'center' }}); }}
 }};
-// every code example can be edited in place; Copy and Save leave the line numbers out
+// Every code example can be edited in place; Copy and Save leave the line numbers out
 const code = pre => {{ const c = pre.cloneNode(true); c.querySelectorAll('.ln').forEach(n => n.remove()); return c.textContent; }};
 document.querySelectorAll('pre[id]').forEach(pre => {{
   pre.contentEditable = 'true'; pre.spellcheck = false;
@@ -1210,8 +1256,14 @@ document.querySelectorAll('pre[id]').forEach(pre => {{
 }});
 </script>
 </body></html>"""
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(page_html)
+    head, tail = page_html.split("\x00PAGES\x00")
+    with open(path, "w", encoding="utf-8") as f:  # Written page by page, so a huge book never sits in memory whole
+        f.write(head)
+        for index, number, items, links, _paths in pages:
+            f.write(f'<div class="page" id="p{html.escape(number)}" data-page="{html.escape(number)}">'
+                    f'{html.escape(number)}</div>\n')
+            f.write(page_body(number, items, theme_name, list(links), images, False, ids) + "\n")
+        f.write(tail)
 
 
 def write_markdown(pages, path):
@@ -1289,7 +1341,7 @@ def default_out(pdf, name):
     return os.path.join(os.getcwd(), name)
 
 
-ASK_AI = {"on": True, "book": ""}  # the Ask AI button under each example; parser --no-ask-ai turns it off
+ASK_AI = {"on": True, "book": ""}  # The Ask AI button under each example; parser --no-ask-ai turns it off
 
 
 
@@ -1355,7 +1407,7 @@ def finished(out_dir, editions):
 
 def main():
     here = os.path.dirname(os.path.realpath(__file__))
-    S = argparse.SUPPRESS  # working options kept out of the help, so it stays short
+    S = argparse.SUPPRESS  # Working options kept out of the help, so it stays short
     parser = argparse.ArgumentParser(
         prog="parser", description="Makes any PDF readable, code especially.",
         epilog="Writes light and dark .pdf .html .md to ./<book>/.",
@@ -1389,8 +1441,8 @@ def main():
     if not 1.0 <= args.line_height <= 3.0:
         sys.exit("parser: -lineHeight works between 1.0 and 3.0; 1.5 is the default.")
     global WRAP
-    WRAP = int(66 * 9.6 / round(args.font_size * 0.915, 2))  # characters that fit in the code panel at this size
-    for name_ in ("light", "dark"):  # code keeps its proportion to the text
+    WRAP = int(66 * 9.6 / round(args.font_size * 0.915, 2))  # Characters that fit in the code panel at this size
+    for name_ in ("light", "dark"):  # Code keeps its proportion to the text
         THEMES[name_].update(size=args.font_size, line_height=args.line_height,
                              code_size=round(args.font_size * 0.915, 2))
     book = fitz.open(args.pdf)
@@ -1402,7 +1454,7 @@ def main():
     out_dir = os.path.abspath(os.path.expanduser(args.out or default_out(args.pdf, name)))
     code_dir = os.path.join(out_dir, "code")
     os.makedirs(code_dir, exist_ok=True)
-    if not args.pages:  # a full run replaces the examples from any earlier run, so the folder matches this book
+    if not args.pages:  # A full run replaces the examples from any earlier run, so the folder matches this book
         for old in os.listdir(code_dir):
             if re.fullmatch(r"p[\w]+-\d+\.cpp", old):
                 os.remove(os.path.join(code_dir, old))
@@ -1414,9 +1466,11 @@ def main():
         wanted.remove("emc")
 
     indices = list(parse_pages(args.pages, len(book)))
-    analysed, sizes = {}, []
-    for index in indices:
+
+    def analyse(index):
         rows = page_rows(book[index], args.detect)
+        # Ebook leftovers that mean nothing on a page ("Click here to view code image" sits above every example)
+        rows = [r for r in rows if not "".join(c["c"] for c in r["visible"]).lower().startswith(EBOOK_JUNK)]
         figures = page_figures(book[index])
         previous = None
         for r in rows:  # "• Resource Management" then "unique_ptr, shared_ptr" in code type: still the list, not a code block
@@ -1428,20 +1482,26 @@ def main():
                     and len(text) < 90 and "{" not in text and not text.rstrip().endswith((";", "}"))):
                 r["is_code"], r["toc_cont"] = False, True
             previous = r
-        for k, f in enumerate(figures):  # labels beside a diagram (p:, v:) belong in its picture
+        for k, f in enumerate(figures):  # Labels beside a diagram (p:, v:) belong in its picture
             for r in rows:
                 if f.y0 - 2 <= r["base"] <= f.y1 + 2 and len(r["visible"]) < 12:
                     for c in r["visible"]:
                         figures[k] = fitz.Rect(figures[k]) | fitz.Rect(c["x0"], c["y0"], c["x1"], c["y1"])
         tables = {k: t for k, f in enumerate(figures) if (t := page_table(book[index], f, rows))}
-        analysed[index] = (rows, tables, code_blocks([r for r in rows if not any(
-            f.y0 - 2 <= r["base"] <= f.y1 + 2 for f in figures)]), figures)
-        sizes += [r["size"] for r in rows if not r["is_code"]]
+        blocks = code_blocks([r for r in rows if not any(f.y0 - 2 <= r["base"] <= f.y1 + 2 for f in figures)])
+        return rows, tables, blocks, figures
+
+    # The body text size, from up to 120 pages spread through the book: enough to know it, without holding
+    # Every page in memory (a 2,000-page book would need gigabytes).
+    step = max(1, len(indices) // 120)
+    sizes = [r["size"] for index in indices[::step] for r in page_rows(book[index], args.detect) if not r["is_code"]]
     body_size = statistics.median(sizes) if sizes else 10
 
+    figure_dir = tempfile.mkdtemp(prefix="parser-figures-")  # Pictures wait on disk, not in memory
+    atexit.register(shutil.rmtree, figure_dir, ignore_errors=True)
     pages, figure_images, examples = [], {}, 0
     for index in indices:
-        rows, tables, blocks, figures = analysed[index]
+        rows, tables, blocks, figures = analyse(index)
         number = book[index].get_label() or str(index + 1)
         items = page_items(book[index], rows, blocks, figures, body_size)
         links, paths, counter, final = [], [], 0, []
@@ -1458,9 +1518,18 @@ def main():
             elif kind == "fig" and content in tables:
                 final.append(("table", tables[content]))
             elif kind == "fig":
-                key = f"fig-{index}-{content}.png"
                 rect = figures[content]
-                figure_images[key] = (book[index].get_pixmap(dpi=220, clip=rect).tobytes("png"), round(rect.width))
+                page = book[index]
+                photo = any(fitz.Rect(r).intersects(rect) for img in page.get_images(full=True)
+                            for r in page.get_image_rects(img[0]))
+                # Photographs as JPEG, line drawings as PNG; the same picture used again (an icon) is stored once
+                pix = page.get_pixmap(dpi=160 if photo else 200, clip=rect)
+                data = pix.tobytes("jpg", jpg_quality=82) if photo else pix.tobytes("png")
+                key = hashlib.sha1(data).hexdigest()[:16] + (".jpg" if photo else ".png")
+                if key not in figure_images:
+                    with open(os.path.join(figure_dir, key), "wb") as fh:
+                        fh.write(data)
+                    figure_images[key] = (os.path.join(figure_dir, key), round(rect.width))
                 final.append((kind, key))
             else:
                 final.append((kind, content))
