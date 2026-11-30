@@ -5,6 +5,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 python3 -m pip install --user -q pymupdf pygments clang-format 2>/dev/null \
   || python3 -m pip install --user --break-system-packages -q pymupdf pygments clang-format
 BIN="$HOME/.local/bin"; mkdir -p "$BIN"
+chmod +x "$HERE/parser.py" "$HERE/install"
 ln -sf "$HERE/parser.py" "$BIN/parser"
 USERBIN="$(python3 -m site --user-base)/bin"
 for dir in "$BIN" "$USERBIN"; do
