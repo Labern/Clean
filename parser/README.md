@@ -14,7 +14,7 @@ Keeps the reader focused on their learning, not the heinous typographical choice
 
 It reads every character on every page with its font, size and colour. Blue or typewriter text is code; the rest is prose. Lines are put back together as paragraphs, headings, lists and code blocks. The code is spaced properly by clang-format and coloured the way VS Code colours it. Then each page is set again, one new page for each old one, so page 33 is still page 33.
 
-You get a light and a dark edition, each as a PDF, an HTML page and Markdown, in `iCloud Drive/Parser/<book>/`. Every code example is also saved as its own `.cpp` file, and the tag under it opens it.
+You get a light and a dark edition, each as a PDF, an HTML page and Markdown, in a folder named after the book, wherever you ran `parser`. Every code example is also saved as its own `.cpp` file, and the tag under it opens it.
 
 ## Setup
 

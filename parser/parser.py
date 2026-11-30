@@ -1244,11 +1244,8 @@ end tell'''
 
 
 def default_out(pdf, name):
-    """iCloud Drive/Parser/<book> when iCloud is there (so it reaches the phone), else beside the PDF."""
-    icloud = os.path.expanduser("~/Library/Mobile Documents/com~apple~CloudDocs")
-    if os.path.isdir(icloud):
-        return os.path.join(icloud, "Parser", name)
-    return os.path.join(os.path.dirname(os.path.abspath(pdf)), "Parser", name)
+    """A folder named after the book, in the folder you ran parser from."""
+    return os.path.join(os.getcwd(), name)
 
 
 ASK_AI = {"on": True, "book": ""}  # the Ask AI button under each example; parser --no-ask-ai turns it off
@@ -1260,7 +1257,7 @@ USAGE = """*Parser++;  turns an ugly programming book into a beautiful one
   -fontSize 11                        text size in points (default 11; 9 to 16 reads well)
   -lineHeight 1.5                     space between lines (default 1.5; 1.3 to 1.9 reads well)
   -p 30-40                            only these pages
-  -o FOLDER                           write somewhere else (default: iCloud Drive/Parser/<book>)
+  -o FOLDER                           write somewhere else (default: a <book> folder where you run parser)
   -e light,dark                       choose the editions
   --emc EMC.pdf                       add the Effective Modern C++ style, with the fonts from your copy
   --email ADDRESS                     send the finished editions to yourself
@@ -1280,7 +1277,7 @@ def main():
     parser = argparse.ArgumentParser(
         prog="parser", description="Re-set an ugly programming book as a beautiful one.")
     parser.add_argument("pdf", help="the book")
-    parser.add_argument("-o", "--out", help="output folder (default: iCloud Drive/Parser/<book>, with light/, dark/ and code/ inside)")
+    parser.add_argument("-o", "--out", help="output folder (default: <book>/ in the folder you run parser from)")
     parser.add_argument("-p", "--pages", help="only these pages, e.g. 30-40")
     parser.add_argument("-e", "--editions", default="light,dark",
                         help="comma list from light, dark, emc (default: light,dark; emc is added with --emc)")
