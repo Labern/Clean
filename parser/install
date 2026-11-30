@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# One-time setup on a Mac: the Python libraries Parser uses, then a `parser` command on your PATH.
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+python3 -m pip install --user -q pymupdf pygments clang-format 2>/dev/null \
+  || python3 -m pip install --user --break-system-packages -q pymupdf pygments clang-format
+BIN="$HOME/.local/bin"; mkdir -p "$BIN"
+ln -sf "$HERE/parser.py" "$BIN/parser"
+USERBIN="$(python3 -m site --user-base)/bin"
+for dir in "$BIN" "$USERBIN"; do
+  grep -qs "$dir" "$HOME/.zshrc" || echo "export PATH=\"\$PATH:$dir\"" >> "$HOME/.zshrc"
+done
+echo "Parser installed. Open a new Terminal tab, then: parser book.pdf"
