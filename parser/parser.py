@@ -1261,14 +1261,14 @@ def default_out(pdf, name):
 
 ASK_AI = {"on": True, "book": ""}  # the Ask AI button under each example; parser --no-ask-ai turns it off
 
-USAGE = """*Parser++;  makes any PDF readable, code especially
+USAGE = """*Parser++;  Makes any PDF readable, code especially
 
-  parser book.pdf          light and dark .pdf .html .md, in ./book/
-  -fontSize 11             text size
-  -lineHeight 1.5          line spacing
-  -p 30-40                 only these pages
-  -o FOLDER                save somewhere else
-  --no-ask-ai              no Ask AI button
+  parser book.pdf          Light and dark .pdf .html .md, in ./book/
+  -fontSize 11             Text size
+  -lineHeight 1.5          Line spacing
+  -p 30-40                 Only these pages
+  -o FOLDER                Save somewhere else
+  --no-ask-ai              No Ask AI button
 """
 
 
@@ -1281,7 +1281,7 @@ def main():
         prog="parser", description="Re-set an ugly programming book as a beautiful one.")
     parser.add_argument("pdf", help="the book")
     parser.add_argument("-o", "--out", help="output folder (default: <book>/ in the folder you run parser from)")
-    parser.add_argument("-p", "--pages", help="only these pages, e.g. 30-40")
+    parser.add_argument("-p", "--pages", help="Only these pages, e.g. 30-40")
     parser.add_argument("-e", "--editions", default="light,dark",
                         help="comma list from light, dark, emc (default: light,dark; emc is added with --emc)")
     parser.add_argument("--emc", metavar="PDF", help="your Effective Modern C++ PDF, for the EMC-style edition's fonts")
