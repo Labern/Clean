@@ -31,9 +31,9 @@ def logo(script_key, out, dark=True, mode="cut", script_size=230):
     ink = "#F0F6FC" if dark else "#14171C"
     bg = "#0D1117" if dark else "#FFFFFF"
     pal = ({"var": "#FFA657", "op": "#FF7B72", "member": "#D2A8FF", "punct": "#E6EDF3", "gutter": "#6E7681",
-            "r": "#7EE787", "caret": "#58A6FF"} if dark else
+            "r": "#7EE787", "caret": "#58A6FF", "comment": "#8B949E"} if dark else
            {"var": "#953800", "op": "#CF222E", "member": "#8250DF", "punct": "#1F2328", "gutter": "#8C959F",
-            "r": "#116329", "caret": "#0969DA"})
+            "r": "#116329", "caret": "#0969DA", "comment": "#6E7781"})
     x0, base = 70, 250
     mono_size = script_size * 0.62
     star, sx0 = draw(mf, "*", x0, base - mono_size * 0.05, mono_size, pal["op"])
@@ -55,11 +55,17 @@ def logo(script_key, out, dark=True, mode="cut", script_size=230):
     sub_size = script_size * 0.135
     sub_base = base + script_size * 0.36
     adv = mf["hmtx"][mf.getBestCmap()[ord("M")]][0] / mf["head"].unitsPerEm * sub_size
-    parts = [("1", "gutter"), ("   ", "punct"), ("ugly_src", "var"), ("->", "op"), ("syntax_highlighting", "member"), (";", "punct")]
-    sx = x0 + 8; sub = []
-    for text, role in parts:
-        svg, sx = draw(mf, text, sx, sub_base, sub_size, pal[role]); sub.append(svg)
-    caret = f'<rect x="{sx + adv * 0.25:.1f}" y="{sub_base - sub_size * 0.8:.1f}" width="{sub_size * 0.09:.1f}" height="{sub_size * 1.02:.1f}" rx="1.5" fill="{pal["caret"]}"/>'
+    lines = [[("1", "gutter"), ("   ", "punct"), ("ugly_src", "var"), ("->", "op"), ("syntax_highlighting", "member"), (";", "punct")],
+             [("2", "gutter"), ("   ", "punct"), ("// Make ugly PDFs readable and editable", "comment")]]
+    sub = []; widest = 0
+    for n, line in enumerate(lines):
+        lb = sub_base + n * sub_size * 1.6
+        sx = x0 + 8
+        for text, role in line:
+            svg, sx = draw(mf, text, sx, lb, sub_size, pal[role]); sub.append(svg)
+        widest = max(widest, sx)
+    caret = f'<rect x="{sx + adv * 0.25:.1f}" y="{lb - sub_size * 0.8:.1f}" width="{sub_size * 0.09:.1f}" height="{sub_size * 1.02:.1f}" rx="1.5" fill="{pal["caret"]}"/>'
+    sub_base = lb; sx = widest
     W = max(end, sx + adv) + 70; H = sub_base + 60
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W:.0f} {H:.0f}" width="{W:.0f}" height="{H:.0f}">'
            f'<rect width="100%" height="100%" rx="28" fill="{bg}"/>{head}{tail}{"".join(sub)}{caret}</svg>')
