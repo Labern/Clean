@@ -1,0 +1,90 @@
+# Lessons
+
+Every bug or error we hit, once, so it never happens twice. Read this before building anything; add to it the
+moment something breaks. Each entry: what we saw, why, and the rule that prevents it everywhere.
+
+## General rules (from the entries below)
+
+1. **Test at the real size.** A thing that works on a 10-page example or a 200-page book can fail on a 2,339-page one.
+   Always run the biggest real input before calling it done, not just the sample.
+2. **Stream, don't hoard.** Process one item at a time and let it go. Never hold a whole book, file or dataset in
+   memory when one page, row or chunk at a time will do.
+3. **Compress at the point of creation.** Don't create big raw data now and plan to shrink it later; the crash comes
+   before "later".
+4. **Store a repeated thing once.** Deduplicate by content (a hash), never by where it appeared.
+5. **Trust the source's own data over guesses.** Use the real characters, spaces and numbering the file contains;
+   only fall back to inferring from position or size when the data isn't there.
+6. **Nothing can loop forever.** Every loop that "keeps trying until it fits" must shrink the problem each pass and
+   have a way out.
+7. **Never change content to make it pretty.** Reformatting may change spacing and layout, never the words, symbols
+   or code. If a rule can't tell, leave it as printed.
+8. **A guess about one book is a rule for all books.** When a fix is specific to one source (its colours, fonts,
+   quirks), write it so it also holds for the next one, and say in a comment which book taught it.
+9. **Explain a crash from evidence.** Reproduce it, read the actual error, then explain. Don't name a cause (e.g.
+   "ran out of memory") until it's confirmed on the machine that crashed.
+
+## Entries
+
+### 30 Nov 2026 · Parser · Segmentation fault on a 2,339-page book
+- **Saw:** `parser pp.pdf` read every page, then crashed with "segmentation fault".
+- **Why:** pictures were re-captured at 220 dpi and stored uncompressed, every repeat stored again, and the whole
+  output PDF was built as one block in memory: 2.5 GB. The PDF library crashed opening a block that size.
+- **Fix:** set the PDF in 150-page parts on disk, compress each as it's made, photos as JPEG at 160 dpi, each picture
+  stored once by hash, pages read one at a time. Output 97 MB.
+- **Rules:** 1, 2, 3, 4, 9.
+
+### 30 Nov 2026 · Parser · Endless loop on long code lines
+- **Saw:** a page hung forever.
+- **Why:** the line-wrapper could produce a line no shorter than the one it started with, and tried again.
+- **Fix:** every pass must make the line shorter or stop; never break inside a string.
+- **Rule:** 6, 7.
+
+### 30 Nov 2026 · Parser · `this-> that`, `i=0`, `− >`
+- **Saw:** wrong spaces in code.
+- **Why:** the book prints code with look-alike characters (− minus, ∗ asterisk, ˜ tilde), so the formatter didn't
+  recognise them as C++ and spaced them as unknown symbols.
+- **Fix:** swap look-alikes for the real characters in code before formatting; only C-family code is reformatted.
+- **Rule:** 5, 7.
+
+### 30 Nov 2026 · Parser · Code boxes split, extra blank lines
+- **Saw:** one function broken into two boxes, stray `}` lines.
+- **Why:** a blank line inside code was treated as the end of the block.
+- **Fix:** a block ends only when normal text interrupts it.
+- **Rule:** 5.
+
+### 30 Nov 2026 · Parser · Words run together ("themfromprimary")
+- **Saw:** missing spaces in a second book.
+- **Why:** spaces were inferred from gaps; that book sets spaces very tight.
+- **Fix:** keep every space the PDF really contains; gaps are only a fallback.
+- **Rule:** 5, 8.
+
+### 30 Nov 2026 · Parser · Links and introductions shown as code
+- **Saw:** "Chapter 23", "§4.5" and whole intro paragraphs in code pills.
+- **Why:** "blue means code" was true for A Tour of C++, not for Programming: Principles and Practice, which sets links
+  and intros in blue Times.
+- **Fix:** blue counts as code only when it isn't in the book's serif text face.
+- **Rule:** 8.
+
+### 30 Nov 2026 · Parser · `enum class` as two pills
+- **Saw:** one piece of code drawn as two boxes.
+- **Why:** the layout engine reports positions word by word; a pill was drawn per word.
+- **Fix:** join the pieces of one code span on each line.
+- **Rule:** 5.
+
+### 30 Nov 2026 · Parser · Section headings too small
+- **Saw:** "1.2 Programs" the same size as "1.2.1 Hello, World!".
+- **Why:** level was decided by a fixed size ratio the book didn't meet.
+- **Fix:** use the book's own numbering (1.2 section, 1.2.1 subsection); size scales with the text.
+- **Rule:** 5.
+
+### 30 Nov 2026 · Parser · Lines swallowed above a box
+- **Saw:** "…in some detail in §4.5 and §8.5." missing.
+- **Why:** a link's underline counted as part of the picture below, so the picture grew over the text.
+- **Fix:** underlines under words are never part of a picture.
+- **Rule:** 5.
+
+### 30 Nov 2026 · Parser · Content moved or lost while tidying
+- **Saw:** "Windows-based" printed as "Windowsbased"; "Vector." with the full stop inside the code pill.
+- **Why:** hyphen and punctuation rules were too eager.
+- **Fix:** keep a hyphen after a capital; a final full stop or comma belongs to the sentence.
+- **Rule:** 7.

@@ -21,6 +21,12 @@ For GT7 Endgame:
 - Code branch: https://github.com/Labern/Clean/tree/master/gt7
 Add any new page to this list the moment it ships.
 
+## ALWAYS — read and update LESSONS.md
+`LESSONS.md` (repo root) records every bug and error we've hit, why it happened, and the rule that prevents it.
+Read it before building or changing anything, in every project. The moment something breaks, add an entry
+(what we saw, why, the fix, which rule) before replying. The owner's words (30 Nov 2026): "Any error we come
+up against, ever, or any bug, make a note of it ... so that we don't need to do it again."
+
 ## Project
 A sandbox directory, not a formal app. Currently contains a single static
 demo page (`index.html`) built during a Claude Code session — a hero
