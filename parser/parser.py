@@ -1261,41 +1261,40 @@ def default_out(pdf, name):
 
 ASK_AI = {"on": True, "book": ""}  # the Ask AI button under each example; parser --no-ask-ai turns it off
 
-USAGE = """*Parser++;  Makes any PDF readable, code especially
 
-  parser book.pdf          Light and dark .pdf .html .md, in ./book/
-  -fontSize 11             Text size
-  -lineHeight 1.5          Line spacing
-  -p 30-40                 Only these pages
-  -o FOLDER                Save somewhere else
-  --no-ask-ai              No Ask AI button
-"""
 
 
 def main():
     here = os.path.dirname(os.path.realpath(__file__))
-    if len(sys.argv) == 1 or sys.argv[1] in ("help", "-h", "--help"):
-        print(USAGE)
-        return
+    S = argparse.SUPPRESS  # working options kept out of the help, so it stays short
     parser = argparse.ArgumentParser(
-        prog="parser", description="Re-set an ugly programming book as a beautiful one.")
-    parser.add_argument("pdf", help="the book")
-    parser.add_argument("-o", "--out", help="output folder (default: <book>/ in the folder you run parser from)")
-    parser.add_argument("-p", "--pages", help="Only these pages, e.g. 30-40")
-    parser.add_argument("-e", "--editions", default="light,dark",
-                        help="comma list from light, dark, emc (default: light,dark; emc is added with --emc)")
-    parser.add_argument("--emc", metavar="PDF", help="your Effective Modern C++ PDF, for the EMC-style edition's fonts")
-    parser.add_argument("--no-html", action="store_true", help="PDFs only")
-    parser.add_argument("--open", action="store_true", help="open the output folder when done")
-    parser.add_argument("--email", metavar="ADDRESS", help="email the finished PDFs and HTML pages to this address (Mac Mail)")
-    parser.add_argument("--no-ask-ai", action="store_true")
-    parser.add_argument("-fontSize", "--font-size", type=float, default=11.0, dest="font_size")
-    parser.add_argument("-lineHeight", "--line-height", type=float, default=1.5, dest="line_height")
-    parser.add_argument("--detect", choices=["either", "colour", "font"], default="either",
-                        help="how code is recognised in the book (default: blue text or a typewriter font)")
+        prog="parser", description="Makes any PDF readable, code especially.",
+        epilog="Writes light and dark .pdf .html .md to ./<book>/.",
+        formatter_class=lambda prog: argparse.HelpFormatter(prog, max_help_position=30))
+    parser.add_argument("pdf", metavar="book.pdf", help="The PDF to parse")
+    parser.add_argument("-fontSize", type=float, default=11.0, dest="font_size", metavar="PT",
+                        help="Text size (default: 11)")
+    parser.add_argument("-lineHeight", type=float, default=1.5, dest="line_height", metavar="N",
+                        help="Line spacing (default: 1.5)")
+    parser.add_argument("-ask", choices=["on", "off"], default="on",
+                        help="Ask AI button under each example (default: on)")
+    parser.add_argument("-o", dest="out", metavar="FOLDER", help="Save somewhere else")
+    parser.add_argument("--font-size", type=float, dest="font_size", help=S)
+    parser.add_argument("--line-height", type=float, dest="line_height", help=S)
+    parser.add_argument("-p", "--pages", help=S)
+    parser.add_argument("-e", "--editions", default="light,dark", help=S)
+    parser.add_argument("--emc", help=S)
+    parser.add_argument("--no-html", action="store_true", help=S)
+    parser.add_argument("--open", action="store_true", help=S)
+    parser.add_argument("--email", help=S)
+    parser.add_argument("--no-ask-ai", action="store_true", help=S)
+    parser.add_argument("--detect", choices=["either", "colour", "font"], default="either", help=S)
+    if len(sys.argv) == 1 or sys.argv[1] == "help":
+        parser.print_help()
+        return
     args = parser.parse_args()
 
-    ASK_AI.update(on=not args.no_ask_ai, book=os.path.splitext(os.path.basename(args.pdf))[0])
+    ASK_AI.update(on=args.ask == "on" and not args.no_ask_ai, book=os.path.splitext(os.path.basename(args.pdf))[0])
     if not 6 <= args.font_size <= 24:
         sys.exit("parser: -fontSize works between 6 and 24 (points); 11 is the default.")
     if not 1.0 <= args.line_height <= 3.0:

@@ -25,13 +25,15 @@ bash install
 ## Usage
 
 ```
-parser book.pdf          Light and dark .pdf .html .md, in ./book/
--fontSize 11             Text size
--lineHeight 1.5          Line spacing
--p 30-40                 Only these pages
--o FOLDER                Save somewhere else
---no-ask-ai              No Ask AI button
+parser book.pdf
+
+  -fontSize PT     Text size (default: 11)
+  -lineHeight N    Line spacing (default: 1.5)
+  -ask on|off      Ask AI button under each example (default: on)
+  -o FOLDER        Save somewhere else
 ```
+
+Writes light and dark `.pdf` `.html` `.md` to `./<book>/`. `parser -h` shows this.
 
 Each example has three buttons: VS Code and CLion open its `.cpp`; Ask AI opens Claude with the example and the book's name, ready to explain it.
 
