@@ -556,9 +556,13 @@ table.tocl {{ width: 100%; border-collapse: collapse; margin: 0; }}
 table.tocl td {{ padding: 1.5pt 0; }}
 table.tocl td.pg {{ text-align: right; width: 40pt; color: {t['muted']}; }}
 table.tocl a {{ color: {t['text']}; text-decoration: none; }}
+table.lv0 {{ margin-top: 16pt; }}
+table.lv0 td {{ font-weight: bold; font-size: {t['size'] * 1.15:.1f}pt; color: {t['heading']}; }}
 table.lv1 {{ margin-top: 9pt; }}
 table.lv1 td {{ font-weight: bold; }}
 table.lv2 td:first-child {{ padding-left: 16pt; }}
+table.lv3 td:first-child {{ padding-left: 32pt; }}
+table.lv4 td:first-child {{ padding-left: 48pt; }}
 """
 
 
@@ -819,6 +823,51 @@ def page_items(page, rows, blocks, figures, body_size):
             paragraph.clear()
             bullet[0] = False
 
+    # Contents pages in ebooks have no page numbers: every entry is a link instead. When most lines on a page are
+    # links into the book, each line is a contents entry pointing where its link points (Programming: Principles
+    # and Practice taught this).
+    jumps = [l for l in page.get_links() if l.get("kind") == fitz.LINK_GOTO and l.get("page", -1) >= 0]
+
+    def link_for(row):
+        for l in jumps:
+            r = l["from"]
+            if r.y0 - 3 <= row["base"] <= r.y1 + 3 and r.x0 - 3 <= row["x0"] <= r.x1:
+                return l
+        return None
+    text_rows = [r for r in rows if r["base"] > height * 0.04]
+    linked = [r for r in text_rows if link_for(r)]
+    if len(linked) >= 3 and len(linked) >= 0.7 * len(text_rows):
+        book_doc, last, indents = page.parent, None, {}
+        for row in rows:
+            text = "".join(t for t, _ in prose_segments(row)).strip()
+            link = link_for(row)
+            if not link or not text:
+                if text and text.lower() in ("contents", "table of contents"):
+                    items.append(("h1", [(text, "text")]))
+                continue
+            target = book_doc[link["page"]].get_label() or str(link["page"] + 1)
+            # A printed contents line may also carry dot leaders and its page number: the link says where it goes
+            text = re.sub(r"[\s.…]*(?:\d+|[ivxlcdm]+)$", "", text).strip() if re.search(r"(?:\.\s?){4,}|\s(\d+|[ivxlcdm]+)$", text) else text
+            text = re.sub(r"(?:[\s.]){4,}.*$", "", text).strip(" .")
+            if not text:
+                continue
+            numbered = re.match(r"^([0-9A-Z]+(?:\.\d+)+)\s", text)
+            if text.startswith("Part "):
+                level = 0
+            elif numbered:
+                level = numbered.group(1).count(".") + 1
+            elif re.match(r"^(Chapter|Appendix)\s|^\d+\s+\S", text) or not last:
+                level = 1  # "Chapter 2 Hello, World!", "Appendix A", or "2 User-Defined Types"
+            else:
+                # An unnumbered entry takes the level of entries at the same indent on this page; failing that, one
+                # level under the entry it is indented beneath
+                same = [lv for x, lv in indents.items() if abs(x - row["x0"]) < 3]
+                level = same[0] if same else (min(4, last[1] + 1) if row["x0"] > last[0] + 3 else last[1])
+            indents.setdefault(round(row["x0"]), level)
+            last = (row["x0"], level)
+            items.append(("tocline", (text, target, level)))
+        return items
+
     leaders = re.compile(r"(?:\.\s?){4,}")  # Dot leaders, packed (....) or spaced (. . . .)
     toc_page = sum(1 for r in rows if leaders.search("".join(c["c"] for c in r["chars"]))) >= 3
     for row in rows:
@@ -1061,7 +1110,11 @@ def render_pdf(book, pages, theme_name, fonts, figure_images, path):
         for packed in parts:
             with fitz.open(packed) as part:
                 doc.insert_pdf(part)
-        for page_no, row, target in jumps:  # Contents entries jump to their page
+        merged_jumps = {}  # One link per contents line (the layout reports a line word by word)
+        for page_no, row, target in jumps:
+            key = (page_no, round(row.y0), target)
+            merged_jumps[key] = fitz.Rect(merged_jumps[key]) | row if key in merged_jumps else fitz.Rect(row)
+        for (page_no, _y, target), row in merged_jumps.items():
             doc[page_no].insert_link({"kind": fitz.LINK_GOTO, "from": row, "page": target, "to": fitz.Point(0, 0)})
         if outline:  # The sidebar in Preview: every chapter and section, clickable
             top = min(level for level, _t, _p in outline)
