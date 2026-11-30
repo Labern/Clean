@@ -6,19 +6,21 @@ from fontTools.ttLib import TTFont
 def logo(out, dark=True, size=220, key="bodoni-i"):
     sf, mf = TTFont(SERIFS[key]), TTFont(MONO)
     ink = "#F0F6FC" if dark else "#14171C"; bg = "#0D1117" if dark else "#FFFFFF"
-    p = ({"var": "#FFA657", "op": "#FF7B72", "member": "#D2A8FF", "punct": "#E6EDF3", "comment": "#8B949E", "type": "#FFA657", "plain": "#E6EDF3"}
-         if dark else {"var": "#953800", "op": "#CF222E", "member": "#8250DF", "punct": "#1F2328", "comment": "#6E7781", "type": "#953800", "plain": "#1F2328"})
+    p = ({"var": "#FFA657", "op": "#FF7B72", "member": "#D2A8FF", "punct": "#E6EDF3", "comment": "#8B949E", "type": "#FFA657", "plain": "#E6EDF3", "func": "#D2A8FF", "kw": "#FF7B72", "b1": "#FFD700"}
+         if dark else {"var": "#953800", "op": "#CF222E", "member": "#8250DF", "punct": "#1F2328", "comment": "#6E7781", "type": "#953800", "plain": "#1F2328", "func": "#8250DF", "kw": "#CF222E", "b1": "#0431FA"})
     x0, base = 70, 250
     mono = size * 0.52
     # the * sits high on the left, where a dereference operator goes
     star, x = draw(mf, "*", x0, base - size * 0.40, mono, p["op"])
     word, x = draw(sf, "Parser", x - mono * 0.05, base, size, ink)
     semi, end = draw(mf, ";", x + 2, base, mono, p["punct"])
-    sub = size * 0.12; lh = sub * 1.6; sb = base + size * 0.36
-    lines = [[("ugly_src", "var"), ("->", "op"), ("syntax_highlighting", "member"), (";", "punct")],
-             [("// Make ugly PDFs readable and editable", "comment")],
-             [("// Inc. interactive code, line printing, and syntax highlighting.", "comment")],
-             [("src", "type"), ("*", "op"), (" ugly ", "plain"), ("=", "op"), (" in", "plain"), (";", "punct")]]
+    sub = size * 0.115; lh = sub * 1.55; sb = base + size * 0.36
+    lines = [[("pdf", "type"), ("*", "op"), (" ", "plain"), ("parser", "func"), ("(", "b1"), ("pdf", "type"), ("&", "op"),
+              (" ugly_src", "plain"), (")", "b1")],
+             [("{", "b1")],
+             [("    // Interactive code, line printing, and syntax highlighting", "comment")],
+             [("    return", "kw"), (" pretty", "plain"), ("->", "op"), ("out", "member"), (";", "punct")],
+             [("}", "b1")]]
     sub_svg, widest = [], 0
     for n, line in enumerate(lines):
         sx = x0 + 6
