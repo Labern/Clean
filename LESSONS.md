@@ -20,6 +20,8 @@ moment something breaks. Each entry: what we saw, why, and the rule that prevent
    or code. If a rule can't tell, leave it as printed.
 8. **A guess about one book is a rule for all books.** When a fix is specific to one source (its colours, fonts,
    quirks), write it so it also holds for the next one, and say in a comment which book taught it.
+10. **Check the delivery, not the send.** After copying a file to the Mac, read it back there (checksum) before
+    saying it's installed. A "written" reply only means something was written.
 9. **Explain a crash from evidence.** Reproduce it, read the actual error, then explain. Don't name a cause (e.g.
    "ran out of memory") until it's confirmed on the machine that crashed.
 
@@ -88,3 +90,10 @@ moment something breaks. Each entry: what we saw, why, and the rule that prevent
 - **Why:** hyphen and punctuation rules were too eager.
 - **Fix:** keep a hyphen after a capital; a final full stop or comma belongs to the sentence.
 - **Rule:** 7.
+
+### 30 Nov 2026 · Parser · Crash again after the fix ("Python quit unexpectedly")
+- **Saw:** the same segmentation fault, after the fix was "installed".
+- **Why:** the copy sent to the Mac was an older file, not the fixed one, and nobody checked. The crash report's
+  stack (`pdf_open_document_with_stream`, opening the whole PDF from memory) is the old code's path.
+- **Fix:** sent again and verified on the Mac by checksum (12af26df…) and by looking for the new code.
+- **Rule:** 10.
