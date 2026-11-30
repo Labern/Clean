@@ -4,7 +4,12 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 python3 -m pip install --user -q pymupdf pygments clang-format 2>/dev/null \
   || python3 -m pip install --user --break-system-packages -q pymupdf pygments clang-format
-BIN="$HOME/.local/bin"; mkdir -p "$BIN"
+# a folder already on the PATH, so `parser` works in every tab straight away
+BIN="$HOME/.local/bin"
+for dir in /opt/homebrew/bin /usr/local/bin; do
+  if [ -d "$dir" ] && [ -w "$dir" ]; then BIN="$dir"; break; fi
+done
+mkdir -p "$BIN"
 rm -f "$BIN/parser"
 printf '#!/bin/sh\nexec python3 "%s/parser.py" "$@"\n' "$HERE" > "$BIN/parser"
 chmod 755 "$BIN/parser"
@@ -12,4 +17,5 @@ USERBIN="$(python3 -m site --user-base)/bin"
 for dir in "$BIN" "$USERBIN"; do
   grep -qs "$dir" "$HOME/.zshrc" || echo "export PATH=\"\$PATH:$dir\"" >> "$HOME/.zshrc"
 done
-echo "Parser installed. Open a new Terminal tab, then: parser book.pdf"
+echo "Parser installed at $BIN/parser. Run: parser book.pdf"
+rm -f "$HOME/.local/bin/parser.old" 2>/dev/null || true
