@@ -352,10 +352,10 @@ def format_code(text):
         if result.returncode == 0 and result.stdout.strip():
             # A fragment cut off at a page break can leave "}" and ";" on separate lines
             out = re.sub(r"\}\n\s*;", "};", result.stdout.rstrip("\n"))
-            # The formatter only fixes spacing. If it changed anything else (lines added or joined, characters
-            # moved), the code wasn't something it understood, like a list of bare literals: keep it as printed.
+            # The formatter only fixes spacing and brace placement. If any character changed or moved, it
+            # misread the code: keep it as printed.
             squash = lambda t: re.sub(r"\s+", "", t)
-            if squash(out) == squash(text) and out.count("\n") == text.strip("\n").count("\n"):
+            if squash(out) == squash(text):
                 return out
     except (OSError, subprocess.SubprocessError):
         pass
