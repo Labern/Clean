@@ -1171,6 +1171,26 @@ def render_pdf(book, pages, theme_name, fonts, figure_images, path):
         shutil.rmtree(work, ignore_errors=True)
 
 
+WEB_FONTS = {"W-Inter": "inter", "W-Plex": "ibm-plex-sans", "W-Atkinson": "atkinson-hyperlegible",
+             "W-Literata": "literata", "W-SourceSerif": "source-serif-4", "W-Newsreader": "newsreader",
+             "W-Garamond": "eb-garamond"}
+
+
+def web_fonts():
+    """The reading fonts on the menu, carried inside the page so every one works on any device, offline."""
+    folder = os.path.join(os.path.dirname(os.path.realpath(__file__)), "fonts", "web")
+    out = []
+    for family, stem in WEB_FONTS.items():
+        for weight in ("400", "600", "700"):
+            for style in ("normal", "italic"):
+                path = os.path.join(folder, f"{stem}-latin-{weight}-{style}.woff2")
+                if os.path.exists(path) and not (weight == "700" and os.path.exists(path.replace("-700-", "-600-"))):
+                    data = base64.b64encode(open(path, "rb").read()).decode()
+                    out.append(f"@font-face{{font-family:'{family}';font-weight:{weight};font-style:{style};"
+                               f"font-display:swap;src:url(data:font/woff2;base64,{data}) format('woff2')}}")
+    return "\n".join(out)
+
+
 def mark_svg():
     """The *Parser++; mark for the reading bar, with its word in the page's text colour."""
     path = os.path.join(os.path.dirname(os.path.realpath(__file__)), "logo", "parserpp-mark-dark.svg")
@@ -1226,28 +1246,31 @@ def write_html(pages, path, title, theme_name, fonts, figure_images):
 [data-theme=dark]{{{theme_vars(THEMES['dark'])}}}
 {'' if emc else roles + '.br0{color:var(--b0)}.br1{color:var(--b1)}.br2{color:var(--b2)}.ln{color:var(--ln)}'}
 html{{background:var(--bg)}}
-body{{max-width:var(--w,44rem);margin:0 auto;padding:0 1.2rem 4rem;background:var(--bg);color:var(--text);
-     font-size:var(--fs);line-height:var(--lh)}}
+body{{margin:0;background:var(--bg);color:var(--text);font-size:var(--fs);line-height:var(--lh)}}
+main{{max-width:var(--w,44rem);margin:0 auto;padding:0 1.2rem 4rem}}
 {'' if emc else 'h1,h2,h3{color:var(--head)} pre{background:var(--box);border:1px solid var(--line)} code{background:var(--inline);color:var(--inlinetext);border:1px solid var(--inlineline);padding:.1em .4em;border-radius:5px} .open a,.open button{background:var(--pill);color:var(--pilltext)} table.tocl a{color:var(--text)}'}
 .tc{{color:var(--inlinetext)}} table.data{{font-size:calc(var(--fs) * .85)}}
 pre{{overflow-x:auto;font-size:calc(var(--fs) * .82);line-height:1.6;margin-top:1.6em}}
 code{{font-size:.82em}}
-body,p,li,td,h1,h2,h3{{font-family:var(--font,DMSans),-apple-system,sans-serif}}
+main,main p,main li,main td,main h1,main h2,main h3{{font-family:var(--font,DMSans),DMSans,sans-serif}}
+{web_fonts()}
 pre{{margin-left:var(--inset,1.4em);margin-right:var(--inset,1.4em)}} .open{{margin-right:var(--inset,1.4em)}}
 .bar select{{font:inherit;color:var(--text);background:var(--box,#f3f3f3);border:1px solid var(--line,#ddd);border-radius:6px;padding:.2rem .3rem}}
 p,li{{font-size:var(--fs);line-height:var(--lh);text-align:left;hyphens:auto;-webkit-hyphens:auto}}
-h1{{margin:2.4em 0 .5em}} h2{{margin:2.2em 0 .45em}} h3{{margin:1.9em 0 .4em}}
-h1,h2,h3{{line-height:1.25;scroll-margin-top:5rem}}
+main p,main li{{margin:0 0 .85em}}
+main h1{{margin:2em 0 .55em}} main h2{{margin:1.9em 0 .6em}} main h3{{margin:1.6em 0 .5em}}
+main h1,main h2,main h3{{line-height:1.2;letter-spacing:-.01em;scroll-margin-top:5rem;break-after:avoid}}
+main h2+p,main h3+p,main h1+p{{margin-top:0}}
 pre{{padding:1em 1.1em;border-radius:10px}}
 img{{display:block;margin:1.4em auto;height:auto}}
 table.data{{width:100%}} table.data td{{padding:.35em .9em .35em 0}}
 .open{{margin:.4em var(--inset,1.4em) 1.6em}}
-@media (max-width:640px){{body{{padding:0 .9rem 3rem}} .bar{{margin:0 -.9rem 1rem;padding:.5rem .9rem}} pre{{border-radius:8px}}}}
+@media (max-width:640px){{main{{padding:0 .9rem 3rem}} .barin{{padding:.5rem .9rem}} pre{{border-radius:8px}}}}
 .page{{color:var(--muted);font:600 .75rem -apple-system,sans-serif;text-align:right;border-top:1px solid var(--line,#ddd);
        margin-top:1.6rem;padding:.3rem 0;scroll-margin-top:5.5rem}}
-.bar{{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line,#ddd);
-      margin:0 -1.2rem 1rem;padding:.55rem 1.2rem;display:flex;flex-wrap:wrap;align-items:center;gap:.45rem .7rem;
-      font:500 13px/1.2 -apple-system,'Helvetica Neue',sans-serif;color:var(--muted)}}
+.bar{{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line,#ddd);margin-bottom:1rem;
+      font:500 13px/1.2 -apple-system,BlinkMacSystemFont,'Helvetica Neue',sans-serif;color:var(--muted)}}
+.barin{{max-width:72rem;margin:0 auto;padding:.55rem 1.2rem;display:flex;flex-wrap:wrap;align-items:center;gap:.45rem .7rem}}
 .bar a.home{{color:var(--text);display:flex;align-items:center}}
 .bar a.home svg{{height:24px;width:auto;display:block}}
 .bar .crumbs{{display:flex;align-items:center;gap:.4rem;min-width:0;flex:1 1 12rem}}
@@ -1267,7 +1290,7 @@ pre[contenteditable]{{outline:none}} pre[contenteditable]:focus{{box-shadow:0 0 
 .open button{{font:11px Code,Menlo,monospace;border:0;padding:3px 8px;border-radius:10px;margin-left:6px;cursor:pointer}}
 img{{max-width:100%}}
 </style></head><body>
-<div class="bar">
+<div class="bar"><div class="barin">
   <a class="home" href="https://paradoxica.co.uk" aria-label="Parser, by ★★★★★ × PARADOX">{mark_svg()}</a>
   <div class="crumbs"><b>{html.escape(title)}</b><span class="sep">/</span><span id="chap"></span><span class="sep" id="chapsep">/</span>
     <form id="go" style="display:flex;gap:.3rem;align-items:center">Page <input name="n" inputmode="text" aria-label="Go to page"><button>Go</button></form>
@@ -1278,32 +1301,40 @@ img{{max-width:100%}}
   <label>&#8596; <input type="range" id="wd" min="28" max="80" step="1" value="44" aria-label="Text width"></label>
   <select id="ff" aria-label="Font">
     <option value="DMSans">DM Sans</option>
-    <option value="-apple-system">San Francisco</option>
-    <option value="'Avenir Next'">Avenir Next</option>
-    <option value="'Helvetica Neue'">Helvetica Neue</option>
-    <option value="ui-serif">New York</option>
-    <option value="'Iowan Old Style'">Iowan Old Style</option>
-    <option value="Charter">Charter</option>
-    <option value="Georgia">Georgia</option>
-    <option value="Palatino">Palatino</option>
-    <option value="Baskerville">Baskerville</option>
+    <option value="W-Inter">Inter</option>
+    <option value="W-Plex">IBM Plex Sans</option>
+    <option value="W-Atkinson">Atkinson Hyperlegible</option>
+    <option value="W-Literata">Literata</option>
+    <option value="W-SourceSerif">Source Serif</option>
+    <option value="W-Newsreader">Newsreader</option>
+    <option value="W-Garamond">EB Garamond</option>
     <option value="Code">Code (mono)</option>
   </select>
   {'' if emc else '<button id="theme" aria-label="Light or dark">Dark</button>'}
-</div>
+</div></div>
+<main>
 \x00PAGES\x00
+</main>
 <script>
 const root = document.documentElement;
 const store = (() => {{ try {{ localStorage.setItem('_p', '1'); return localStorage; }} catch (e) {{ return null; }} }})();
 const get = (k, d) => (store && store.getItem('parser:' + k)) || d, put = (k, v) => store && store.setItem('parser:' + k, v);
 // Type size, line height and theme, remembered
 const fs = document.getElementById('fs'), lh = document.getElementById('lh'), th = document.getElementById('theme');
-const apply = () => {{ root.style.setProperty('--fs', fs.value + 'px'); root.style.setProperty('--lh', lh.value); }};
+// Whatever is at the top of the screen stays there while the text reflows (sliders, width, font)
+const anchored = change => {{
+  const probe = document.elementFromPoint(window.innerWidth / 2, 110);
+  const el = probe && probe.closest('main > *');
+  const before = el ? el.getBoundingClientRect().top : 0;
+  change();
+  if (el) window.scrollBy(0, el.getBoundingClientRect().top - before);
+}};
+const apply = () => anchored(() => {{ root.style.setProperty('--fs', fs.value + 'px'); root.style.setProperty('--lh', lh.value); }});
 fs.value = get('fs', fs.value); lh.value = get('lh', lh.value); apply();
 fs.oninput = () => {{ apply(); put('fs', fs.value); }}; lh.oninput = () => {{ apply(); put('lh', lh.value); }};
 // Text width and typeface, remembered too
 const wd = document.getElementById('wd'), ff = document.getElementById('ff');
-const shape = () => {{ root.style.setProperty('--w', wd.value + 'rem'); root.style.setProperty('--font', ff.value); }};
+const shape = () => anchored(() => {{ root.style.setProperty('--w', wd.value + 'rem'); root.style.setProperty('--font', ff.value); }});
 wd.value = get('wd', wd.value); ff.value = get('ff', ff.value); shape();
 wd.oninput = () => {{ shape(); put('wd', wd.value); }}; ff.onchange = () => {{ shape(); put('ff', ff.value); }};
 if (th) {{
