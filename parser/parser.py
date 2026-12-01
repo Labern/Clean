@@ -1498,7 +1498,14 @@ def main():
     for name_ in ("light", "dark"):  # Code keeps its proportion to the text
         THEMES[name_].update(size=args.font_size, line_height=args.line_height,
                              code_size=round(args.font_size * 0.915, 2))
-    book = fitz.open(args.pdf)
+    if not os.path.isfile(args.pdf) and os.path.isfile(args.pdf + ".pdf"):
+        args.pdf += ".pdf"  # "parser ATourofC++" finds ATourofC++.pdf
+    if not os.path.isfile(args.pdf):
+        sys.exit(f"parser: no PDF called {args.pdf!r} here ({os.getcwd()}).")
+    try:
+        book = fitz.open(args.pdf)
+    except Exception:
+        sys.exit(f"parser: {args.pdf!r} isn't a PDF Parser can open.")
     title = (book.metadata or {}).get("title", "").strip()
     if title and len(title) < 120 and not title.lower().endswith((".pdf", ".doc", ".indd")):
         ASK_AI["book"] = title
