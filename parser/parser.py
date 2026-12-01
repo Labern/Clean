@@ -1226,19 +1226,22 @@ def write_html(pages, path, title, theme_name, fonts, figure_images):
 [data-theme=dark]{{{theme_vars(THEMES['dark'])}}}
 {'' if emc else roles + '.br0{color:var(--b0)}.br1{color:var(--b1)}.br2{color:var(--b2)}.ln{color:var(--ln)}'}
 html{{background:var(--bg)}}
-body{{max-width:44rem;margin:0 auto;padding:0 1.2rem 4rem;background:var(--bg);color:var(--text);
+body{{max-width:var(--w,44rem);margin:0 auto;padding:0 1.2rem 4rem;background:var(--bg);color:var(--text);
      font-size:var(--fs);line-height:var(--lh)}}
 {'' if emc else 'h1,h2,h3{color:var(--head)} pre{background:var(--box);border:1px solid var(--line)} code{background:var(--inline);color:var(--inlinetext);border:1px solid var(--inlineline);padding:.1em .4em;border-radius:5px} .open a,.open button{background:var(--pill);color:var(--pilltext)} table.tocl a{color:var(--text)}'}
 .tc{{color:var(--inlinetext)}} table.data{{font-size:calc(var(--fs) * .85)}}
 pre{{overflow-x:auto;font-size:calc(var(--fs) * .82);line-height:1.6;margin-top:1.6em}}
 code{{font-size:.82em}}
+body,p,li,td,h1,h2,h3{{font-family:var(--font,DMSans),-apple-system,sans-serif}}
+pre{{margin-left:var(--inset,1.4em);margin-right:var(--inset,1.4em)}} .open{{margin-right:var(--inset,1.4em)}}
+.bar select{{font:inherit;color:var(--text);background:var(--box,#f3f3f3);border:1px solid var(--line,#ddd);border-radius:6px;padding:.2rem .3rem}}
 p,li{{font-size:var(--fs);line-height:var(--lh);text-align:left;hyphens:auto;-webkit-hyphens:auto}}
 h1{{margin:2.4em 0 .5em}} h2{{margin:2.2em 0 .45em}} h3{{margin:1.9em 0 .4em}}
 h1,h2,h3{{line-height:1.25;scroll-margin-top:5rem}}
 pre{{padding:1em 1.1em;border-radius:10px}}
 img{{display:block;margin:1.4em auto;height:auto}}
 table.data{{width:100%}} table.data td{{padding:.35em .9em .35em 0}}
-.open{{margin:.4em 0 1.6em}}
+.open{{margin:.4em var(--inset,1.4em) 1.6em}}
 @media (max-width:640px){{body{{padding:0 .9rem 3rem}} .bar{{margin:0 -.9rem 1rem;padding:.5rem .9rem}} pre{{border-radius:8px}}}}
 .page{{color:var(--muted);font:600 .75rem -apple-system,sans-serif;text-align:right;border-top:1px solid var(--line,#ddd);
        margin-top:1.6rem;padding:.3rem 0;scroll-margin-top:5.5rem}}
@@ -1272,6 +1275,20 @@ img{{max-width:100%}}
   <input type="search" id="find" placeholder="Search" aria-label="Search">
   <label>Aa <input type="range" id="fs" min="14" max="32" step="1" value="{html_px}" aria-label="Font size"></label>
   <label>&#8597; <input type="range" id="lh" min="1.1" max="2.4" step="0.05" value="{t['line_height']}" aria-label="Line height"></label>
+  <label>&#8596; <input type="range" id="wd" min="28" max="80" step="1" value="44" aria-label="Text width"></label>
+  <select id="ff" aria-label="Font">
+    <option value="DMSans">DM Sans</option>
+    <option value="-apple-system">San Francisco</option>
+    <option value="'Avenir Next'">Avenir Next</option>
+    <option value="'Helvetica Neue'">Helvetica Neue</option>
+    <option value="ui-serif">New York</option>
+    <option value="'Iowan Old Style'">Iowan Old Style</option>
+    <option value="Charter">Charter</option>
+    <option value="Georgia">Georgia</option>
+    <option value="Palatino">Palatino</option>
+    <option value="Baskerville">Baskerville</option>
+    <option value="Code">Code (mono)</option>
+  </select>
   {'' if emc else '<button id="theme" aria-label="Light or dark">Dark</button>'}
 </div>
 \x00PAGES\x00
@@ -1284,6 +1301,11 @@ const fs = document.getElementById('fs'), lh = document.getElementById('lh'), th
 const apply = () => {{ root.style.setProperty('--fs', fs.value + 'px'); root.style.setProperty('--lh', lh.value); }};
 fs.value = get('fs', fs.value); lh.value = get('lh', lh.value); apply();
 fs.oninput = () => {{ apply(); put('fs', fs.value); }}; lh.oninput = () => {{ apply(); put('lh', lh.value); }};
+// Text width and typeface, remembered too
+const wd = document.getElementById('wd'), ff = document.getElementById('ff');
+const shape = () => {{ root.style.setProperty('--w', wd.value + 'rem'); root.style.setProperty('--font', ff.value); }};
+wd.value = get('wd', wd.value); ff.value = get('ff', ff.value); shape();
+wd.oninput = () => {{ shape(); put('wd', wd.value); }}; ff.onchange = () => {{ shape(); put('ff', ff.value); }};
 if (th) {{
   const setTheme = m => {{ root.dataset.theme = m; th.textContent = m === 'dark' ? 'Light' : 'Dark'; }};
   setTheme(get('theme', root.dataset.theme));
