@@ -1254,9 +1254,9 @@ pre{{overflow-x:auto;font-size:calc(var(--fs) * .82);line-height:1.6;margin-top:
 code{{font-size:.82em}}
 main,main p,main li,main td,main h1,main h2,main h3{{font-family:var(--font,DMSans),DMSans,sans-serif}}
 {web_fonts()}
-pre{{margin-left:var(--inset,1.4em);margin-right:var(--inset,1.4em)}} .open{{margin-right:var(--inset,1.4em)}}
+pre{{margin-left:-1.1em;margin-right:2.2em}} .open{{margin-right:2.2em}}
 .bar select{{font:inherit;color:var(--text);background:var(--box,#f3f3f3);border:1px solid var(--line,#ddd);border-radius:6px;padding:.2rem .3rem}}
-p,li{{font-size:var(--fs);line-height:var(--lh);text-align:left;hyphens:auto;-webkit-hyphens:auto}}
+p,li{{font-size:var(--fs);line-height:var(--lh);text-align:justify;hyphens:auto;-webkit-hyphens:auto}}
 main p,main li{{margin:0 0 .85em}}
 main h1{{margin:2em 0 .55em}} main h2{{margin:1.9em 0 .6em}} main h3{{margin:1.6em 0 .5em}}
 main h1,main h2,main h3{{line-height:1.2;letter-spacing:-.01em;scroll-margin-top:5rem;break-after:avoid}}
@@ -1264,8 +1264,8 @@ main h2+p,main h3+p,main h1+p{{margin-top:0}}
 pre{{padding:1em 1.1em;border-radius:10px}}
 img{{display:block;margin:1.4em auto;height:auto}}
 table.data{{width:100%}} table.data td{{padding:.35em .9em .35em 0}}
-.open{{margin:.4em var(--inset,1.4em) 1.6em}}
-@media (max-width:640px){{main{{padding:0 .9rem 3rem}} .barin{{padding:.5rem .9rem}} pre{{border-radius:8px}}}}
+.open{{margin:.4em 2.2em 1.6em 0}}
+@media (max-width:640px){{main{{padding:0 .9rem 3rem}} .barin{{padding:.5rem .9rem}} pre{{border-radius:8px;margin-left:-.5em;margin-right:.5em}} .open{{margin-right:.5em}}}}
 .page{{color:var(--muted);font:600 .75rem -apple-system,sans-serif;text-align:right;border-top:1px solid var(--line,#ddd);
        margin-top:1.6rem;padding:.3rem 0;scroll-margin-top:5.5rem}}
 .bar{{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line,#ddd);margin-bottom:1rem;
