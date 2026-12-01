@@ -291,6 +291,18 @@ def wrap_code(text, limit=None):
         indent = line[:len(line) - len(line.lstrip())]
         code, comment = split_comment(line)
         if comment is not None and code.strip():
+            line = code + "  // " + comment  # First give back the alignment padding before the comment
+            if len(line) <= limit:
+                out.append(line)
+                continue
+        column = line.index("//", len(code)) if comment is not None else 0
+        if comment is not None and code.strip() and column <= limit - 22:
+            # Short code, long comment: the comment stays beside its code and wraps in its own column
+            parts = wrap_words(comment.split(), " " * column + "// ", limit)
+            out.append(line[:column] + "// " + parts[0])
+            out += [" " * column + "// " + part for part in parts[1:]]
+            continue
+        if comment is not None and code.strip():
             out += [indent + "// " + part for part in wrap_words(comment.split(), indent + "// ", limit)]
             line = code
         elif comment is not None:  # A comment line on its own
@@ -332,17 +344,22 @@ def is_c_family(text):
 
 def format_code(text):
     """Proper spacing with clang-format (int x = 10, i != n, a << b) for C-family code; anything else as printed."""
-    if not is_c_family(text):
-        return wrap_code(text)
+    if not is_c_family(text) or not re.search(r"[;{}#]", text):
+        return text  # Not code clang-format understands (a list of bare literals, Python...): keep it as printed
     try:
         result = subprocess.run(["clang-format", "--style=" + CLANG_STYLE, "--assume-filename=x.cpp"],
                                 input=text, capture_output=True, text=True, timeout=20)
         if result.returncode == 0 and result.stdout.strip():
             # A fragment cut off at a page break can leave "}" and ";" on separate lines
-            return wrap_code(re.sub(r"\}\n\s*;", "};", result.stdout.rstrip("\n")))
+            out = re.sub(r"\}\n\s*;", "};", result.stdout.rstrip("\n"))
+            # The formatter only fixes spacing. If it changed anything else (lines added or joined, characters
+            # moved), the code wasn't something it understood, like a list of bare literals: keep it as printed.
+            squash = lambda t: re.sub(r"\s+", "", t)
+            if squash(out) == squash(text) and out.count("\n") == text.strip("\n").count("\n"):
+                return out
     except (OSError, subprocess.SubprocessError):
         pass
-    return wrap_code(text)
+    return text
 
 
 # ---------------------------------------------------------------- fonts
@@ -525,9 +542,9 @@ p {{ margin: 0 0 8pt 0; {justify} }}
 h1 {{ font-family: {head_font}; font-weight: bold; font-size: {t['size'] * 2.4:.1f}pt; line-height: 1.15; color: {t['heading']};
       margin: 4pt 0 10pt 0; }}
 h2 {{ font-family: {head_font}; font-weight: bold; font-size: {t['size'] * 1.75:.1f}pt; line-height: 1.2; color: {t['heading']};
-      margin: 18pt 0 7pt 0; }}
+      margin: 26pt 0 8pt 0; }}
 h3 {{ font-family: {head_font}; font-weight: bold; font-size: {t['size'] * 1.4:.1f}pt; line-height: 1.3; color: {t['heading']};
-      margin: 16pt 0 5pt 0; }}
+      margin: 22pt 0 6pt 0; }}
 .chapnum {{ font-family: {head_font}; font-size: 54pt; line-height: 1; color: {t['muted']}; margin: 10pt 0 4pt 0; }}
 .epigraph {{ font-style: italic; color: {t['muted']}; margin: 0 0 4pt 0; text-align: left; }}
 .attrib {{ color: {t['muted']}; margin: 0 0 14pt 0; text-align: left; }}
@@ -585,7 +602,8 @@ def page_body(number, items, theme_name, links, images, for_pdf, ids):
             ids["block"] = ids.get("block", 0) + 1
             n = ids["block"]
             vscode, clion = links.pop(0)
-            parts.append(f'<pre id="b{n}">{code_html(content, theme_name, numbered, classes=not for_pdf and theme_name != "emc")}</pre>')
+            shown = wrap_code(content) if for_pdf else content  # The page has a fixed width; a screen can scroll
+            parts.append(f'<pre id="b{n}">{code_html(shown, theme_name, numbered, classes=not for_pdf and theme_name != "emc")}</pre>')
             ask = ""
             if ASK_AI["on"]:
                 prompt = (f"I'm reading {ASK_AI['book']}. This is a code snippet. Explain it to me, and the context "
@@ -610,7 +628,8 @@ def page_body(number, items, theme_name, links, images, for_pdf, ids):
                          f'<td class="pg">{html.escape(target)}</td></tr></table>')
         elif kind == "fig":
             name, width = images[content]
-            parts.append(f'<img src="{name}" width="{width}"/>')
+            shown = width if for_pdf else round(width * 1.6)  # Screens are denser than the page: draw pictures larger
+            parts.append(f'<img src="{name}" width="{shown}"/>')
         elif kind == "chapnum":
             parts.append(f'<p class="chapnum">{html.escape(content)}</p>')
         elif kind == "toc":
@@ -1213,7 +1232,14 @@ body{{max-width:44rem;margin:0 auto;padding:0 1.2rem 4rem;background:var(--bg);c
 .tc{{color:var(--inlinetext)}} table.data{{font-size:calc(var(--fs) * .85)}}
 pre{{overflow-x:auto;font-size:calc(var(--fs) * .82);line-height:1.6;margin-top:1.6em}}
 code{{font-size:.82em}}
-p,li{{font-size:var(--fs);line-height:var(--lh)}}
+p,li{{font-size:var(--fs);line-height:var(--lh);text-align:left;hyphens:auto;-webkit-hyphens:auto}}
+h1{{margin:2.4em 0 .5em}} h2{{margin:2.2em 0 .45em}} h3{{margin:1.9em 0 .4em}}
+h1,h2,h3{{line-height:1.25;scroll-margin-top:5rem}}
+pre{{padding:1em 1.1em;border-radius:10px}}
+img{{display:block;margin:1.4em auto;height:auto}}
+table.data{{width:100%}} table.data td{{padding:.35em .9em .35em 0}}
+.open{{margin:.4em 0 1.6em}}
+@media (max-width:640px){{body{{padding:0 .9rem 3rem}} .bar{{margin:0 -.9rem 1rem;padding:.5rem .9rem}} pre{{border-radius:8px}}}}
 .page{{color:var(--muted);font:600 .75rem -apple-system,sans-serif;text-align:right;border-top:1px solid var(--line,#ddd);
        margin-top:1.6rem;padding:.3rem 0;scroll-margin-top:5.5rem}}
 .bar{{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line,#ddd);
@@ -1222,7 +1248,7 @@ p,li{{font-size:var(--fs);line-height:var(--lh)}}
 .bar a.home{{color:var(--text);display:flex;align-items:center}}
 .bar a.home svg{{height:24px;width:auto;display:block}}
 .bar .crumbs{{display:flex;align-items:center;gap:.4rem;min-width:0;flex:1 1 12rem}}
-.bar .crumbs b{{color:var(--text);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:20rem}}
+.bar .crumbs b{{color:var(--text);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:min(26rem,45vw)}}
 .bar .crumbs span{{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:16rem}}
 .bar input{{font:inherit;color:var(--text);background:var(--box,#f3f3f3);border:1px solid var(--line,#ddd);border-radius:6px;
            padding:.25rem .45rem}}
