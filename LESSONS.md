@@ -103,3 +103,9 @@ moment something breaks. Each entry: what we saw, why, and the rule that prevent
 - **Why:** the name was typed without `.pdf` (and a folder of that name exists), and a missing file wasn't handled.
 - **Fix:** try the name with `.pdf` added; otherwise one plain line saying what's missing and where it looked.
 - **Rule:** a person typing a command never sees a traceback for an ordinary mistake.
+
+### 1 Dec 2026 · Parser · A safety check that switched off the formatter
+- **Saw:** after adding a check against bad reformatting, every brace went back to `struct Entry {` (no Allman).
+- **Why:** the check rejected any change in line count, and Allman braces always add lines.
+- **Fix:** check that no character changed or moved; line breaks may change.
+- **Rule:** after adding a guard, rerun a book that worked before and look at it (rule 1).
