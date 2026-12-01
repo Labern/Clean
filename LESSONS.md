@@ -97,3 +97,9 @@ moment something breaks. Each entry: what we saw, why, and the rule that prevent
   stack (`pdf_open_document_with_stream`, opening the whole PDF from memory) is the old code's path.
 - **Fix:** sent again and verified on the Mac by checksum (12af26df…) and by looking for the new code.
 - **Rule:** 10.
+
+### 1 Dec 2026 · Parser · `parser ATourofC++` crashed with a traceback
+- **Saw:** "'ATourofC++' is no file", as a Python traceback.
+- **Why:** the name was typed without `.pdf` (and a folder of that name exists), and a missing file wasn't handled.
+- **Fix:** try the name with `.pdf` added; otherwise one plain line saying what's missing and where it looked.
+- **Rule:** a person typing a command never sees a traceback for an ordinary mistake.
