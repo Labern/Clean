@@ -17,11 +17,12 @@ import AppKit
 import SwiftUI
 import ApplicationServices
 import Carbon.HIToolbox
+import UniformTypeIdentifiers
 
 // MARK: one thing you can jump to
 
 struct SSSItem: Identifiable, Equatable {
-    enum Kind: Int { case tab, window, app }
+    enum Kind: Int { case tab, window, app, place, web }    // place: on the Mac but not open (Open Anything); web: search the web
     var id: String
     var kind: Kind
     var title: String                                           // the window's or tab's name
@@ -728,7 +729,148 @@ final class SSSIndex {
         case .app:
             SSSIndex.bringForward(item.pid)
             NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: item.path), configuration: NSWorkspace.OpenConfiguration())   // an app with no window opens one
+        case .place, .web:                                                // not open yet: macOS opens it (an app, a file, a settings pane, a search)
+            if let u = URL(string: item.url) { NSWorkspace.shared.open(u) }
         }
+    }
+}
+
+// MARK: things that aren't open — Open Anything (experimental, his call 2026-12-02: "Make this an exp. feature as I'm
+// not sure yet"). Apps not running, files, System Settings, and the web when nothing else fits. Open things still win
+// unless a closed thing is clearly the better match. Files come from macOS's own Spotlight index: no new permission.
+
+enum SSSPlaces {
+    /// The Experimental switch on Super Smart Search's page. Off by default.
+    static var on: Bool {
+        get { fixtureOn ?? UserDefaults.standard.bool(forKey: "sssOpenAnything") }
+        set { UserDefaults.standard.set(newValue, forKey: "sssOpenAnything"); if newValue { warm() } }
+    }
+    static var fixtureOn: Bool?                                 // renders and tests turn it on without touching the setting
+    static var fixture: [SSSItem]?                              // renders and tests: made-up closed things instead of the Mac's
+    /// How much less a closed thing counts than an open one: something already open wins a near tie.
+    static let behind = 20.0
+    private static var appList: [SSSItem] = [], appsAt = Date.distantPast
+    private static let work = DispatchQueue(label: "focus.sss.places", qos: .utility)
+
+    static let settingsPath = "/System/Applications/System Settings.app"
+    /// System Settings' panes, by the names people call them, and how macOS opens each one.
+    static let panes: [(String, String)] = [
+        ("Wi‑Fi", "com.apple.wifi-settings-extension"), ("Bluetooth", "com.apple.BluetoothSettings"),
+        ("Network", "com.apple.Network-Settings.extension"), ("Sound", "com.apple.Sound-Settings.extension"),
+        ("Displays", "com.apple.Displays-Settings.extension"), ("Battery", "com.apple.Battery-Settings.extension"),
+        ("Notifications", "com.apple.Notifications-Settings.extension"), ("Appearance", "com.apple.Appearance-Settings.extension"),
+        ("Wallpaper", "com.apple.Wallpaper-Settings.extension"), ("Keyboard", "com.apple.Keyboard-Settings.extension"),
+        ("Trackpad", "com.apple.Trackpad-Settings.extension"), ("Mouse", "com.apple.Mouse-Settings.extension"),
+        ("Privacy & Security", "com.apple.settings.PrivacySecurity.extension"), ("Accessibility", "com.apple.Accessibility-Settings.extension"),
+        ("Software Update", "com.apple.Software-Update-Settings.extension"), ("Users & Groups", "com.apple.Users-Groups-Settings.extension"),
+        ("Desktop & Dock", "com.apple.Desktop-Settings.extension"), ("Control Centre", "com.apple.ControlCenter-Settings.extension"),
+        ("Lock Screen", "com.apple.Lock-Screen-Settings.extension"), ("Printers & Scanners", "com.apple.Print-Scanner-Settings.extension"),
+        ("General", "com.apple.systempreferences.GeneralSettings"), ("Storage", "com.apple.settings.Storage"),
+        ("Login Items", "com.apple.LoginItems-Settings.extension"), ("Date & Time", "com.apple.Date-Time-Settings.extension"),
+        ("Screen Time", "com.apple.Screen-Time-Settings.extension"), ("Siri", "com.apple.Siri-Settings.extension"),
+    ]
+    static var settings: [SSSItem] {
+        panes.map { SSSItem(id: "s:\($0.1)", kind: .place, title: $0.0, app: "System Settings", bundle: "com.apple.systempreferences", pid: 0,
+                            path: settingsPath, url: "x-apple.systempreferences:\($0.1)", order: 60) }
+    }
+    /// Every app in the usual folders (one level, and Utilities), read in the background and kept ten minutes.
+    static func warm() {
+        guard fixture == nil, Date().timeIntervalSince(appsAt) > 600 else { return }
+        appsAt = Date()
+        work.async {
+            let fm = FileManager.default, home = fm.homeDirectoryForCurrentUser.path
+            var seen = Set<String>(), out: [SSSItem] = []
+            for dir in ["/Applications", "/Applications/Utilities", "/System/Applications", "/System/Applications/Utilities", home + "/Applications"] {
+                for name in (try? fm.contentsOfDirectory(atPath: dir)) ?? [] where name.hasSuffix(".app") {
+                    let path = dir + "/" + name, title = String(name.dropLast(4))
+                    guard seen.insert(title).inserted else { continue }
+                    let id = Bundle(path: path)?.bundleIdentifier ?? ""
+                    out.append(SSSItem(id: "p:" + path, kind: .place, title: title, app: dir.hasSuffix("Utilities") ? "Utilities" : "Applications",
+                                       bundle: id, pid: 0, path: path, url: URL(fileURLWithPath: path).absoluteString, order: 50))
+                }
+            }
+            DispatchQueue.main.async { appList = out }
+        }
+    }
+    /// The closed things a search can choose from: apps that aren't running, the settings panes, and the files found
+    /// for what's typed. Anything already open is left out (it's in the open list).
+    static func candidates(open: [SSSItem], files: [SSSItem]) -> [SSSItem] {
+        if let fixture { return fixture + files }
+        let running = Set(open.filter { $0.kind == .app || $0.kind == .window || $0.kind == .tab }.map(\.bundle)).subtracting([""])
+        let runningPaths = Set(NSWorkspace.shared.runningApplications.compactMap { $0.bundleURL?.path })
+        return appList.filter { !running.contains($0.bundle) && !runningPaths.contains($0.path) } + settings + files
+    }
+    /// The last resort, always there once something is typed: the words, searched for in the usual browser.
+    static func web(_ query: String) -> SSSItem {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        let browser = NSWorkspace.shared.urlForApplication(toOpen: URL(string: "https://example.com")!)
+        let name = browser.map { FileManager.default.displayName(atPath: $0.path).replacingOccurrences(of: ".app", with: "") } ?? "Browser"
+        var c = URLComponents(string: "https://www.google.com/search")!; c.queryItems = [URLQueryItem(name: "q", value: q)]
+        return SSSItem(id: "web", kind: .web, title: q, app: "Search the web · " + name, bundle: "", pid: 0,
+                       path: browser?.path ?? "/Applications/Safari.app", url: c.url?.absoluteString ?? "", order: 999)
+    }
+    /// One answer, looking further: open things and closed ones ranked together (a closed one `behind`), the web last.
+    static func search(_ query: String, open: [SSSItem], closed: [SSSItem], limit: Int) -> [SSSItem] {
+        guard !query.trimmingCharacters(in: .whitespaces).isEmpty else { return Array(SSSRank.search(query, in: open).prefix(limit)) }
+        var seen = Set<String>()
+        let scored = open.compactMap { i in SSSRank.score(query, i).map { (i, $0) } }
+            + closed.compactMap { i in SSSRank.score(query, i).map { (i, $0 - behind) } }
+        let ranked = scored.sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.0.order < $1.0.order }.map(\.0).filter { seen.insert($0.id).inserted }
+        return Array(ranked.prefix(max(1, limit - 1))) + [web(query)]
+    }
+    /// The word in the bar before ↩: what Return will do.
+    static func verb(_ item: SSSItem) -> String { item.kind == .place || item.kind == .web ? "Open" : "Found" }
+}
+
+/// Files for what's typed, from Spotlight's index (what Finder's search uses): no permission is asked for. The most
+/// recently used come first. Asked again a moment after typing stops; an older answer that arrives late is ignored.
+final class SSSFiles: NSObject {
+    private var query: NSMetadataQuery?, wanted = "", asked = 0
+    var found: [SSSItem] = []
+    var onChange: () -> Void = {}
+    func look(for text: String) {
+        let q = text.trimmingCharacters(in: .whitespaces)
+        guard q != wanted else { return }
+        wanted = q; asked &+= 1; let mine = asked
+        query?.stop(); query = nil
+        if q.count < 2 || SSSPlaces.fixture != nil { if !found.isEmpty { found = []; onChange() }; return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
+            guard let self, self.asked == mine else { return }
+            let words = q.split(separator: " ").map(String.init).filter { !$0.isEmpty }
+            let m = NSMetadataQuery()
+            m.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: words.map { NSPredicate(format: "%K CONTAINS[cd] %@", NSMetadataItemFSNameKey, $0) }
+                + [NSPredicate(format: "NOT %K ENDSWITH[c] '.app'", NSMetadataItemFSNameKey)])
+            m.searchScopes = [NSMetadataQueryUserHomeScope]
+            m.sortDescriptors = [NSSortDescriptor(key: "kMDItemLastUsedDate", ascending: false)]
+            NotificationCenter.default.addObserver(self, selector: #selector(self.done(_:)), name: .NSMetadataQueryDidFinishGathering, object: m)
+            self.query = m; m.start()
+        }
+    }
+    @objc private func done(_ n: Notification) {
+        guard let m = n.object as? NSMetadataQuery, m === query else { return }
+        m.disableUpdates(); defer { m.stop() }
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        var out: [SSSItem] = []
+        for i in 0..<min(m.resultCount, 400) {
+            guard let r = m.result(at: i) as? NSMetadataItem, let path = r.value(forAttribute: NSMetadataItemPathKey) as? String,
+                  !path.contains("/Library/") || path.contains("/Library/Mobile Documents/"), !path.contains("/."), !path.contains("/node_modules/") else { continue }
+            let url = URL(fileURLWithPath: path), parent = url.deletingLastPathComponent().path
+            var place = parent == home ? "Home" : (parent.hasPrefix(home) ? String(parent.dropFirst(home.count + 1)) : parent)
+            if let r = place.range(of: "Library/Mobile Documents/com~apple~CloudDocs") { place = "iCloud Drive" + place[r.upperBound...] }
+            guard let used = r.value(forAttribute: "kMDItemLastUsedDate") as? Date else { continue }   // files you have opened, not every file on disk
+            out.append(SSSItem(id: "f:" + path, kind: .place, title: url.lastPathComponent, app: SSSFiles.where_(place, used), bundle: "", pid: 0,
+                               path: path, url: url.absoluteString, order: 30 + out.count))
+            if out.count == 20 { break }
+        }
+        found = out; onChange()
+    }
+    /// "Documents · opened yesterday": the folder it's in, and when it was last used if that was recently.
+    static func where_(_ place: String, _ used: Date?) -> String {
+        var p = place.components(separatedBy: "/").suffix(2).joined(separator: "/")
+        if p.count > 34 { p = "…" + p.suffix(33) }
+        guard let used else { return p }
+        let days = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: used), to: Calendar.current.startOfDay(for: Date())).day ?? 99
+        return p + (days == 0 ? " · opened today" : days == 1 ? " · opened yesterday" : days < 7 ? " · opened \(days) days ago" : "")
     }
 }
 
@@ -883,25 +1025,34 @@ final class SSSModel: ObservableObject {
     var onCancel: () -> Void = {}
     var moved = false                                           // the arrows were used: a fresh list leaves the chosen row alone
     private var icons: [String: NSImage] = [:]
+    let files = SSSFiles()                                      // Open Anything: files for what's typed
+    init() { files.onChange = { [weak self] in self?.update(reset: false); self?.tick &+= 1 } }
     func icon(_ path: String) -> NSImage {
         if let i = icons[path] { return i }
-        let i = NSWorkspace.shared.icon(forFile: path); i.size = NSSize(width: 64, height: 64); icons[path] = i; return i
+        let ext = (path as NSString).pathExtension
+        let i = FileManager.default.fileExists(atPath: path) || ext.isEmpty ? NSWorkspace.shared.icon(forFile: path)
+            : NSWorkspace.shared.icon(for: UTType(filenameExtension: ext) ?? .data); i.size = NSSize(width: 64, height: 64); icons[path] = i; return i
     }
     /// How full the lens is: nothing typed, empty; the fewer things it could mean, the fuller; one answer, full.
     var level: Double {
-        guard !query.trimmingCharacters(in: .whitespaces).isEmpty, !results.isEmpty else { return 0 }
-        return [1.0, 0.72, 0.58, 0.48, 0.4, 0.34][min(results.count, 6) - 1]
+        let real = results.filter { $0.kind != .web }                       // the web search is always there: it isn't an answer found
+        guard !query.trimmingCharacters(in: .whitespaces).isEmpty, !real.isEmpty else { return 0 }
+        return [1.0, 0.72, 0.58, 0.48, 0.4, 0.34][min(real.count, 6) - 1]
     }
     /// Whether there is something to go to for what's typed (the mark dims when there isn't).
     var match: Bool { query.trimmingCharacters(in: .whitespaces).isEmpty || !results.isEmpty }
     func update(reset: Bool) {
-        let found = Array(SSSRank.search(query, in: SSSIndex.shared.items).prefix(limit))
-        apart = SSSRank.tellApart(found); results = found
+        let open = SSSIndex.shared.items, found: [SSSItem]
+        if SSSPlaces.on {
+            files.look(for: query)
+            found = SSSPlaces.search(query, open: open, closed: SSSPlaces.candidates(open: open, files: files.found), limit: limit)
+        } else { found = Array(SSSRank.search(query, in: open).prefix(limit)) }
+        apart = SSSRank.tellApart(found.filter { $0.kind != .web }); results = found
         // Nothing typed: most recent first, and the choice starts on the one before this one.
         if reset { selected = query.isEmpty && results.count > 1 ? 1 : 0; moved = false }
         selected = min(selected, max(0, results.count - 1))
     }
-    func reload() { loaded = Date(); SSSIndex.shared.refresh { [weak self] in guard let self else { return }; self.update(reset: !self.moved); self.tick &+= 1
+    func reload() { loaded = Date(); if SSSPlaces.on { SSSPlaces.warm() }; SSSIndex.shared.refresh { [weak self] in guard let self else { return }; self.update(reset: !self.moved); self.tick &+= 1
         SSSIndex.shared.deepen { [weak self] in self?.update(reset: false); self?.tick &+= 1 } } }
     /// Tab: the next thing it could mean takes the answer's place (Shift-Tab, the one before).
     func tab(_ by: Int) {
@@ -937,6 +1088,12 @@ final class SSSModel: ObservableObject {
         if keep { onName(item, name); flog("SSS: named a window (\(name.count) letters)") }
         query = before; fill &+= 1; update(reset: false); tick &+= 1
         if keep { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.update(reset: false); self?.tick &+= 1 } }
+    }
+    /// ⌘↩ on a file or app that isn't open: shows it in Finder. On anything else it's Return.
+    func reveal() {
+        guard naming == nil, results.indices.contains(selected), results[selected].kind == .place,
+              let u = URL(string: results[selected].url), u.isFileURL else { submit(); return }
+        NSWorkspace.shared.activateFileViewerSelecting([u]); onCancel()
     }
     /// Esc: back out of naming; otherwise, away.
     func escape() { if naming != nil { stopNaming(keep: false) } else { onCancel() } }
@@ -1023,6 +1180,8 @@ struct SSSField: NSViewRepresentable {
                 let composing = (f.currentEditor() as? NSTextView)?.hasMarkedText() == true
                 if !composing, let editor = f.currentEditor() as? NSTextView, Keys.edit(e, editor) { return nil }
                 switch code {
+                case kVK_Return where !composing && e.modifierFlags.intersection([.command, .shift, .option, .control]) == .command && SSSPlaces.on:
+                    self.s.reveal(); return nil
                 case kVK_Return, kVK_ANSI_KeypadEnter:
                     if composing { flog("SSS: Return finished a word being composed by the keyboard's input method; press it again to go"); return e }
                     self.go("the key", f); return nil
@@ -1109,11 +1268,28 @@ struct SSSRow: View {
             let place = SSSRank.snippet(query, item) ?? (item.kind == .tab && !item.host.isEmpty ? item.host : item.app)
             Text(place.count > 40 ? place.prefix(39) + "…" : place).font(Site.font(15)).foregroundColor(look.muted).lineLimit(1).truncationMode(.tail)
                 .frame(minWidth: 70, alignment: .trailing)
-            Image(systemName: "return").font(.system(size: 11, weight: .medium)).foregroundColor(look.muted).opacity(on ? 1 : 0).frame(width: 16)   // Return goes here
+            if SSSPlaces.on { SSSVerb(item: item, look: look).opacity(on ? 1 : 0) }
+            else { Image(systemName: "return").font(.system(size: 11, weight: .medium)).foregroundColor(look.muted).opacity(on ? 1 : 0).frame(width: 16) }   // Return goes here
         }
         .padding(.horizontal, 14).frame(height: 42)
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(on ? look.chosen : hover ? look.hover : Color.clear))
         .contentShape(Rectangle()).onHover { hover = $0 }.onTapGesture(perform: pick)
+    }
+}
+
+/// Open Anything: the word before ↩ says what Return will do. "Found" goes to something already open; "Open" opens
+/// something that isn't (his ask, 2026-12-02: "I deffo want to see the word 'Open' to make clear what it will do").
+struct SSSVerb: View {
+    let item: SSSItem, look: SSSLook
+    var body: some View {
+        let opens = SSSPlaces.verb(item) == "Open"
+        HStack(spacing: 5) {
+            Text(SSSPlaces.verb(item)).font(Font(sssFont(13, medium: true)))
+            Image(systemName: "return").font(.system(size: 11, weight: .semibold))
+        }
+        .foregroundColor(opens ? look.ink : look.muted).lineLimit(1).fixedSize()
+        .padding(.horizontal, 10).frame(height: 26)
+        .background(Capsule().fill(opens ? look.ink.opacity(0.16) : Color.clear))      // Open stands out; Found stays quiet
     }
 }
 
@@ -1209,20 +1385,22 @@ struct SSSIsland: View {
                 }
                 .id(item.id).transition(.asymmetric(insertion: .scale(scale: 0.6, anchor: .leading).combined(with: .opacity), removal: .opacity))
                 Spacer(minLength: 4)
-                if s.results.count > 1 {                                       // the others, waiting
+                if s.results.filter({ $0.kind != .web }).count > 1 || item.kind == .web && s.results.count > 1 {   // the others, waiting
                     HStack(spacing: -7) {
-                        ForEach(Array(s.results.enumerated()).filter { $0.offset != s.selected }.prefix(3), id: \.element.id) { _, o in
+                        ForEach(Array(s.results.enumerated()).filter { $0.offset != s.selected && $0.element.kind != .web }.prefix(3), id: \.element.id) { _, o in
                             Image(nsImage: s.icon(o.path)).resizable().interpolation(.high).frame(width: 20, height: 20)
                                 .padding(1.5).background(Circle().fill(Color.black))
                         }
-                    }.opacity(0.8)
-                } else {
+                    }.opacity(0.8).layoutPriority(2)
+                }
+                if SSSPlaces.on { SSSVerb(item: item, look: look).layoutPriority(2) }   // Open Anything: what Return will do (never cut: the title gives way)
+                else if s.results.count < 2 {
                     Image(systemName: "return").font(.system(size: 12, weight: .medium)).foregroundColor(look.muted)
                 }
             }
         }
         .padding(.leading, wide ? 20 : 0).padding(.trailing, wide ? 16 : 0)
-        .frame(width: !wide ? SSSIsland.idle : naming != nil ? SSSIsland.full : asking ? askWidth + 110 : item == nil ? SSSIsland.typing : SSSIsland.full, height: SSSIsland.height, alignment: wide ? .leading : .center)
+        .frame(width: !wide ? SSSIsland.idle : naming != nil ? SSSIsland.full : asking ? askWidth + 110 : item == nil ? SSSIsland.typing : SSSIsland.full + (SSSPlaces.on ? 110 : 0), height: SSSIsland.height, alignment: wide ? .leading : .center)
         .background(Capsule().fill(Color.black))
         .overlay(Capsule().stroke(look.edge, lineWidth: 1))
         .clipShape(Capsule())
@@ -1365,12 +1543,16 @@ struct SSSPage: View {
     static let focusBox = Notification.Name("focus.sss.focusBox")
     @ObservedObject var m: DesktopModel
     @StateObject private var s = SSSModel()
+    @State private var anything = SSSPlaces.on
     var body: some View {
         let _ = s.tick
         PageFrame(title: "Super Smart Search", text: "", locked: m, lockedText: "Unlock Super Smart Search by upgrading to Pro.") {
             SSSBar(s: s, look: .page, radius: 12).padding(.top, 6)
             Text("Type anything — tab name, contents, window — and SSS will find wherever it's running and open it.")
                 .font(Site.font(15)).foregroundColor(Site.muted).fixedSize(horizontal: false, vertical: true).padding(.top, 12).padding(.horizontal, 2)
+            SettingLine(title: "Open Anything", note: "Experimental. Also finds apps, files and settings that aren't open.") {
+                Choice(options: ["Off", "On"], selected: anything ? 1 : 0) { i in SSSPlaces.on = i == 1; anything = i == 1; s.update(reset: false); s.tick &+= 1 }
+            }.padding(.top, 8)
             // Permissions are asked for only when one is the reason a search just found nothing (his rule, 2026-11-18:
             // "users shouldn't have to click a bunch of accessibility stuff unless it is absolutely necessary").
             // Tabs need none of this once the browser has been allowed; windows of other apps need Accessibility.
@@ -1432,17 +1614,39 @@ func sssFixture() -> [SSSItem] {
     ]
 }
 
+/// Made-up closed things for renders and tests: an app that isn't running, files, and the real settings panes.
+func sssPlacesFixture() -> [SSSItem] {
+    let ws = NSWorkspace.shared
+    func app(_ id: String, _ name: String) -> SSSItem? {
+        guard let u = ws.urlForApplication(withBundleIdentifier: id) else { return nil }
+        return SSSItem(id: "p:" + u.path, kind: .place, title: name, app: "Applications", bundle: id, pid: 0, path: u.path, url: u.absoluteString, order: 50)
+    }
+    func file(_ n: Int, _ name: String, _ place: String) -> SSSItem {
+        let path = "/Users/you/" + place + "/" + name
+        return SSSItem(id: "f:\(n)", kind: .place, title: name, app: place + (n == 1 ? " · opened yesterday" : ""), bundle: "", pid: 0, path: path,
+                       url: URL(fileURLWithPath: path).absoluteString, order: 30 + n)
+    }
+    return [app("com.apple.calculator", "Calculator"), app("com.apple.iWork.Keynote", "Keynote"), app("com.apple.Maps", "Maps")].compactMap { $0 }
+        + [file(1, "Q3 Budget.numbers", "Documents"), file(2, "Ferry timetable.pdf", "Downloads"), file(3, "Paradox notes.txt", "Documents")]
+        + SSSPlaces.settings
+}
+
 /// `Focus --render-sss FILE [query=…] [look=light] [live]`: the floating panel drawn off-screen.
 func renderSSS(to file: String) -> NSBitmapImageRep? {
     _ = NSApplication.shared
     let live = renderArgs.contains("live")
     SSSIndex.fixture = live ? nil : sssFixture()
+    if renderArgs.contains("anything") { SSSPlaces.fixtureOn = true; if !live { SSSPlaces.fixture = sssPlacesFixture() } }
     let s = SSSModel()
     if live {
         var done = false; SSSIndex.shared.refresh { done = true }
         let until = Date().addingTimeInterval(6); while !done && Date() < until { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
     } else { SSSIndex.shared.refresh() }
     s.query = renderArgs.first { $0.hasPrefix("query=") }.map { String($0.dropFirst(6)) } ?? ""
+    if live && SSSPlaces.on {                                                   // the real Mac's closed things: its apps, then files for the words
+        SSSPlaces.warm(); RunLoop.main.run(until: Date().addingTimeInterval(1.5)); s.update(reset: true)
+        RunLoop.main.run(until: Date().addingTimeInterval(2.5))
+    }
     s.update(reset: true); s.shown = true; s.ready = !renderArgs.contains("mark"); if renderArgs.contains("open") { s.open = true; s.expanded = true }
     if renderArgs.contains("naming") { s.startNaming() }
     let size = NSSize(width: SSSController.width + 100, height: SSSStage.pillCentre + SSSIsland.height / 2 + SSSStage.gap + CGFloat(s.limit) * 44 + 104)
@@ -1654,6 +1858,27 @@ func sssSelfTest() -> Int32 {
     check(228, "SSS: ⌘A, ⌘C, ⌘V, ⌘Z and ⇧⌘Z work in the bar as in any text box", selAll && copied && undone && redone && pasted && others,
           "select \(selAll), copy \(copied), undo \(undone) “\(afterUndo)”, redo \(redone), paste \(pasted), leaves others \(others)")
     SSSIndex.fixture = desk; SSSIndex.shared.refresh()
+    // Open Anything (experimental): off by default and then nothing changes; on, closed things join, open ones win ties.
+    SSSPlaces.fixtureOn = false; SSSPlaces.fixture = sssPlacesFixture()
+    let offM = SSSModel(); offM.query = "calculator"
+    let offClean = !offM.results.contains { $0.kind == .place || $0.kind == .web } && UserDefaults.standard.object(forKey: "sssOpenAnything") as? Bool != true
+    SSSPlaces.fixtureOn = true
+    let onM = SSSModel(); onM.query = "paradox"
+    let openWins = onM.results.first?.kind == .tab && onM.results.contains { $0.kind == .place && $0.title.hasPrefix("Paradox") } && onM.results.last?.kind == .web
+    onM.query = "calculator"; let calc = onM.results.first
+    onM.query = "wifi"; let wifi = onM.results.first
+    onM.query = "q3 budget"; let budget = onM.results.first
+    onM.query = "oban ferry times"; let web = onM.results.first
+    let verbs = SSSPlaces.verb(desk[0]) == "Found" && calc.map(SSSPlaces.verb) == "Open" && web.map(SSSPlaces.verb) == "Open"
+    check(229, "SSS: Open Anything is off by default and, off, finds only what's open", offClean, "closed things while off: \(offM.results.filter { $0.kind == .place }.map(\.title))")
+    check(230, "SSS: Open Anything: an open thing beats a closed one; an app, a file, a setting, and the web last", openWins
+          && calc?.title == "Calculator" && wifi?.url.hasPrefix("x-apple.systempreferences:") == true && budget?.title == "Q3 Budget.numbers"
+          && web?.kind == .web && web?.url.contains("q=oban%20ferry%20times") == true && onM.level == 0,
+          "paradox → \(onM.results.first?.title ?? "-"); calculator → \(calc?.title ?? "-"); wifi → \(wifi?.title ?? "-"); q3 → \(budget?.title ?? "-"); web → \(web?.url ?? "-")")
+    check(231, "SSS: the bar says Found for what's open and Open for what it will open", verbs, "Found/Open: \(verbs)")
+    let panesOK = SSSPlaces.settings.count == SSSPlaces.panes.count && SSSPlaces.settings.allSatisfy { URL(string: $0.url) != nil } && FileManager.default.fileExists(atPath: SSSPlaces.settingsPath)
+    check(232, "SSS: every System Settings pane it offers has an address macOS can open", panesOK, "\(SSSPlaces.settings.count) panes")
+    SSSPlaces.fixtureOn = nil; SSSPlaces.fixture = nil
     let menuMark = SSSGlyph.image()
     check(217, "SSS: its mark draws for the menu", menuMark.isTemplate && menuMark.size.width > menuMark.size.height, "\(Int(menuMark.size.width)) × \(Int(menuMark.size.height))")
     SSSIndex.fixture = nil
