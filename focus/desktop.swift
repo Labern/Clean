@@ -3023,6 +3023,7 @@ func renderDesktop(to file: String, mode: Bool) {
         f.store.set(true, forKey: "focused")
     }
     SSSIndex.fixture = sssFixture(); defer { SSSIndex.fixture = nil }   // the Super Smart Search page never shows (or reads) what is really open
+    if renderArgs.contains("anything") { SSSPlaces.fixtureOn = true; SSSPlaces.fixture = sssPlacesFixture() }   // Open Anything, on, without touching the setting
     for p in [Page.schedule, Page.settings, Page.appearance, Page.shortcuts, Page.tools, Page.history, Page.manual, Page.sss] where renderArgs.contains(String(p.dropFirst())) { m.selection = p }
     if !renderArgs.contains("live") { f.sessions = [["date": Date().addingTimeInterval(-3600), "kept": have(["com.apple.Safari"]), "apps": [["path": "/System/Applications/Notes.app"]]]] }
     if renderArgs.contains("hover") { SessionButton.still = (true, 0, false) }

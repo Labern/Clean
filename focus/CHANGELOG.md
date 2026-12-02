@@ -4,6 +4,14 @@ Semantic versioning: MAJOR.MINOR.PATCH. New features bump MINOR, fixes bump PATC
 The version lives in `focus/VERSION`; `build.sh` stamps it into the app. Releases are tagged `focus-vX.Y.Z`.
 New features are built on `focus/feat-<name>` branches, cut from `focus/main`.
 
+## 0.31.0 — 2026-12-02
+- **Open Anything (experimental, off by default).** Turn it on in Super Smart Search's page. The bar then also finds
+  apps that aren't running, files you've opened, and System Settings panes, and searches the web when nothing else
+  fits. Something already open still wins unless a closed thing is clearly the better match.
+- **The bar says what Return will do:** "Found" for something already open, "Open" for something it will open.
+  ⌘↩ shows a file in Finder.
+- Files come from macOS's own Spotlight index, so there is no new permission to grant.
+
 ## 0.30.0 — 2026-11-29
 - Tools ▸ Apps Using the Most Memory: a Restart button on each app (and Restart in any app row's right-click menu).
   It quits the app normally, waits until it has gone, and opens it again, giving back memory it has built up and no
