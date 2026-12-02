@@ -140,6 +140,12 @@ For `ClaudeUsageMonitor/`, see that subsection.
   bordered cards. Match this look across both the webpage and the menu bar app.
 
 ## ClaudeUsageMonitor (macOS menu bar app)
+> **New vision (2026-12-02):** Labern updated Usage with a new ★★★★★ × PARADOX
+> design: black, white and one grey, Graphik and Canela, the real mark, hairlines,
+> no green on black. The full spec is `ClaudeUsageMonitor/DESIGN.md`; read it before
+> touching the UI. The older terminal/teal notes below describe the Legacy look only.
+> See also: Focus (the same brand rules, `~/.claude/DESIGN-PRINCIPLES.md`).
+
 A SwiftUI `MenuBarExtra` app that estimates "% of your Claude plan used" as a
 gradient gauge, instead of showing raw tokens/dollars (explicitly what the
 user did *not* want as the headline metric).
