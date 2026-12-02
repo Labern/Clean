@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SSS: Open Anything</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a product spec he picks from — calm, plain, few words, the bar itself does the talking.
+   IDEA: the real Super Smart Search pill, shown on a grey desktop, state by state.
+   PICTURE: replicas of the black pill (mark, query, divider, icon, title, place, ↩) at true proportions.
+   COLOUR and TYPE: black pill, white ink, #8E8E8E muted, desktop grey #4b4b4b; Graphik, then Inter.
+   LAYOUT: one column of numbered steps (the ladder), then the three markers side by side, then decisions. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f4f4f4,#121212);--ink:light-dark(#1d1d1f,#ececec);--muted:light-dark(#6e6e73,#9a9a9a);
+  --line:light-dark(#dcdcdc,#2c2c2c);--desk:#4b4b4b;--pill:#000;--pink:#fff;--pmuted:#8e8e8e;--plow:#d0d1d2;--pick:light-dark(#000,#fff);--pickink:light-dark(#fff,#000)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Graphik","Inter","Helvetica Neue",sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px);max-width:1180px;margin:0 auto}
+h1{font-size:clamp(32px,4.6vw,48px);line-height:1.05;margin:0 0 14px;font-weight:600;text-wrap:balance}
+h2{font-size:26px;line-height:1.15;margin:0 0 8px;font-weight:600;text-wrap:balance}
+p{margin:0 0 12px;max-width:68ch}.lede{font-size:18px;color:var(--muted)}
+.muted{color:var(--muted)}
+.desk{background:var(--desk);border-radius:14px;padding:clamp(18px,3vw,34px) clamp(10px,3vw,34px);display:grid;gap:14px;justify-items:center}
+.pill{width:min(100%,640px);background:var(--pill);color:var(--pink);border-radius:999px;display:flex;align-items:center;gap:14px;padding:12px 22px 12px 18px;box-shadow:0 14px 40px rgba(0,0,0,.35)}
+.mark{flex:none;width:34px;height:26px}
+.q{font-size:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:34%}
+.q.sel{background:#4a4a4a;padding:0 3px}
+.div{flex:none;width:1px;height:30px;background:#3a3a3a}
+.ico{flex:none;width:32px;height:32px;border-radius:8px;display:grid;place-items:center;font:600 15px/1 Inter,sans-serif;color:#fff;position:relative}
+.ico.ring::after{content:"";position:absolute;inset:-4px;border-radius:11px;border:1.5px dashed #8e8e8e}
+.ico.dim{opacity:.55}
+.ans{flex:1;line-height:1.2;overflow:hidden}
+.t{font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.t b{font-weight:600}
+.pl{font-size:14px;color:var(--pmuted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ret{flex:none;color:var(--pmuted);font-size:16px;width:22px;text-align:center}
+.cap{color:#e6e6e6;font-size:14px;width:min(100%,640px)}
+.step{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:clamp(16px,3vw,36px);align-items:center;padding:26px 0;border-top:1px solid var(--line)}
+.step h3{margin:0 0 6px;font-size:19px;font-weight:600}
+.step p{font-size:15.5px;margin:0 0 6px}
+.n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--pick);color:var(--pickink);font-size:13px;font-weight:600;margin-right:8px;vertical-align:2px}
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:18px}
+.opt{border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.opt .desk{border-radius:0;padding:22px 12px}
+.opt .pill{padding:10px 14px;gap:10px}.opt .q{font-size:17px}.opt .t{font-size:15px}.opt .pl{font-size:12.5px}.opt .mark{width:26px}
+.opt .body{padding:14px 16px}
+.opt h3{margin:0 0 4px;font-size:17px}.opt p{font-size:14.5px;margin:0}
+.rec{display:inline-block;font-size:12.5px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--pick);color:var(--pickink);margin-left:6px;vertical-align:2px}
+table{border-collapse:collapse;width:100%;font-size:15px;margin-top:8px}
+td,th{text-align:left;padding:10px 12px 10px 0;border-top:1px solid var(--line);vertical-align:top}
+th{font-weight:600;font-size:13.5px;color:var(--muted)}
+kbd{font:500 13px Inter,sans-serif;border:1px solid var(--line);border-radius:5px;padding:1px 6px;white-space:nowrap}
+.dec li{margin-bottom:10px;max-width:72ch}
+@media(max-width:760px){.step{grid-template-columns:minmax(0,1fr)}.opts{grid-template-columns:minmax(0,1fr)}.q{max-width:30%}}
+@media(max-width:440px){.pill{gap:9px;padding:10px 12px}.q{font-size:17px}.t{font-size:15px}.pl{font-size:12.5px}.mark{width:24px}.ico{width:26px;height:26px}}
+@media(prefers-reduced-motion:no-preference){.shake{animation:sh .38s linear 1.2s 2}@keyframes sh{20%{transform:translateX(-6px)}50%{transform:translateX(5px)}80%{transform:translateX(-3px)}}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="mk" viewBox="0 0 34 26"><path d="M2 3h6M5 3v20M2 23h6" stroke="#fff" stroke-width="2.6" fill="none"/><circle cx="19" cy="12" r="8" stroke="#fff" stroke-width="2.6" fill="none"/><path d="M24.5 17.5l7 7" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="19" cy="12" r="4.2" fill="#fff"/></symbol>
+</svg>
+
+<section class="band">
+  <h1>Super Smart Search opens anything, and never comes back empty</h1>
+  <p class="lede">It still gives one answer. What changes is how far it looks. It checks what's open first, then what's on your Mac, then the web, and it stops at the first good answer. Below is each step as the bar would show it, then the one look I need you to pick.</p>
+</section>
+
+<section class="band" id="ladder" style="padding-top:0">
+  <h2>Where it looks, in order</h2>
+  <p class="muted">Something that's already open beats something that has to be opened, unless the closed thing is a clearly better match.</p>
+
+  <div class="step">
+    <div><h3><span class="n">1</span>What's open (as now)</h3>
+      <p>Tabs, windows and apps that are running, including what's inside each tab. If one of these matches, it's the answer, exactly as today.</p></div>
+    <div class="desk"><div class="pill"><svg class="mark"><use href="#mk"/></svg><span class="q">paradox</span><span class="div"></span><span class="ico" style="background:#2a6df4">C</span><span class="ans"><div class="t">Checkout · <b>Paradox</b>ica</div><div class="pl">paradoxica.co.uk</div></span><span class="ret">↩</span></div></div>
+  </div>
+
+  <div class="step">
+    <div><h3><span class="n">2</span>The same, forgiving typos</h3>
+      <p>"parados" still finds PARADOX. One or two wrong letters shouldn't drop you out of what's open and into a file you didn't mean. The answer simply shows what it found, with no "Did you mean".</p></div>
+    <div class="desk"><div class="pill"><svg class="mark"><use href="#mk"/></svg><span class="q">parados</span><span class="div"></span><span class="ico" style="background:#111;border:1px solid #444">★</span><span class="ans"><div class="t"><b>PARADOX</b></div><div class="pl">App</div></span><span class="ret">↩</span></div></div>
+  </div>
+
+  <div class="step">
+    <div><h3><span class="n">3</span>Sleeping tabs</h3>
+      <p>Chrome puts unused tabs to sleep, and their insides can't be read. When nothing awake matches, it wakes only the sleeping tabs whose titles might fit and reads them. The lens keeps filling while it looks, so the wait is visible. This is the commonest reason it misses today.</p></div>
+    <div class="desk"><div class="pill"><svg class="mark"><use href="#mk"/></svg><span class="q">refund policy</span><span class="div"></span><span class="ans"><div class="t" style="color:var(--pmuted)">Looking in 4 sleeping tabs…</div></span><span class="ret"></span></div></div>
+  </div>
+
+  <div class="step">
+    <div><h3><span class="n">4</span>On your Mac, not open</h3>
+      <p>Apps, files, folders and System Settings, found through macOS's own Spotlight index, so <b>no new permission</b>. Files you used recently come first. <kbd>↩</kbd> opens it. <kbd>⌘↩</kbd> shows it in Finder.</p></div>
+    <div class="desk">
+      <div class="pill"><svg class="mark"><use href="#mk"/></svg><span class="q">figma</span><span class="div"></span><span class="ico ring" style="background:#1e1e1e">F</span><span class="ans"><div class="t"><b>Figma</b></div><div class="pl">Applications</div></span><span class="ret">↩</span></div>
+      <div class="pill"><svg class="mark"><use href="#mk"/></svg><span class="q">q3 budget</span><span class="div"></span><span class="ico ring" style="background:#2e9b4f">N</span><span class="ans"><div class="t"><b>Q3 Budget</b>.numbers</div><div class="pl">Documents · opened yesterday</div></span><span class="ret">↩</span></div>
+      <div class="pill"><svg class="mark"><use href="#mk"/></svg><span class="q">wifi</span><span class="div"></span><span class="ico ring" style="background:#7d7d82">⚙</span><span class="ans"><div class="t"><b>Wi‑Fi</b></div><div class="pl">System Settings</div></span><span class="ret">↩</span></div>
+    </div>
+  </div>
+
+  <div class="step">
+    <div><h3><span class="n">5</span>Nothing on the Mac: the web</h3>
+      <p>Return searches the web for exactly what you typed, in your usual browser. The bar never goes blank, and it never shows a list.</p></div>
+    <div class="desk"><div class="pill"><svg class="mark"><use href="#mk"/></svg><span class="q">oban ferry</span><span class="div"></span><span class="ico ring" style="background:#2a6df4">⌕</span><span class="ans"><div class="t">Search the web for <b>oban ferry</b></div><div class="pl">Chrome</div></span><span class="ret">↩</span></div></div>
+  </div>
+
+  <div class="step">
+    <div><h3><span class="n">6</span>Truly nothing</h3>
+      <p>This only happens with the web step turned off, or offline. The lens drains, the bar gives its little shake (as now), and says so in one plain line. No suggestions and no pop-up.</p></div>
+    <div class="desk"><div class="pill shake"><svg class="mark" style="opacity:.55"><use href="#mk"/></svg><span class="q">xq7 zzv</span><span class="div"></span><span class="ans"><div class="t" style="color:var(--pmuted)">Nothing called “xq7 zzv”</div></span><span class="ret"></span></div></div>
+  </div>
+</section>
+
+<section class="band" id="marker" style="padding-top:0">
+  <h2>Pick one: how the bar shows "this isn't open yet"</h2>
+  <p class="muted">Pressing Return on a closed thing opens it, which is slower than switching to an open one. The bar should hint at that before you press. Each option below shows the same answer, Figma, which isn't running.</p>
+  <div class="opts">
+    <div class="opt"><div class="desk"><div class="pill"><svg class="mark"><use href="#mk"/></svg><span class="q">figma</span><span class="div"></span><span class="ico ring" style="background:#1e1e1e">F</span><span class="ans"><div class="t"><b>Figma</b></div><div class="pl">Applications</div></span><span class="ret">↩</span></div></div>
+      <div class="body"><h3>A · A ring around the icon <span class="rec">My pick</span></h3><p>A faint dotted ring, like an empty slot. You notice it without reading anything, and it adds no words.</p></div></div>
+    <div class="opt"><div class="desk"><div class="pill"><svg class="mark"><use href="#mk"/></svg><span class="q">figma</span><span class="div"></span><span class="ico" style="background:#1e1e1e">F</span><span class="ans"><div class="t"><b>Figma</b></div><div class="pl">Applications · not open</div></span><span class="ret">↩</span></div></div>
+      <div class="body"><h3>B · Says "not open"</h3><p>The second line says it outright. It's the clearest option, but it's one more phrase on every closed answer.</p></div></div>
+    <div class="opt"><div class="desk"><div class="pill"><svg class="mark"><use href="#mk"/></svg><span class="q">figma</span><span class="div"></span><span class="ico dim" style="background:#1e1e1e">F</span><span class="ans"><div class="t"><b>Figma</b></div><div class="pl">Applications</div></span><span class="ret">↗</span></div></div>
+      <div class="body"><h3>C · Dimmed icon, ↗ for Return</h3><p>The icon fades and Return's arrow points out. It's the quietest option, maybe too quiet to notice.</p></div></div>
+  </div>
+</section>
+
+<section class="band" id="keys" style="padding-top:0">
+  <h2>Keys</h2>
+  <table>
+    <tr><th>Key</th><th>Open thing</th><th>Not open</th></tr>
+    <tr><td><kbd>↩</kbd></td><td>Go to it (as now)</td><td>Open it</td></tr>
+    <tr><td><kbd>⌘↩</kbd></td><td>Show the window it's in</td><td>Show in Finder</td></tr>
+    <tr><td><kbd>Tab</kbd></td><td colspan="2">Next answer (as now). Open things stay ahead of closed ones.</td></tr>
+    <tr><td><kbd>⌘R</kbd></td><td>Name its window (as now)</td><td>—</td></tr>
+  </table>
+</section>
+
+<section class="band" id="decide" style="padding-top:0">
+  <h2>What I'll build unless you say otherwise</h2>
+  <ul class="dec">
+    <li><b>Steps 1–6 in that order.</b> Typo-forgiving and sleeping tabs first, because they fix today's misses without adding anything to the screen.</li>
+    <li><b>Files through Spotlight's index only.</b> No Full Disk Access prompt, in keeping with your rule to ask for permissions only when absolutely necessary. Folders Spotlight skips stay unsearched.</li>
+    <li><b>Web search in your default browser and its default engine.</b> It's on, with a switch on the Super Smart Search page to turn it off.</li>
+    <li><b>Speed:</b> what's open answers instantly, as now. The Mac's answer can arrive up to about a fifth of a second later, and only replaces the open answer if it's clearly better.</li>
+    <li><b>The marker:</b> A, unless you pick B or C.</li>
+  </ul>
+</section>
+</body>
+</html>
