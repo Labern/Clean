@@ -13,8 +13,9 @@
   point. Labern: "I really like that. It's a premium feel." The figure on show
   changes to the point under the finger and goes back when it lifts.
 - **Resize every window you add, then look.** Whenever a feature opens a window
-  or a resizable view, drag it small and large (or set its size by script) and
-  look at the result before calling it done: nothing clipped, nothing stranded
+  or a resizable view, render it small and large (the app's own image renderer,
+  never a script that drives the screen; see the next rule) and look at the
+  result before calling it done: nothing clipped, nothing stranded
   in a corner, content follows the window, sensible minimum size. Labern, 2026-12-03,
   after the Usage Manual window broke on resize: "Do basic tests like this
   whenever you implement a new feature to check that resizing works. On all apps."
@@ -28,3 +29,8 @@
   sections as the app needs (two, three or four is fine; never eight or nine for
   the sake of it). Always remind Labern to write the real Manual himself.
   (Labern, 2026-12-03.)
+- **Never make macOS ask Labern for permissions while testing.** No AX scripts,
+  `osascript` System Events, or `screencapture` of windows to check UI: each
+  run raised an Accessibility or Screen Recording prompt. Check UI with the
+  app's own renderer (an `ImageRenderer` path) instead. Labern, 2026-12-03:
+  "you keep asking for access to my system settings. Stop doing that."
