@@ -27,7 +27,13 @@
   the app's name in capitals, a space, the first line), falling back to a mailto.
   The Manual starts with a very basic default in plain words, only as many
   sections as the app needs (two, three or four is fine; never eight or nine for
-  the sake of it). Always remind Labern to write the real Manual himself.
+  the sake of it). Always remind Labern to write the real Manual himself. The Manual's
+  text lives in a `MANUAL.md` at the app's root, which Labern writes: `# Title`,
+  first paragraph = introduction, `## Section` (listed in Contents), paragraphs,
+  `- ` lists, a `[link](url)` alone on a line = link button, `<!-- -->` hidden.
+  The app reads it at runtime (copied into the bundle at build); never hard-code
+  Manual text in Swift. Reference: Usage's `ManualPage.parse`. Labern, 2026-12-03:
+  "that's how I'll format them."
   (Labern, 2026-12-03.)
 - **Never make macOS ask Labern for permissions while testing.** No AX scripts,
   `osascript` System Events, or `screencapture` of windows to check UI: each
