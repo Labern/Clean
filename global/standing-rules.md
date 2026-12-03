@@ -18,3 +18,13 @@
   in a corner, content follows the window, sensible minimum size. Labern, 2026-12-03,
   after the Usage Manual window broke on resize: "Do basic tests like this
   whenever you implement a new feature to check that resizing works. On all apps."
+- **Feedback and Manual in every app, by default.** Every app gets the Focus
+  Feedback and Manual pair (Focus's `FootButton`s, `FeedbackCard`, `ManualPage`;
+  reference port: `ClaudeUsageMonitor/Sources/ClaudeUsageMonitor/FeedbackManual.swift`),
+  with the app's name in place of Focus. Feedback posts to
+  `paradoxica.co.uk/api/feedback`, which emails help@paradoxica.co.uk (subject:
+  the app's name in capitals, a space, the first line), falling back to a mailto.
+  The Manual starts with a very basic default in plain words, only as many
+  sections as the app needs (two, three or four is fine; never eight or nine for
+  the sake of it). Always remind Labern to write the real Manual himself.
+  (Labern, 2026-12-03.)
