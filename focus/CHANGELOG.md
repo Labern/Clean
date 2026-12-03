@@ -4,6 +4,10 @@ Semantic versioning: MAJOR.MINOR.PATCH. New features bump MINOR, fixes bump PATC
 The version lives in `focus/VERSION`; `build.sh` stamps it into the app. Releases are tagged `focus-vX.Y.Z`.
 New features are built on `focus/feat-<name>` branches, cut from `focus/main`.
 
+## 0.31.1 — 2026-12-03
+- **Focus no longer uses CPU while it sits there.** The Super Smart Search mark in the sidebar turned on a 60-frames-a-second clock forever, and every frame re-laid out the whole window: about 20% of a core doing nothing. The mark now moves only while it's in use (the bar is up, a search is typed, the pointer is on it) and holds still otherwise.
+- The window's 1.5-second refresh no longer redraws while the window is covered or minimised.
+
 ## 0.31.0 — 2026-12-02
 - **Open Anything (experimental, off by default).** Turn it on in Super Smart Search's page. The bar then also finds
   apps that aren't running, files you've opened, and System Settings panes, and searches the web when nothing else

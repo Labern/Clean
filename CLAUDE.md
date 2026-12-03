@@ -238,6 +238,14 @@ user did *not* want as the headline metric).
   treats a file literally named `main.swift` as implicit top-level code,
   which conflicts with the `@main` attribute used here.
 
+- **Focus at rest uses ~0% CPU (2026-12-03).** No `TimelineView(.animation)`,
+  `repeatForever`, or 60/120 Hz `Timer` may run while nothing is happening: give each
+  a `paused:`/stop condition (the SSS lens moves only while the bar is up, a search is
+  typed or the pointer is on it). Endless loops while a session runs use Core
+  Animation (`WorkingMarkLayer`, `PulseDotLayer`), with a still SwiftUI fallback for
+  renders. Before calling a UI change done: window open, idle 20 s,
+  `top -l 6 -s 3 -pid $(pgrep -x Focus) -stats pid,cpu` ≈ 0%; else `sample` it.
+
 ## Do NOT
 - Don't introduce a framework/bundler for what is currently a one-page demo.
 - Don't delete `file` or `index.html` without checking with the user first —
