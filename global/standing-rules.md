@@ -50,3 +50,13 @@
   behaviour, keep the old one as an option (Legacy / Original) beside the new
   one; users choose. Labern, 2026-12-03: "it's so important not to remove a
   feature if even a single person is enjoying it."
+- **Build output never syncs to iCloud.** ~/Desktop is in iCloud Drive. Build
+  folders (`.build`, `DerivedData`, `target`, `dist` scratch) go in `*.nosync`
+  folders, which iCloud skips, with a symlink back to the usual name. List
+  `*.nosync` in `.gitignore`. When iCloud is full, `bird` and `fileproviderd`
+  loop at ~100% CPU retrying uploads. Check `brctl quota` before blaming an app
+  for CPU. Labern, 2026-12-03.
+- **"Don't let me ship before X" means a gate, not a note.** Each app keeps
+  a `SHIP_BLOCKERS.md`, and its release/production build refuses while an
+  unticked `- [ ]` item is on it (Usage's `build_app.sh` is the reference).
+  Labern, 2026-12-03: "Don't let me ship the app before fixing that."
