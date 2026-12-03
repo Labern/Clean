@@ -34,3 +34,15 @@
   run raised an Accessibility or Screen Recording prompt. Check UI with the
   app's own renderer (an `ImageRenderer` path) instead. Labern, 2026-12-03:
   "you keep asking for access to my system settings. Stop doing that."
+- **Users' data is theirs alone: private, end-to-end, never ours to leak.**
+  Wherever humanly possible, a user's data stays on their device or travels
+  encrypted straight between them and the service it belongs to; Labern's
+  servers never sit in the path and never hold it. Prefer on-device processing,
+  no accounts unless needed, no analytics or third-party SDKs that see content,
+  nothing listening on the network, HTTPS only (no exceptions), secrets in the
+  Keychain, local files encrypted when they hold anything personal. Anything that
+  does leave the device (feedback, crash/breakage signals) carries no user
+  content and is declared in the privacy policy. Treat a design that would put
+  user data on our side as a bug. Labern, 2026-12-03: "As much as humanly
+  possible I never, ever, ever want to be responsible for someone's shit getting
+  leaked. That's really important to me."
