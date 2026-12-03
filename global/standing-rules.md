@@ -12,3 +12,9 @@
   and the phone gives a haptic tick each time the finger crosses onto another
   point. Labern: "I really like that. It's a premium feel." The figure on show
   changes to the point under the finger and goes back when it lifts.
+- **Resize every window you add, then look.** Whenever a feature opens a window
+  or a resizable view, drag it small and large (or set its size by script) and
+  look at the result before calling it done: nothing clipped, nothing stranded
+  in a corner, content follows the window, sensible minimum size. Labern, 2026-12-03,
+  after the Usage Manual window broke on resize: "Do basic tests like this
+  whenever you implement a new feature to check that resizing works. On all apps."
