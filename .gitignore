@@ -43,3 +43,7 @@ paradokkusu/**/xcuserdata/
 paradokkusu/**/*.xcuserstate
 paradokkusu/build/
 gt7/tools/.osm-cache/
+
+# Build output kept out of iCloud (renamed *.nosync, symlinked back)
+*.nosync
+DerivedData
