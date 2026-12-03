@@ -46,3 +46,7 @@
   user data on our side as a bug. Labern, 2026-12-03: "As much as humanly
   possible I never, ever, ever want to be responsible for someone's shit getting
   leaked. That's really important to me."
+- **Never remove a feature someone enjoys.** When a redesign replaces a look or
+  behaviour, keep the old one as an option (Legacy / Original) beside the new
+  one; users choose. Labern, 2026-12-03: "it's so important not to remove a
+  feature if even a single person is enjoying it."
