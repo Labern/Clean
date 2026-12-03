@@ -34,6 +34,14 @@
   The app reads it at runtime (copied into the bundle at build); never hard-code
   Manual text in Swift. Reference: Usage's `ManualPage.parse`. Labern, 2026-12-03:
   "that's how I'll format them."
+- **Labern writes every Manual himself.** "Time to write the manual" means: make
+  sure the app reads `MANUAL.md` (above), pre-populate it with a concise, accurate
+  draft of what the app actually does, open it for him, and stop. He writes it.
+  The draft has as many sections as the app needs (often two to four), never
+  eight or nine for the sake of it; it is as long as it should be. Plain words, no
+  marketing, and an About section with the company line. Never rewrite text he has
+  written; only fill an empty or untouched draft. Labern, 2026-12-03: "All manuals
+  need to be written by me, so by definition we need a simple form."
   (Labern, 2026-12-03.)
 - **Never make macOS ask Labern for permissions while testing.** No AX scripts,
   `osascript` System Events, or `screencapture` of windows to check UI: each
