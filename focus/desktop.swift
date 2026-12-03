@@ -457,7 +457,13 @@ final class DesktopModel: ObservableObject {
     func stop() { timer?.invalidate(); timer = nil; lineTimer?.invalidate(); lineTimer = nil }
     private var lineTimer: Timer?
     private var lastCaption = ""
-    func refresh() { f.mem = memoryByPid(); f.adoptOpened(); if Site.look == 2, let w = desktop.window { DesktopController.applyLook(to: w) }; tick &+= 1 }
+    /// Every 1.5 s while the window is open. Out of sight (covered, minimised, another Space) it keeps the session's
+    /// bookkeeping but draws nothing: no memory read, no redraw (2026-12-03, the idle-CPU fix).
+    func refresh() {
+        f.adoptOpened()
+        guard desktop.window.map({ $0.occlusionState.contains(.visible) }) ?? true else { return }
+        f.mem = memoryByPid(); if Site.look == 2, let w = desktop.window { DesktopController.applyLook(to: w) }; tick &+= 1
+    }
     /// Do something to the engine, then show it.
     func act(_ change: () -> Void) { change(); tick &+= 1 }
     /// A Pro action: viewing as Basic it opens Upgrade instead; otherwise it does the change.
@@ -1199,11 +1205,37 @@ struct PressStyle: ButtonStyle {
 
 /// A slow white pulse: a session is running.
 struct PulseDot: View {
-    @State private var on = false
     var body: some View {
-        Circle().fill(Site.ink).frame(width: 8, height: 8).opacity(on ? 1 : 0.35)
-            .onAppear { withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) { on = true } }
+        if WorkingMark.still { Circle().fill(Site.ink).frame(width: 8, height: 8) }
+        else { PulseDotLayer(ink: NSColor(Site.ink)).frame(width: 8, height: 8) }
     }
+}
+
+/// The pulse in Core Animation: a SwiftUI repeatForever re-renders the window every frame (2026-12-03).
+struct PulseDotLayer: NSViewRepresentable {
+    let ink: NSColor
+    final class V: NSView {
+        let dot = CAShapeLayer(); var ink: NSColor = .white { didSet { needsLayout = true } }
+        override init(frame: NSRect) { super.init(frame: frame); wantsLayer = true; layer?.addSublayer(dot) }
+        required init?(coder: NSCoder) { fatalError() }
+        override func layout() {
+            super.layout()
+            CATransaction.begin(); CATransaction.setDisableActions(true)
+            dot.frame = bounds; dot.path = CGPath(ellipseIn: bounds, transform: nil)
+            effectiveAppearance.performAsCurrentDrawingAppearance { dot.fillColor = ink.cgColor }
+            CATransaction.commit()
+        }
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard window != nil, dot.animation(forKey: "pulse") == nil else { return }
+            let a = CABasicAnimation(keyPath: "opacity")
+            a.fromValue = 0.35; a.toValue = 1; a.duration = 1.1; a.autoreverses = true; a.repeatCount = .infinity
+            a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            dot.add(a, forKey: "pulse")
+        }
+    }
+    func makeNSView(context: Context) -> V { let v = V(); v.ink = ink; return v }
+    func updateNSView(_ v: V, context: Context) { v.ink = ink }
 }
 
 /// A plain text box in the window's own face. (SwiftUI's TextEditor fell back to the system font for typed text.)
@@ -1507,19 +1539,67 @@ struct UpgradePopup: View {
 /// the session button while a session runs.
 struct WorkingMark: View {
     let ink: Color
+    /// Renders (ImageRenderer can't draw AppKit views) and Reduce Motion: the SwiftUI drawing, still, at one angle.
+    static var still: Bool { renderArgs.contains(where: { $0.hasPrefix("--render") || $0.hasPrefix("--selftest") }) || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 60, paused: renderArgs.contains("--render-desktop"))) { tl in
-            let turn = renderArgs.contains("--render-desktop") ? 0.6 : tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.6) / 1.6   // renders: one fixed angle
+        if Self.still {
             GeometryReader { g in
                 let d = min(g.size.width, g.size.height)
                 ZStack {
                     Circle().trim(from: 0, to: 0.72).stroke(ink, style: StrokeStyle(lineWidth: d * 0.12, lineCap: .round))
-                        .rotationEffect(.degrees(turn * 360))
+                        .rotationEffect(.degrees(0.6 * 360))
                     Circle().fill(ink).frame(width: d * 0.36, height: d * 0.36)
                 }.frame(width: d, height: d)
             }
+        } else {
+            WorkingMarkLayer(ink: NSColor(ink))
         }
     }
+}
+
+/// The working mark live: the ring turns in Core Animation, in the window server, so Focus does no work per frame.
+/// (A SwiftUI clock re-laid out the whole window 60 times a second: ~10% CPU for as long as a session ran, 2026-12-03.)
+struct WorkingMarkLayer: NSViewRepresentable {
+    let ink: NSColor
+    final class V: NSView {
+        let ring = CAShapeLayer(), dot = CAShapeLayer()
+        var ink: NSColor = .white { didSet { needsLayout = true } }
+        override init(frame: NSRect) {
+            super.init(frame: frame); wantsLayer = true
+            ring.fillColor = nil; ring.lineCap = .round
+            layer?.addSublayer(ring); layer?.addSublayer(dot)
+            let spin = CABasicAnimation(keyPath: "transform.rotation.z")
+            spin.fromValue = 0; spin.toValue = 2 * Double.pi; spin.duration = 1.6; spin.repeatCount = .infinity
+            ring.add(spin, forKey: "turn")
+        }
+        required init?(coder: NSCoder) { fatalError() }
+        override var isFlipped: Bool { true }
+        override func layout() {
+            super.layout()
+            let d = min(bounds.width, bounds.height), lw = d * 0.12
+            let box = CGRect(x: (bounds.width - d) / 2, y: (bounds.height - d) / 2, width: d, height: d)
+            CATransaction.begin(); CATransaction.setDisableActions(true)
+            ring.bounds = CGRect(origin: .zero, size: box.size); ring.position = CGPoint(x: box.midX, y: box.midY)
+            ring.path = CGPath(ellipseIn: CGRect(origin: .zero, size: box.size).insetBy(dx: lw / 2, dy: lw / 2), transform: nil)
+            ring.strokeEnd = 0.72; ring.lineWidth = lw
+            let r = d * 0.18
+            dot.path = CGPath(ellipseIn: CGRect(x: box.midX - r, y: box.midY - r, width: r * 2, height: r * 2), transform: nil)
+            effectiveAppearance.performAsCurrentDrawingAppearance {
+                ring.strokeColor = ink.cgColor; dot.fillColor = ink.cgColor
+            }
+            CATransaction.commit()
+        }
+        override func viewDidMoveToWindow() {                       // a layer leaving the window drops its animation
+            super.viewDidMoveToWindow()
+            if window != nil, ring.animation(forKey: "turn") == nil {
+                let spin = CABasicAnimation(keyPath: "transform.rotation.z")
+                spin.fromValue = 0; spin.toValue = 2 * Double.pi; spin.duration = 1.6; spin.repeatCount = .infinity
+                ring.add(spin, forKey: "turn")
+            }
+        }
+    }
+    func makeNSView(context: Context) -> V { let v = V(); v.ink = ink; return v }
+    func updateNSView(_ v: V, context: Context) { v.ink = ink }
 }
 
 /// The free reset: a gift, not a gate. Ten tokens in a ring; on Add they fly one by one into the middle, the number
@@ -1832,7 +1912,7 @@ struct DesktopView: View {
             VStack(spacing: 2) {
                 SideRow(title: "Session Editor", trailing: "", live: m.f.focused && !m.modes.contains { $0.live }, selected: m.selection == nil, icons: [], symbol: "circle.grid.2x2",
                         action: { m.selection = nil }, state: m.f.focused)
-                SideRow(title: "Super Smart Search", trailing: "", live: false, selected: m.selection == Page.sss, icons: [], symbol: nil, action: { m.selection = Page.sss }, pro: true, fits: true, mark: AnyView(SSSLens(level: 0, height: 15, ink: nil)))   // the living mark: its rim turns here too
+                SideRow(title: "Super Smart Search", trailing: "", live: false, selected: m.selection == Page.sss, icons: [], symbol: nil, action: { m.selection = Page.sss }, pro: true, fits: true, mark: AnyView(SSSLensHover(height: 15)))   // the living mark: its rim turns while the pointer is on it, never at rest
                 SideRow(title: "Shortcuts", trailing: "", live: false, selected: m.selection == Page.shortcuts, icons: [], symbol: "keyboard", action: { m.selection = Page.shortcuts }, pro: true)
                 SideRow(title: "Schedule", trailing: "", live: false, selected: m.selection == Page.schedule, icons: [], symbol: "calendar.badge.clock", action: { m.selection = Page.schedule }, pro: true)
                 SideRow(title: "Tools", trailing: "", live: false, selected: m.selection == Page.tools, icons: [], symbol: "wrench.and.screwdriver", action: { m.selection = Page.tools }, pro: true)

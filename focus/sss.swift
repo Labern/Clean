@@ -927,6 +927,9 @@ struct SSSLens: View {
     var level: Double                                           // 0 empty … 1 full
     var height: CGFloat = 24
     var ink: Color? = .white                                    // nil: the colour of the text around it (the sidebar)
+    /// Moves only while someone is using it (the bar is up, a search is typed, the pointer is on it). A clock left
+    /// running at rest re-laid out the whole Focus window 60 times a second: ~20% CPU doing nothing (2026-12-03).
+    var alive = false
     static var still: Bool { renderArgs.contains(where: { $0.hasPrefix("--render") || $0.hasPrefix("--selftest") }) || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
     struct Stem: Shape {                                        // the I and the handle: everything but the lens
         func path(in r: CGRect) -> Path {
@@ -961,7 +964,7 @@ struct SSSLens: View {
         let w = height * 30 / 22, line = max(1.4, height * 0.105), rad = 0.33 * height
         let lens = CGRect(x: 0.60 * w - rad, y: 0.47 * height - rad, width: rad * 2, height: rad * 2)
         let ink: AnyShapeStyle = self.ink.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.foreground)
-        TimelineView(.animation(minimumInterval: 1.0 / 60, paused: SSSLens.still)) { tl in
+        TimelineView(.animation(minimumInterval: 1.0 / 60, paused: SSSLens.still || !alive)) { tl in
             let t = SSSLens.still ? 0.4 : tl.date.timeIntervalSinceReferenceDate
             ZStack(alignment: .topLeading) {
                 Stem().stroke(ink, style: StrokeStyle(lineWidth: line, lineCap: .round)).frame(width: w, height: height)
@@ -977,6 +980,13 @@ struct SSSLens: View {
         }
         .animation(.spring(response: 0.55, dampingFraction: 0.7), value: level)
     }
+}
+
+/// The sidebar's mark: still at rest, its rim turns while the pointer is on the row.
+struct SSSLensHover: View {
+    var height: CGFloat
+    @State private var hover = false
+    var body: some View { SSSLens(level: 0, height: height, ink: nil, alive: hover).onHover { hover = $0 } }
 }
 
 // MARK: what the search shows — one answer. More only if asked for.
@@ -1308,7 +1318,7 @@ struct SSSBar: View {
         VStack(spacing: 0) {
             let wide = s.ready || !s.query.isEmpty                           // the mark in the middle for a moment, as in the floating bar; then to its place
             HStack(spacing: wide ? 14 : 0) {
-                SSSLens(level: s.level, height: 24, ink: look.ink).opacity(s.match ? 1 : 0.35).animation(.easeOut(duration: 0.18), value: s.match)
+                SSSLens(level: s.level, height: 24, ink: look.ink, alive: !s.query.isEmpty).opacity(s.match ? 1 : 0.35).animation(.easeOut(duration: 0.18), value: s.match)
                 SSSField(s: s, ink: look.nsInk).frame(maxWidth: wide ? .infinity : 0.5).frame(height: 30).opacity(wide ? 1 : 0)
             }
             .frame(maxWidth: .infinity, alignment: wide ? .leading : .center)
@@ -1363,7 +1373,7 @@ struct SSSIsland: View {
         let item = naming == nil && typed && s.results.indices.contains(s.selected) ? s.results[s.selected] : nil
         let textWidth = min(120, max(44, (s.query as NSString).size(withAttributes: [.font: sssFont(22)]).width + 16))
         HStack(spacing: wide ? 11 : 0) {
-            SSSLens(level: s.level, height: 26, ink: look.ink).opacity(typed && item == nil && naming == nil ? 0.4 : 1)
+            SSSLens(level: s.level, height: 26, ink: look.ink, alive: s.shown).opacity(typed && item == nil && naming == nil ? 0.4 : 1)
             SSSField(s: s, ink: look.nsInk).frame(width: !wide ? 0.5 : naming != nil ? SSSIsland.full - 160 : asking ? askWidth : item == nil ? SSSIsland.typing - 110 : textWidth, height: 30).opacity(wide ? 1 : 0)   // there from the start (it takes the first key), unseen until the pill opens
                 .overlay(alignment: .leading) {
                     if asking { Text(SSSIsland.ask).font(Font(sssFont(15))).foregroundColor(look.muted).lineLimit(1).fixedSize().padding(.leading, 3).allowsHitTesting(false).transition(.opacity) }
