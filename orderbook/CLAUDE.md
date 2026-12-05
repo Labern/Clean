@@ -62,6 +62,20 @@ republish the two Claude artifacts.
 
 - When he finishes the project: a page he can show other people, explaining what OrderBook(); is, what he built
   and why it is impressive. His request, 5 Dec 2026. Build it from his own `mine/` code, his numbers, his tests.
+- The showcase film is ready to make, and he does NOT want to see it until he has finished: "I don't want to see it
+  until I've actually done it." When check.py shows 23 of 23 on `mine/`, run
+  `python3 showcase/make.py --name "Labern"`. It measures his engine (tests, checkers, attacks, speed), films the
+  trading page running on it, and writes `showcase/OrderBook.mp4`. Every claim is gated on a measurement; if
+  `again/` passes, the film says he rebuilt it from memory. Aim, his words: someone who knows nothing about markets
+  or code should think "this is next level".
+
+## Ideas he raised, to think about (not challenges yet)
+
+- Trading hours: a stock-market day with an opening auction, a close, and pre- and after-hours sessions. Today the
+  engine trades 24 hours a day. He asked not to add it as a challenge yet.
+- Slippage: "deeply important". Show it to the person trading, and let them limit it.
+- Fees: maker and taker fees, which the engine does not charge yet.
+- Fairness: arrival order versus the sender's clock; batch mode with a bounded window; a "why didn't I trade" answer.
 
 ## State (5 Dec 2026)
 

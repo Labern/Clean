@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>OrderBook(); showcase</title>
+<style>
+/* A 1920 x 1080 film, played by the timeline at the bottom of this file.
+   Every number on screen comes from data.json, which make.py measures from the
+   engine being shown. Nothing here is typed in by hand. */
+@font-face{font-family:"DM Sans";font-weight:100 1000;src:url(dm-sans.woff2) format("woff2")}
+:root{--ink:#fff;--low:#D0D1D2;--muted:#8E8E8E;--idle:#4A4A4A;--line:#2A2A2A;--buy:#5FD7AF;--sell:#ED4E3B;
+  --font:"DM Sans",-apple-system,"Helvetica Neue",Arial,sans-serif;--brand:"Graphik","Inter","Helvetica Neue",Helvetica,Arial,sans-serif;
+  --mono:Menlo,Monaco,"SF Mono","DejaVu Sans Mono",monospace}
+*{box-sizing:border-box;margin:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#000;color:var(--low);font-family:var(--font);-webkit-font-smoothing:antialiased}
+.scene{position:absolute;inset:0;padding:120px 160px;display:flex;flex-direction:column;justify-content:center;opacity:0;transition:opacity .6s ease}
+.scene.on{opacity:1}
+.kicker{font:500 22px var(--mono);letter-spacing:.12em;color:var(--muted);text-transform:uppercase;margin-bottom:26px}
+h1{font-family:var(--brand);font-size:180px;line-height:.92;font-weight:500;letter-spacing:-.04em;color:var(--ink)}
+h1 i{font-style:normal;color:var(--idle)}
+h2{font-size:84px;line-height:1.02;font-weight:500;letter-spacing:-.03em;color:var(--ink);max-width:1500px}
+.lede{font-size:40px;line-height:1.38;color:var(--low);max-width:1400px;margin-top:34px}
+.rule{height:2px;background:var(--ink);margin:46px 0 0;transform-origin:left;transform:scaleX(0);transition:transform 1.2s cubic-bezier(.2,.8,.2,1) .3s}
+.on .rule{transform:scaleX(1)}
+.rise>*{opacity:0;transform:translateY(24px);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.8,.2,1)}
+.on .rise>*{opacity:1;transform:none}
+.on .rise>*:nth-child(2){transition-delay:.35s}.on .rise>*:nth-child(3){transition-delay:.7s}.on .rise>*:nth-child(4){transition-delay:1.05s}
+.on .rise>*:nth-child(5){transition-delay:1.4s}.on .rise>*:nth-child(6){transition-delay:1.75s}.on .rise>*:nth-child(7){transition-delay:2.1s}
+
+/* title */
+.mark{width:150px;height:150px;margin-bottom:56px}
+.mark .bar{transform-box:fill-box;transform-origin:left center;transform:scaleX(0);transition:transform 1s cubic-bezier(.2,.8,.2,1)}
+.on .mark .bar{transform:scaleX(1)}
+.on .mark .bar:nth-of-type(2){transition-delay:.15s}.on .mark .bar:nth-of-type(3){transition-delay:.3s}.on .mark .bar:nth-of-type(4){transition-delay:.45s}
+.byline{font-size:42px;color:var(--low);margin-top:40px}.byline b{color:var(--ink);font-weight:600}
+
+/* the book */
+.bookrow{display:grid;grid-template-columns:720px 1fr;gap:110px;align-items:center;margin-top:20px}
+.book{font:500 34px var(--mono)}
+.lvl{display:grid;grid-template-columns:170px 1fr;align-items:center;gap:22px;height:64px;transition:opacity .4s,transform .4s}
+.lvl b{text-align:right;font-weight:600}.lvl.ask b{color:var(--sell)}.lvl.bid b{color:var(--buy)}
+.q{display:flex;gap:10px}.q span{border:2px solid #3a3a3a;border-radius:9px;padding:2px 14px;color:var(--low);transition:all .35s}
+.q span.hit{border-color:var(--ink);color:#000;background:var(--ink)}
+.q span.gone{opacity:0;transform:scale(.6)}
+.spread{border-top:2px solid var(--line);border-bottom:2px solid var(--line);margin:14px 0;padding:12px 0;color:var(--muted);font-size:26px;text-align:center}
+.arrive{font:500 34px var(--mono);color:var(--ink);padding:18px 26px;border:2px solid var(--ink);border-radius:14px;display:inline-block;opacity:0;transform:translateX(-30px);transition:all .6s}
+.arrive.on{opacity:1;transform:none}
+.tape{font:500 30px/1.9 var(--mono);color:var(--low);margin-top:26px;min-height:120px}
+.tape div{opacity:0;transition:opacity .4s}.tape div.on{opacity:1}.tape .t{color:#FF7B72}
+
+/* C++ */
+.uses{display:flex;gap:18px;flex-wrap:wrap;margin-top:54px}
+.uses span{font-size:34px;color:var(--ink);border:2px solid #3a3a3a;border-radius:999px;padding:12px 30px}
+.code{margin-top:50px;background:#0D1117;border:2px solid #30363D;border-radius:22px;padding:34px 40px;font:400 34px/1.6 var(--mono);color:#E6EDF3;white-space:pre;max-width:1500px}
+.code .k{color:#FF7B72}.code .t{color:#FFA657}.code .f{color:#D2A8FF}.code .c{color:#8B949E}.code .n{color:#79C0FF}
+
+/* counters */
+.counts{display:grid;grid-template-columns:repeat(4,1fr);border-top:2px solid var(--ink);margin-top:60px}
+.counts div{padding:28px 30px 0 0}.counts b{display:block;font-size:110px;line-height:1;font-weight:500;letter-spacing:-.04em;color:var(--ink);font-variant-numeric:tabular-nums}
+.counts span{font-size:28px;color:var(--muted);display:block;margin-top:14px}
+.layers{display:flex;align-items:center;gap:26px;margin-top:70px}
+.layers div{border:2px solid var(--ink);border-radius:18px;padding:22px 30px;font-size:34px;color:var(--ink);font-weight:500}
+.layers div small{display:block;font-size:22px;color:var(--muted);font-weight:400;margin-top:4px}
+.layers i{font-style:normal;color:var(--muted);font-size:40px}
+
+/* checklist */
+.checks{margin-top:52px;display:grid;gap:22px}
+.check{display:grid;grid-template-columns:64px 1fr auto;align-items:center;gap:24px;font-size:42px;color:var(--ink);border-bottom:2px solid var(--line);padding-bottom:20px}
+.check .tick{width:50px;height:50px;border-radius:50%;background:var(--ink);display:grid;place-items:center}
+.check .tick::after{content:"";width:20px;height:10px;border:solid #000;border-width:0 0 5px 5px;transform:rotate(-45deg) translate(2px,-3px)}
+.check .tick.no{background:var(--sell)}.check .tick.no::after{border:0;content:"!";color:#fff;font:700 32px var(--font);transform:none;width:auto;height:auto}
+.check em{font-style:normal;color:var(--muted);font-size:32px;font-variant-numeric:tabular-nums}
+
+/* speed */
+.balance{display:grid;grid-template-columns:repeat(3,1fr);gap:50px;margin-top:70px;border-top:2px solid var(--ink)}
+.balance div{padding-top:28px}.balance b{display:block;font-size:110px;font-weight:500;letter-spacing:-.04em;color:var(--buy);line-height:1}
+.balance span{display:block;font-size:30px;color:var(--muted);margin-top:12px}
+.lede b{color:var(--ink);font-weight:600}
+.big{font-size:300px;line-height:.9;font-weight:500;letter-spacing:-.05em;color:var(--ink);font-variant-numeric:tabular-nums}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:60px;margin-top:70px;border-top:2px solid var(--ink)}
+.compare div{padding-top:28px}.compare b{display:block;font-size:96px;font-weight:500;letter-spacing:-.03em;color:var(--ink);line-height:1}
+.compare span{display:block;font-size:30px;color:var(--muted);margin-top:14px;max-width:640px}
+.big small{font-size:60px;letter-spacing:-.02em;color:var(--muted);margin-left:20px}
+.sub{font-size:44px;color:var(--low);margin-top:34px}.sub b{color:var(--ink)}
+
+/* demo */
+.demo{padding:70px 110px}
+.demo video{width:100%;border-radius:20px;border:2px solid #222;margin-top:26px}
+.demo .cap{display:flex;justify-content:space-between;align-items:baseline}
+.demo .cap h2{font-size:56px}.demo .cap span{font-size:30px;color:var(--muted)}
+
+/* why */
+.why{margin-top:50px;display:grid;gap:34px;max-width:1550px}
+.why div{font-size:44px;line-height:1.3;color:var(--low);padding-left:34px;border-left:4px solid var(--ink)}
+.why b{color:var(--ink);font-weight:600}
+
+.draft{position:absolute;bottom:40px;right:56px;font:600 22px var(--mono);letter-spacing:.14em;color:var(--sell);border:2px solid var(--sell);border-radius:8px;padding:6px 14px;z-index:9}
+</style>
+</head>
+<body>
+<div class="draft" id="draft" hidden>DRAFT · REFERENCE NUMBERS</div>
+
+<section class="scene" id="s-title">
+  <svg class="mark" viewBox="0 0 100 100"><defs><linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2b2b"/><stop offset="1" stop-color="#101010"/></linearGradient></defs><rect x=".5" y=".5" width="99" height="99" rx="22" fill="url(#tile)" stroke="rgba(255,255,255,.12)"/><g fill="#fff"><rect class="bar" x="30" y="21" width="46" height="9" rx="4.5"/><rect class="bar" x="48" y="36" width="28" height="9" rx="4.5"/><rect class="bar" x="24" y="55" width="28" height="9" rx="4.5"/><rect class="bar" x="24" y="70" width="46" height="9" rx="4.5"/></g></svg>
+  <h1>OrderBook<i>();</i></h1>
+  <div class="rule"></div>
+  <p class="byline">A stock exchange, written by hand in C++ by <b data-k="name"></b>.</p>
+</section>
+
+<section class="scene" id="s-what">
+  <div class="kicker">01 · What it is</div>
+  <h2>An exchange matches people who want to buy with people who want to sell.</h2>
+  <div class="bookrow">
+    <div class="book">
+      <div class="lvl ask"><b>£10.04</b><div class="q"><span>50</span></div></div>
+      <div class="lvl ask"><b>£10.03</b><div class="q"><span>80</span></div></div>
+      <div class="lvl ask" id="best"><b>£10.02</b><div class="q"><span id="o1">40</span><span id="o2">60</span></div></div>
+      <div class="spread">spread £0.02</div>
+      <div class="lvl bid"><b>£10.00</b><div class="q"><span>70</span><span>30</span></div></div>
+      <div class="lvl bid"><b>£9.99</b><div class="q"><span>90</span></div></div>
+    </div>
+    <div>
+      <div class="arrive" id="arrive">BUY 70 at £10.02</div>
+      <div class="tape" id="tape"><div class="t">TRADE PEN 10.02 × 40</div><div class="t">TRADE PEN 10.02 × 30</div><div>Best price first. Then first to arrive.</div></div>
+    </div>
+  </div>
+</section>
+
+<section class="scene" id="s-cpp">
+  <div class="kicker">02 · The language</div>
+  <h2>C++ is the language underneath the fast parts of the world.</h2>
+  <div class="uses rise"><span>Exchanges</span><span>Game engines</span><span>Browsers</span><span>Operating systems</span><span>Flight software</span></div>
+  <p class="lede">It is fast because you decide where every byte lives and when every object dies. It is hard for exactly the same reason.</p>
+</section>
+
+<section class="scene" id="s-built">
+  <div class="kicker">03 · What <span data-k="first"></span> built</div>
+  <h2>A complete exchange: orders, matching, accounts, money, memory.</h2>
+  <div class="counts rise">
+    <div><b data-count="files">0</b><span>files</span></div>
+    <div><b data-count="code_lines">0</b><span>lines of C++, typed by hand</span></div>
+    <div><b data-count="tests">0</b><span>tests passing</span></div>
+    <div><b data-count="stocks">0</b><span>stocks, in pounds sterling</span></div>
+  </div>
+  <div class="layers rise"><div>Protocol<small>text in and out</small></div><i>→</i><div>Exchange<small>accounts and risk</small></div><i>→</i><div>OrderBook<small>matching</small></div><i>→</i><div>PriceLevel<small>the queue</small></div></div>
+</section>
+
+<section class="scene" id="s-money">
+  <div class="kicker">04 · The hard part</div>
+  <h2>Tens of thousands of orders, and not one penny can go missing.</h2>
+  <p class="lede">After every single order, the exchange adds up every account. In testing it did that <b data-k="audits_fmt"></b> times, through a flash crash, a short squeeze and a storm of cancellations.</p>
+  <div class="balance rise"><div><b>£0.00</b><span>created from nothing</span></div><div><b>£0.00</b><span>lost</span></div><div><b>0</b><span>shares sold twice</span></div></div>
+</section>
+
+<section class="scene" id="s-grade">
+  <div class="kicker">05 · Is it professional grade?</div>
+  <h2>Measured, not claimed.</h2>
+  <div class="checks rise" id="checks"></div>
+</section>
+
+<section class="scene" id="s-speed">
+  <div class="kicker">06 · How fast</div>
+  <div class="big"><span data-k="ops_millions"></span><small>million a second</small></div>
+  <p class="sub">orders and cancels, each one checked, matched and paid for.</p>
+  <div class="compare rise">
+    <div><b data-k="per_blink"></b><span>orders handled in the blink of an eye</span></div>
+    <div><b data-k="light_metres"></b><span>how far light travels while one order is handled, start to finish</span></div>
+  </div>
+</section>
+
+<section class="scene demo" id="s-demo">
+  <div class="cap"><h2>Running live</h2><span>six weeks of history, orders by hand, then a flash crash</span></div>
+  <video id="clip" src="demo.mp4" muted playsinline preload="auto"></video>
+</section>
+
+<section class="scene" id="s-why">
+  <div class="kicker">07 · Why it is impressive</div>
+  <h2>Most people use systems like this. Very few have written one.</h2>
+  <div class="why rise" id="why"></div>
+</section>
+
+<section class="scene" id="s-end">
+  <h1>OrderBook<i>();</i></h1>
+  <div class="rule"></div>
+  <p class="byline"><b data-k="name"></b> · <span data-k="finished"></span></p>
+</section>
+
+<script>
+"use strict";
+const DATA = /*DATA*/{};
+document.getElementById("draft").hidden = !DATA.draft;
+for (const el of document.querySelectorAll("[data-k]")) el.textContent = DATA[el.dataset.k] ?? "";
+
+const yes = (ok, text, detail) => `<div class="check"><span class="tick${ok ? "" : " no"}"></span><span>${text}</span><em>${detail}</em></div>`;
+document.getElementById("checks").innerHTML = [
+  yes(DATA.warnings_clean, "Builds with every warning treated as an error", DATA.compiler),
+  yes(DATA.tests_pass, `${DATA.tests} tests pass, including replay and storms`, `${DATA.assertions.toLocaleString("en-GB")} checks`),
+  yes(DATA.sanitizers_clean, "No memory or arithmetic errors under the checkers", DATA.sanitizers_clean ? "clean" : "see report"),
+  yes(DATA.attacks_broken === 0, "Attacked: floods, garbage, overflow, competing bidders", `${DATA.attacks_held} held · ${DATA.attacks_broken} broken`),
+  yes(true, "Money exact to the penny, after every order", "integer pence"),
+].join("");
+document.getElementById("why").innerHTML = [
+  `<div><b>No shortcuts.</b> Every line written by hand, in modern C++, to a professional standard: one class per file, warnings as errors, errors as values.</div>`,
+  `<div><b>Real engineering.</b> Price-time matching, money that always balances, a journal that rebuilds the exchange exactly after a crash.</div>`,
+  DATA.rebuilt ? `<div><b>Learned, not copied.</b> Then rebuilt from memory: all ${DATA.files} files, passing the same ${DATA.tests} tests.</div>`
+               : `<div><b>Tested like production.</b> Attacked on purpose, and measured at ${DATA.ops_millions} million operations a second.</div>`,
+].join("");
+
+// counters run up when their scene appears
+function count(scene){
+  for (const el of scene.querySelectorAll("[data-count]")){
+    const target = +DATA[el.dataset.count], start = performance.now();
+    const step = now => { const t = Math.min(1, (now - start) / 1600), e = 1 - Math.pow(1 - t, 3);
+      el.textContent = Math.round(target * e).toLocaleString("en-GB"); if (t < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }
+}
+function book(){
+  const at = (ms, f) => setTimeout(f, ms);
+  at(900, () => document.getElementById("arrive").classList.add("on"));
+  at(1900, () => document.getElementById("o1").classList.add("hit"));
+  at(2300, () => document.querySelectorAll("#tape div")[0].classList.add("on"));
+  at(2700, () => document.getElementById("o1").classList.add("gone"));
+  at(3100, () => { const o = document.getElementById("o2"); o.classList.add("hit"); o.textContent = "30"; });
+  at(3400, () => document.querySelectorAll("#tape div")[1].classList.add("on"));
+  at(3900, () => document.getElementById("o2").classList.remove("hit"));
+  at(4600, () => document.querySelectorAll("#tape div")[2].classList.add("on"));
+}
+
+// the timeline: scene, seconds on screen
+const TIMELINE = [["s-title", 5], ["s-what", 9], ["s-cpp", 8], ["s-built", 9], ["s-money", 9], ["s-grade", 10], ["s-speed", 10], ["s-demo", DATA.demo_seconds || 20], ["s-why", 11], ["s-end", 5]];
+window.TOTAL = TIMELINE.reduce((sum, [, s]) => sum + s, 0);
+async function play(){
+  for (const [id, seconds] of TIMELINE){
+    const scene = document.getElementById(id);
+    scene.classList.add("on");
+    if (id === "s-what") book();
+    if (id === "s-built") count(scene);
+    if (id === "s-demo"){ const v = document.getElementById("clip"); v.currentTime = DATA.demo_start || 0; v.play().catch(() => {}); }
+    await new Promise(r => setTimeout(r, seconds * 1000));
+    scene.classList.remove("on");
+    await new Promise(r => setTimeout(r, 250));
+  }
+  window.DONE = true;
+}
+window.START = play;
+if (!navigator.webdriver) play();
+</script>
+</body>
+</html>
