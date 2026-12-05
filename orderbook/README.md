@@ -3,7 +3,7 @@
 A stock exchange in C++23, written as a course: you type the engine yourself, file by file, and a checker runs
 the finished code's tests against your version.
 
-**Start with the guide:** open `guide/index.html`. On paper: `guide/OrderBook-Guide-Short.pdf` (30 pages) or
+**Start with the guide:** open `guide/index.html`. On paper: `guide/OrderBook-Guide-Short.pdf` (31 pages) or
 `guide/OrderBook-Guide.pdf` (144 pages, every listing).
 
 ## Two folders

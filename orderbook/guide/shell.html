@@ -191,6 +191,8 @@ details.listing summary:hover b{text-decoration:underline;text-underline-offset:
 figure{margin:22px 0}figure svg{display:block;width:100%;height:auto}figcaption{font-size:15px;color:var(--muted);margin-top:8px}
 .verdict{display:inline-block;font:600 11px var(--font);letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:5px;border:1px solid var(--line2);color:var(--low)}
 .verdict.held{color:var(--buy);border-color:rgba(95,215,175,.5)}.verdict.weak{color:#fff;border-color:var(--ink)}.verdict.fixed{color:#000;background:var(--buy);border-color:var(--buy)}
+.paper{display:none}
+.paperbook{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:10px 0 18px}
 .foot{margin-top:120px;border-top:1px solid var(--line);padding-top:18px;font-size:14px;color:var(--muted)}
 
 @media(max-width:1100px){:root{--nav:0px}.nav{display:none}.tour{grid-template-columns:1fr}.pane{position:relative;top:0;max-height:70vh}.notes{padding-bottom:0}.lab{grid-template-columns:1fr}.step>header{grid-template-columns:28px 30px 1fr auto}.step header em{display:none}.facts{grid-template-columns:repeat(2,1fr)}}
@@ -203,6 +205,10 @@ figure{margin:22px 0}figure svg{display:block;width:100%;height:auto}figcaption{
   html,body{background:#000!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body{font-size:10.5pt}
   .nav,.copy,.open,.tick,.toggles,.lab,.screen,.pane header button{display:none!important}
+  .paper{display:block}span.paper{display:inline}.paperbook{display:grid;break-inside:avoid}
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .paperbook .tape{max-height:none;overflow:visible}.paperbook .ladder{min-height:0}
+  div.paper{break-before:avoid}
   main{margin:0;padding:0}
   section,section#write{padding-top:0;break-before:page;max-width:none}section.hero{break-before:auto;padding-top:50mm}
   .hero .facts{margin-top:60mm}
@@ -405,6 +411,22 @@ if (lab){
     if (what === "clear"){ reset(); draw(); }
   };
   fill();
+  // For paper: a still of the book at each point the text describes.
+  window.paperBooks = () => {
+    // each still shows the book after the step, and only what the engine printed during it
+    let from = 0;
+    const still = id => {
+      const box = document.getElementById(id);
+      if (box) box.innerHTML = `<div class="ladder">${el("ladder").innerHTML}</div><div class="tape">${lines.slice(from).filter(Boolean).join("\n")}</div>`;
+      from = lines.length;
+    };
+    reset(); for (const [acct, side, q, p] of [["2","SELL",50,1004],["3","SELL",80,1003],["2","SELL",40,1002],["3","SELL",60,1002],["2","BUY",70,1000],["3","BUY",30,1000],["2","BUY",90,999],["3","BUY",120,998]]) submit(acct, side, q, p);
+    lines = lines.filter(line => !line.includes('class="in"'));   // the filled book: just what was accepted
+    from = 0; draw(); still("paper-fill");
+    submit("1", "BUY", 70, 1002); draw(); still("paper-cross");
+    submit("1", "SELL", 200, null); draw(); still("paper-sweep");
+    fill();
+  };
 }
 showProgress(); markSection();
 </script>

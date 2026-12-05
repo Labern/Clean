@@ -170,3 +170,14 @@ moment something breaks. Each entry: what we saw, why, and the rule that prevent
   variable is now `work`.
 - **Rules:** a cached pass is not a pass: clear the cache (or touch the tool) and run again before trusting it. One
   name, one meaning, in any one function.
+
+### 5 Dec 2026 · OrderBook · The PDF said "press Fill the book" with nothing to press
+- **Saw:** the PDF told the reader to press buttons and hover over things that only exist on screen.
+- **Why:** the PDF is printed from the interactive page. The print stylesheet hid the live book but left the sentences
+  that pointed at it. The printed stills also came out empty, because print froze each box at the first frame of its
+  fade-in animation.
+- **Fix:** every on-screen instruction has a paper wording (`.screen` and `.paper`); the PDF shows three stills of the
+  live book, each with only the engine lines from that step; print switches off all animation. The build searches
+  both PDFs for "Press", "Hover" and "Click".
+- **Rule:** a page printed from an interactive page must be read as paper. Search the PDF for words that need a
+  mouse, and look at every picture in it.

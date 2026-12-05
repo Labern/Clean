@@ -12,6 +12,7 @@ const short = process.argv.includes('--short');
   await page.goto('file://' + path.join(__dirname, 'index.html'));
   await page.evaluate(() => document.querySelectorAll('details').forEach(d => { d.open = true; }));
   if (short) await page.evaluate(() => document.body.classList.add('short'));
+  await page.evaluate(() => window.paperBooks && window.paperBooks());
   await page.pdf({
     path: path.join(__dirname, short ? 'OrderBook-Guide-Short.pdf' : 'OrderBook-Guide.pdf'),
     format: 'A4',

@@ -21,7 +21,7 @@ A stock exchange in C++23 that I (Labern) am writing by hand as a course. In ord
 | Path | What |
 |---|---|
 | `orderbook/guide/index.html` | The guide. Read first. Open in a browser. |
-| `orderbook/guide/OrderBook-Guide-Short.pdf` | The short guide, 30 pages: the lessons without the listings. |
+| `orderbook/guide/OrderBook-Guide-Short.pdf` | The short guide, 31 pages: the lessons without the listings. |
 | `orderbook/guide/OrderBook-Guide.pdf` | The full guide, 144 pages, every listing and note. |
 | `orderbook/drills/index.html` | 20 short drills to read and type. |
 | `orderbook/reference/` | The finished C++, a complete project: `CMakeLists.txt`, `include/ob/`, `src/`, `tests/`, `bench/`. Open in one VS Code window. |

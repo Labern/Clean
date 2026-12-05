@@ -28,12 +28,12 @@
 </ul>
 <h3>How to use this guide</h3>
 <ol class="steps-ol">
-  <li><b>Read the market section.</b> You cannot write an order book well without knowing what the words mean. There is a small live book to try them on.</li>
+  <li><b>Read the market section.</b> You cannot write an order book well without knowing what the words mean. <span class="screen">There is a small live book to try them on.</span><span class="paper">The HTML guide has a small live book to try them on; here you see it in pictures.</span></li>
   <li><b>Do Session 0.</b> Build the finished engine by hand with <code>clang++</code>, one command at a time, so that nothing about compiling and linking is a mystery when you start typing.</li>
   <li><b>Read the design.</b> One page on how the parts fit, so each file has somewhere to go in your head.</li>
-  <li><b>Write the 23 files in order.</b> Each opens into a walkthrough: notes on the left, the code on the right, and each note lights up the lines it is about. Type the code into your own folder, replace my comments with your own, and run <code>python3 check.py</code>.</li>
+  <li><b>Write the 23 files in order.</b> <span class="screen">Each opens into a walkthrough: notes on the left, the code on the right, and each note lights up the lines it is about.</span><span class="paper">Each comes with its notes, then the full listing; the notes say which lines they are about.</span> Type the code into your own folder, replace my comments with your own, and run <code>python3 check.py</code>.</li>
   <li><b>Send me each file.</b> I check it against the reference and explain anything you ask.</li>
-  <li><b>Rebuild it from memory.</b> Switch on Exam mode (bottom left), which hides every listing, and write it again. The checker is the examiner.</li>
+  <li><b>Rebuild it from memory.</b> In the HTML guide, switch on Exam mode (bottom left), which hides every listing, and write it again. The checker is the examiner.</li>
 </ol>
 </section>
 
@@ -67,7 +67,9 @@
     <div class="tape" id="tape"></div>
   </div>
 </div>
-<p style="font-size:13.5px;color:var(--muted)">This small book follows the same rules as the engine and prints the same lines the engine prints. It is a few lines of JavaScript for you to poke at; the real one is the C++.</p>
+<p class="screen" style="font-size:13.5px;color:var(--muted)">This small book follows the same rules as the engine and prints the same lines the engine prints. It is a few lines of JavaScript for you to poke at; the real one is the C++.</p>
+<div class="paper"><p>In the HTML guide this book is live: you can place and cancel orders in it. Here it is filled with eight orders, waiting. Each box is one order, oldest on the left; on the right is what the engine prints.</p>
+<div class="paperbook" id="paper-fill"></div></div>
 
 <h3>The words</h3>
 <dl class="terms">
@@ -96,14 +98,16 @@
 </dl>
 
 <h3>The matching rule, once, slowly</h3>
-<p>Press <b>Fill the book</b> above, then <b>Buy 70 at £10.02</b>. The best ask is £10.02, and two orders wait there: 40 shares, then 60. The buyer's limit reaches £10.02, so it crosses.</p>
+<p><span class="screen">Press <b>Fill the book</b> above, then <b>Buy 70 at £10.02</b>.</span><span class="paper">Now a buy of 70 at £10.02 arrives.</span> The best ask is £10.02, and two orders wait there: 40 shares, then 60. The buyer's limit reaches £10.02, so it crosses.</p>
 <ol>
   <li>The oldest order at £10.02 has 40. The buyer takes all 40. That order is finished and leaves the book.</li>
   <li>The buyer still wants 30. The next order at £10.02 has 60. The buyer takes 30; that order shrinks to 30 and stays at the front of its queue.</li>
   <li>The buyer has all 70. Nothing waits. Two <code>TRADE</code> lines were printed, both at £10.02, the makers' price.</li>
 </ol>
+<div class="paper"><div class="paperbook" id="paper-cross"></div></div>
 <p>Had the buyer bid £10.10, the trades would still be at £10.02: a taker never pays more than the maker asked. The 8p saved per share is <b>price improvement</b>, and the exchange hands it back.</p>
-<p>Now press <b>Sell 200 at market</b>. It walks down the bids, best price first, until it is filled or the book is empty. That is a sweep, and in a thin book it is how a price collapses.</p>
+<p><span class="screen">Now press <b>Sell 200 at market</b>.</span><span class="paper">Then a sell of 200 at market arrives.</span> It walks down the bids, best price first, until it is filled or the book is empty. That is a sweep, and in a thin book it is how a price collapses.</p>
+<div class="paper"><div class="paperbook" id="paper-sweep"></div></div>
 
 <h3>What this exchange leaves out</h3>
 <p>Each of these is real, and each is noted in the code where it would go.</p>
@@ -197,7 +201,7 @@ Next: write mine/include/ob/command.h</div>
 
 <h3>After session 3</h3>
 <div class="cols">
-  <div class="card"><span class="n">THE EXAM</span><h4>Rebuild from memory</h4><p>Exam mode hides every listing. Start again in a new empty folder, <code>again/</code>, and run <code>python3 check.py again</code>. You are done when the checker shows 23 of 23.</p></div>
+  <div class="card"><span class="n">THE EXAM</span><h4>Rebuild from memory</h4><p>Exam mode in the HTML guide hides every listing. Start again in a new empty folder, <code>again/</code>, and run <code>python3 check.py again</code>. You are done when the checker shows 23 of 23.</p></div>
   <div class="card"><span class="n">SESSION 4</span><h4>Harden it</h4><p>I attacked the finished engine. One bug was fixed; five weaknesses were left in on purpose. You design and write each defence, then I attack your version. See the attack report.</p></div>
   <div class="card"><span class="n">THEN</span><h4>Extend it</h4><p>Bots in C++, an interface other programs can call, threads, a faster book. Each challenge says what it teaches.</p></div>
 </div>
@@ -373,7 +377,7 @@ All tests passed (117476 assertions in 78 test cases)
 <p>The same order is in two containers at once: owned by the hash map, and linked into its level's queue. That is why the links live inside the order.</p>
 
 <h3>Why the order of members matters</h3>
-<p>A processor reads an 8-byte number fastest when its address is a multiple of 8, a 4-byte number at a multiple of 4. The compiler therefore leaves gaps so every member is aligned. Hover over the pieces.</p>
+<p>A processor reads an 8-byte number fastest when its address is a multiple of 8, a 4-byte number at a multiple of 4. The compiler therefore leaves gaps so every member is aligned.<span class="screen"> Hover over the pieces.</span> The striped boxes are padding: wasted bytes.</p>
 {{layout}}
 <p>Same members, 8 bytes apart. With a million orders in the book that is 8 megabytes, and more orders fitting in the processor's cache.</p>
 
