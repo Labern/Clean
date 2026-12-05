@@ -262,15 +262,20 @@ def at_a_terminal(program: Path, typed: str) -> bytes:
     os.close(programs_end)
     running.stdin.write(typed.encode())
     running.stdin.close()
+    # Read while the program runs: macOS throws away what is still waiting in a
+    # terminal once the program at the other end has closed it.
     printed = b""
     try:
-        running.wait(timeout=20)
-        while select.select([terminal], [], [], 0.5)[0]:
+        while select.select([terminal], [], [], 20)[0]:
             piece = os.read(terminal, 4096)
             if not piece:
                 break
             printed += piece
-    except (OSError, subprocess.TimeoutExpired):
+    except OSError:
+        pass
+    try:
+        running.wait(timeout=20)
+    except subprocess.TimeoutExpired:
         running.kill()
     os.close(terminal)
     return printed.replace(b"\r\n", b"\n")

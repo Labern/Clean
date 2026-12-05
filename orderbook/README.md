@@ -4,8 +4,8 @@ A stock exchange in C++23, written as a course: you type the engine yourself, fi
 and a checker runs the finished code's tests against your version.
 
 **Start here:** https://labern.github.io/Clean/orderbook/ (the guide, the drills and both PDFs, on any device).
-In this folder: open `guide/index.html`. On paper: `guide/OrderBook-Guide-Short.pdf` (50 pages) or
-`guide/OrderBook-Guide.pdf` (177 pages, every listing).
+In this folder: open `guide/index.html`. On paper: `guide/OrderBook-Guide-Short.pdf` (52 pages) or
+`guide/OrderBook-Guide.pdf` (182 pages, every listing).
 
 This is version 2. `CHANGELOG.md` says what changed from version 1 and how to get version 1 back.
 
