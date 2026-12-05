@@ -148,8 +148,8 @@
 <div class="term-out">orderbook/
 ├── reference/            <i>the finished code: open this in one VS Code window</i>
 │   ├── CMakeLists.txt
-│   ├── include/ob/       <i>12 headers</i>
-│   ├── src/              <i>11 source files</i>
+│   ├── include/ob/       <i>13 headers</i>
+│   ├── src/              <i>10 source files</i>
 │   ├── tests/            <i>the tests, written to be read</i>
 │   └── bench/
 ├── mine/                 <i>yours: you make it, and everything in it</i>
@@ -162,7 +162,7 @@
 <b>$ mkdir -p mine/include/ob mine/src</b>   <i>your folder, and the two folders inside it</i>
 <b>$ code mine</b>                           <i>window two: yours</i></div>
 <p>Your folder has the same shape as the reference: headers in <code>include/ob/</code>, source files in <code>src/</code>, the same file names. You make every folder and every file. The checker never writes inside it.</p>
-<p>So that VS Code understands your code as you type (finds <code>ob/order.hpp</code>, uses C++23, lays the code out on save), make one settings file in your folder, <code>mine/.vscode/settings.json</code>:</p>
+<p>So that VS Code understands your code as you type (finds <code>ob/order.h</code>, uses C++23, lays the code out on save), make one settings file in your folder, <code>mine/.vscode/settings.json</code>:</p>
 <pre class="json">{
     "C_Cpp.default.cppStandard": "c++23",
     "C_Cpp.default.includePath": ["${workspaceFolder}/include"],
@@ -183,16 +183,16 @@
 <b>OrderBook();</b>  4 of 23 files  ▰▰▰▰▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱  6 checks passing
 
 <b>Session 1 · the order book</b>
-  <span class="up">✓</span> types.hpp          95 lines
-  <span class="up">✓</span> order.hpp          41 lines
-  <span class="up">✓</span> price_level.hpp    47 lines
+  <span class="up">✓</span> types.h          95 lines
+  <span class="up">✓</span> order.h          41 lines
+  <span class="up">✓</span> price_level.h    47 lines
   <span class="up">✓</span> price_level.cpp    6 of 6 tests pass (test_price_level.cpp) · 68 lines
-  <b>→ command.hpp        write this next: what the outside world can ask</b>
-<i>  · event.hpp          what the exchange reports back
-  · order_book.hpp     three containers and their jobs
+  <b>→ command.h        write this next: what the outside world can ask</b>
+<i>  · event.h          what the exchange reports back
+  · order_book.h     three containers and their jobs
   · order_book.cpp     matching</i>
 
-Next: write mine/include/ob/command.hpp</div>
+Next: write mine/include/ob/command.h</div>
 <p>When a test fails it shows the first failure, with what your code produced beside what was expected. <code>python3 check.py -v</code> also prints every compiler command it runs. <code>python3 check.py reference</code> checks the finished code, if you want to see what done looks like.</p>
 
 <h3>After session 3</h3>
@@ -225,7 +225,7 @@ Next: write mine/include/ob/command.hpp</div>
 <h3>Two kinds of file</h3>
 <p>C++ splits each piece of a program in two.</p>
 <div class="cols">
-  <div class="card"><h4>A header: <code>price_level.hpp</code></h4><p>Says <b>what exists</b>: the class, its functions' names and types. Other files <code>#include</code> it to learn how to use the class. It is never compiled on its own.</p></div>
+  <div class="card"><h4>A header: <code>price_level.h</code></h4><p>Says <b>what exists</b>: the class, its functions' names and types. Other files <code>#include</code> it to learn how to use the class. It is never compiled on its own.</p></div>
   <div class="card"><h4>A source file: <code>price_level.cpp</code></h4><p>Says <b>how it works</b>: the bodies of those functions. It is compiled once, by itself, into machine code.</p></div>
 </div>
 <p>The split exists because the compiler handles one source file at a time and knows nothing about the others. A header is how one file tells the compiler about things that live in another.</p>
@@ -261,7 +261,7 @@ Next: write mine/include/ob/command.hpp</div>
   <tr><td><code>-std=c++23</code></td><td>Which version of the language. We need 23 for <code>std::expected</code>.</td></tr>
   <tr><td><code>-Wall -Wextra</code></td><td>Switch on the warnings: code that is legal but probably a mistake.</td></tr>
   <tr><td><code>-Werror</code></td><td>Treat every warning as an error. The build fails until it is fixed.</td></tr>
-  <tr><td><code>-Iinclude</code></td><td>Where to look for headers. It is why the code can say <code>#include "ob/order.hpp"</code>.</td></tr>
+  <tr><td><code>-Iinclude</code></td><td>Where to look for headers. It is why the code can say <code>#include "ob/order.h"</code>.</td></tr>
   <tr><td><code>-c</code></td><td>Compile only; do not link. Without it the compiler would try to make a whole program from one file.</td></tr>
   <tr><td><code>-o …</code></td><td>Where to write the output.</td></tr>
 </table>
@@ -416,7 +416,7 @@ TRADE PEN 10.10 50 2 3 2 1 BUY</div>
 
 <section id="write"><h2>Write it: 23 files, in order</h2>
 <p class="lede">Each file needs only the files above it.<span class="screen"> Click a file to open its walkthrough.</span></p>
-<p class="screen">In a walkthrough, the notes are on the left and the code is on the right. Click a note, or just scroll, and the lines it describes light up. Click a lit-up line to jump to its note. The arrow keys step through. Tick a file when the checker passes it.</p>
+<p class="screen">In a walkthrough, the notes are on the left and the code is on the right. Hover over a note, click it, or just scroll, and the lines it describes light up. Hover over the code and its note lights up; click a line to jump to its note. The arrow keys step through. Tick a file when the checker passes it.</p>
 {{steps}}
 </section>
 
@@ -445,7 +445,7 @@ TRADE PEN 10.10 50 2 3 2 1 BUY</div>
   <li><code>TEST_CASE("…")</code> starts a test. The text is its name and is what you see when it fails.</li>
   <li>Three parts, separated by blank lines: set things up, do one thing, check what happened.</li>
   <li><code>CHECK(x)</code> records a failure if <code>x</code> is false and carries on. <code>REQUIRE(x)</code> stops the test: use it when carrying on would crash, as with <code>trades[0]</code> when there are no trades.</li>
-  <li><code>limit(…)</code> and <code>only&lt;Trade&gt;(…)</code> are small helpers in <code>support.hpp</code> so a test says what it means in one line. <code>only</code> is a function template.</li>
+  <li><code>limit(…)</code> and <code>only&lt;Trade&gt;(…)</code> are small helpers in <code>support.h</code> so a test says what it means in one line. <code>only</code> is a function template.</li>
   <li><code>SECTION("…")</code>, used in the price level tests, runs the set-up again from the top for each section, so every section starts from the same clean state.</li>
 </ul>
 <h3>The suite</h3>
@@ -460,7 +460,7 @@ TRADE PEN 10.10 50 2 3 2 1 BUY</div>
   <tr><td><b>test_replay.cpp</b></td><td>A session of five thousand random orders is journalled, the engine is destroyed, a new one replays the journal, and every book and balance is compared.</td></tr>
 </table>
 <h3>The audit</h3>
-<p><code>audit()</code> in <code>support.hpp</code> adds up the whole exchange. After any command, all of these must be true:</p>
+<p><code>audit()</code> in <code>support.h</code> adds up the whole exchange. After any command, all of these must be true:</p>
 <ul>
   <li>The total cash across all accounts has not changed. Nor has the total of each stock. Trading moves things; it never makes or destroys them.</li>
   <li>The cash accounts have reserved equals what the resting bids would cost. Every reserved penny is explained by an order in a book.</li>
@@ -468,7 +468,7 @@ TRADE PEN 10.10 50 2 3 2 1 BUY</div>
   <li>No book is crossed: the best bid is below the best ask.</li>
 </ul>
 <p>The storm tests run this after every one of 46,000 orders.</p>
-{{code reference/tests/support.hpp}}
+{{code reference/tests/support.h}}
 {{code reference/tests/test_price_level.cpp}}
 {{code reference/tests/test_order_book.cpp}}
 {{code reference/tests/test_balance.cpp}}

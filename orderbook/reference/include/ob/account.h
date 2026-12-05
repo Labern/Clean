@@ -1,7 +1,7 @@
 #pragma once
 
-#include "ob/balance.hpp"
-#include "ob/types.hpp"
+#include "ob/balance.h"
+#include "ob/types.h"
 
 #include <vector>
 

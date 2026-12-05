@@ -1,4 +1,4 @@
-#include "ob/order_book.hpp"
+#include "ob/order_book.h"
 
 #include <algorithm>
 #include <cassert>

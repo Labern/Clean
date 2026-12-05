@@ -6,9 +6,9 @@
 // The flow is two-sided around a slowly drifting price, with cancels mixed in at
 // about the rate real markets see: most orders never trade.
 
-#include "ob/engine.hpp"
-#include "ob/exchange.hpp"
-#include "ob/protocol.hpp"
+#include "ob/engine.h"
+#include "ob/exchange.h"
+#include "ob/protocol.h"
 
 #include <algorithm>
 #include <charconv>

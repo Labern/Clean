@@ -4,8 +4,8 @@
 // Bob   (account 2) starts with no cash and 1,000 shares of PEN.
 // All money is in pence: 1'000'000 is GBP 10,000.00.
 
-#include "ob/exchange.hpp"
-#include "support.hpp"
+#include "ob/exchange.h"
+#include "support.h"
 
 #include <catch2/catch_test_macros.hpp>
 

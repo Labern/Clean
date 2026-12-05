@@ -1,4 +1,4 @@
-#include "ob/journal.hpp"
+#include "ob/journal.h"
 
 #include <stdexcept>
 

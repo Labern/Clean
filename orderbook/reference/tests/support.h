@@ -2,10 +2,10 @@
 
 // Small helpers that let a test say what it means in one line.
 
-#include "ob/command.hpp"
-#include "ob/event.hpp"
-#include "ob/exchange.hpp"
-#include "ob/types.hpp"
+#include "ob/command.h"
+#include "ob/event.h"
+#include "ob/exchange.h"
+#include "ob/types.h"
 
 #include <map>
 #include <vector>

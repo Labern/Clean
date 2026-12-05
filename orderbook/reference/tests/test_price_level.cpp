@@ -1,7 +1,7 @@
 // PriceLevel: the first-in, first-out queue of orders at one price.
 
-#include "ob/order.hpp"
-#include "ob/price_level.hpp"
+#include "ob/order.h"
+#include "ob/price_level.h"
 
 #include <catch2/catch_test_macros.hpp>
 

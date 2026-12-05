@@ -1,6 +1,6 @@
 // The parser: untrusted lines in, well-formed commands or a named error out.
 
-#include "ob/protocol.hpp"
+#include "ob/protocol.h"
 
 #include <catch2/catch_test_macros.hpp>
 

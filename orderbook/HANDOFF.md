@@ -48,10 +48,10 @@ Order: **code, then the command line, then the web page.**
 
 1. Read the guide's market section (bid, ask, spread, depth, volume, maker, taker).
 2. Session 0: build the reference by hand with `clang++`, one command at a time.
-3. Write 23 files in this order, in my own folder (`mine/include/ob/` for `.hpp`, `mine/src/` for `.cpp`):
-   - **Session 1, the order book:** `types.hpp`, `order.hpp`, `price_level.hpp`, `price_level.cpp`, `command.hpp`, `event.hpp`, `order_book.hpp`, `order_book.cpp`
-   - **Session 2, accounts and risk:** `balance.hpp`, `balance.cpp`, `account.hpp`, `account.cpp`, `exchange.hpp`, `exchange.cpp`
-   - **Session 3, the command line:** `protocol.hpp`, `protocol.cpp`, `journal.hpp`, `journal.cpp`, `engine.hpp`, `engine.cpp`, `log.hpp`, `log.cpp`, `main.cpp`
+3. Write 23 files in this order, in my own folder (`mine/include/ob/` for `.h`, `mine/src/` for `.cpp`):
+   - **Session 1, the order book:** `types.h`, `order.h`, `price_level.h`, `price_level.cpp`, `command.h`, `event.h`, `order_book.h`, `order_book.cpp`
+   - **Session 2, accounts and risk:** `balance.h`, `balance.cpp`, `account.h`, `account.cpp`, `exchange.h`, `exchange.cpp`
+   - **Session 3, the command line:** `protocol.h`, `protocol.cpp`, `journal.h`, `journal.cpp`, `engine.h`, `engine.cpp`, `log.h`, `log.cpp`, `main.cpp`
 4. After each file: `python3 check.py`. It compiles my file with warnings as errors, runs the reference tests against my code, and names the next file.
 5. I send each file with my comments and questions. The assistant checks it against the reference and explains the design: the choice, the alternatives, what each costs.
 6. Then I rebuild all 23 from memory (Exam mode in the guide hides the listings; `python3 check.py again` checks a folder called `again/`).

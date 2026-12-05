@@ -1,6 +1,6 @@
 // Account: one trader's cash and shares.
 
-#include "ob/account.hpp"
+#include "ob/account.h"
 
 #include <catch2/catch_test_macros.hpp>
 

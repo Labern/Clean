@@ -1,8 +1,8 @@
 // Replay: the journal alone is enough to rebuild the exchange, exactly.
 
-#include "ob/engine.hpp"
-#include "ob/journal.hpp"
-#include "ob/protocol.hpp"
+#include "ob/engine.h"
+#include "ob/journal.h"
+#include "ob/protocol.h"
 
 #include <catch2/catch_test_macros.hpp>
 

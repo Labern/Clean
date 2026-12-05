@@ -1,9 +1,9 @@
 #pragma once
 
-#include "ob/command.hpp"
-#include "ob/event.hpp"
-#include "ob/exchange.hpp"
-#include "ob/types.hpp"
+#include "ob/command.h"
+#include "ob/event.h"
+#include "ob/exchange.h"
+#include "ob/types.h"
 
 #include <expected>
 #include <string>

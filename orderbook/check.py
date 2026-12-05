@@ -46,34 +46,34 @@ FLAGS = ["-std=c++23", "-O1", "-g", *WARNINGS, f"-I{WORK / 'include'}", f"-I{TES
 # (file, what to say about it, tests that can run once it compiles: {test: sources it links})
 STEPS = [
     ("Session 1 · the order book", None, None),
-    ("include/ob/types.hpp", "the vocabulary: every integer type and enum", None),
-    ("include/ob/order.hpp", "one resting order, 56 bytes", None),
-    ("include/ob/price_level.hpp", "the queue at one price", None),
+    ("include/ob/types.h", "the vocabulary: every integer type and enum", None),
+    ("include/ob/order.h", "one resting order, 56 bytes", None),
+    ("include/ob/price_level.h", "the queue at one price", None),
     ("src/price_level.cpp", "the linked list", {"price_level": ["price_level"]}),
-    ("include/ob/command.hpp", "what the outside world can ask", None),
-    ("include/ob/event.hpp", "what the exchange reports back", None),
-    ("include/ob/order_book.hpp", "three containers and their jobs", None),
+    ("include/ob/command.h", "what the outside world can ask", None),
+    ("include/ob/event.h", "what the exchange reports back", None),
+    ("include/ob/order_book.h", "three containers and their jobs", None),
     ("src/order_book.cpp", "matching", {"order_book": ["price_level", "order_book"]}),
     ("Session 2 · accounts and risk", None, None),
-    ("include/ob/balance.hpp", "available and reserved", None),
+    ("include/ob/balance.h", "available and reserved", None),
     ("src/balance.cpp", "the four ways money moves", {"balance": ["balance"]}),
-    ("include/ob/account.hpp", "cash and holdings", None),
+    ("include/ob/account.h", "cash and holdings", None),
     ("src/account.cpp", "a holding on demand", {"account": ["balance", "account"]}),
-    ("include/ob/exchange.hpp", "check, reserve, settle", None),
+    ("include/ob/exchange.h", "check, reserve, settle", None),
     ("src/exchange.cpp", "the rules about money",
      {"exchange": ["price_level", "order_book", "balance", "account", "exchange"],
       "storm": ["price_level", "order_book", "balance", "account", "exchange"]}),
     ("Session 3 · the command line", None, None),
-    ("include/ob/protocol.hpp", "the wire format", None),
+    ("include/ob/protocol.h", "the wire format", None),
     ("src/protocol.cpp", "text to commands, events to text",
      {"protocol": ["price_level", "order_book", "balance", "account", "exchange", "protocol"]}),
-    ("include/ob/journal.hpp", "the exchange's memory", None),
+    ("include/ob/journal.h", "the exchange's memory", None),
     ("src/journal.cpp", "append, flush, fail loudly", None),
-    ("include/ob/engine.hpp", "text in, text out", None),
+    ("include/ob/engine.h", "text in, text out", None),
     ("src/engine.cpp", "parse, journal, apply",
      {"engine": ["price_level", "order_book", "balance", "account", "exchange", "protocol", "journal", "engine"],
       "replay": ["price_level", "order_book", "balance", "account", "exchange", "protocol", "journal", "engine"]}),
-    ("include/ob/log.hpp", "one line to standard error", None),
+    ("include/ob/log.h", "one line to standard error", None),
     ("src/log.cpp", "levels and a timestamp", None),
     ("src/main.cpp", "options, signals, the read loop", "program"),
 ]
@@ -108,7 +108,7 @@ def stale(target: Path, *sources: Path) -> bool:
     """Rebuild if the target is older than its source or than any of your headers."""
     if not target.exists():
         return True
-    headers = list((WORK / "include" / "ob").glob("*.hpp")) + [TESTS / "support.hpp", Path(__file__)]
+    headers = list((WORK / "include" / "ob").glob("*.h")) + [TESTS / "support.h", Path(__file__)]
     return any(s.stat().st_mtime > target.stat().st_mtime for s in [*sources, *headers] if s.exists())
 
 
@@ -120,12 +120,12 @@ def first_errors(text: str, limit: int = 14) -> str:
 
 def compile_file(file: Path) -> str | None:
     """Compiles one of your files. Returns the compiler's complaint, or None."""
-    if file.suffix == ".hpp":
+    if file.suffix == ".h":
         # A header is checked by compiling a file that includes it and nothing else:
         # it must stand on its own, without relying on what some other file included.
         probe = OUT / (file.stem + "_alone.cpp")
         probe.write_text(f'#include "ob/{file.name}"\n')
-        marker = OUT / (file.stem + ".hpp.ok")
+        marker = OUT / (file.name + ".ok")
         if not stale(marker, file):
             return None
         done = run([CXX, *FLAGS, "-fsyntax-only", probe])

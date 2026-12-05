@@ -1,4 +1,4 @@
-#include "ob/balance.hpp"
+#include "ob/balance.h"
 
 #include <cassert>
 

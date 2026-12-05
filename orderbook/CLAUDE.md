@@ -20,7 +20,7 @@ build on. His knowledge of C++ comes before everything else here.
   sessions, code inside a sentence, JSON. The look is his VS Code: GitHub Dark, line numbers, coloured bracket
   pairs (`guide/highlight.py`).
 - **Money is GBP, written as pounds (10.05) everywhere a person sees it, the command line included.** Inside, the
-  engine counts integer pence. `Currency` in `types.hpp` names the currency once; `protocol.cpp` converts. He said
+  engine counts integer pence. `Currency` in `types.h` names the currency once; `protocol.cpp` converts. He said
   GBP from the start: a currency is part of an order book, not a display option.
 - **A change he asks for is made everywhere at once** (web page, guide, both PDFs, drills, handoff, README)
   without being asked again. His words: "Any change I request should be updated everywhere, without me asking."
@@ -43,7 +43,7 @@ counts from the source, and fails if a walkthrough note no longer matches the co
 
 - `reference/include/ob`, `reference/src`: 23 files in three sessions; the order is in `check.py` and
   `guide/steps.py`. `reference/CMakeLists.txt` builds it, or his folder with `-DOB_ENGINE_DIR=../mine`.
-- `reference/tests`: Catch2, one file per checkpoint. `support.hpp` has the audit.
+- `reference/tests`: Catch2, one file per checkpoint. `support.h` has the audit.
 - `guide/`: `content.html` and `language.html` (text), `steps.py` (per-file notes), `notes.py` (walkthrough
   anchors), `shell.html` and `drills-shell.html` (page and script), `highlight.py`, `build.py`, `pdf.js`.
 - `platform/`: `gateway.py`, `simulator.py`, `history.py`, `stories.json` (real daily closes the histories

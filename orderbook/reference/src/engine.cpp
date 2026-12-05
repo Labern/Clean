@@ -1,6 +1,6 @@
-#include "ob/engine.hpp"
+#include "ob/engine.h"
 
-#include "ob/protocol.hpp"
+#include "ob/protocol.h"
 
 #include <cassert>
 #include <format>

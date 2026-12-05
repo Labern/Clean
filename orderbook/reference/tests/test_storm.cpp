@@ -4,8 +4,8 @@
 // after every single one. The audit must never fail: no money or shares created or
 // destroyed, every reserved pound and share backed by a resting order, no crossed book.
 
-#include "ob/exchange.hpp"
-#include "support.hpp"
+#include "ob/exchange.h"
+#include "support.h"
 
 #include <catch2/catch_test_macros.hpp>
 

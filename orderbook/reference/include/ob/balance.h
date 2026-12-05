@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ob/types.hpp"
+#include "ob/types.h"
 
 namespace ob
 {

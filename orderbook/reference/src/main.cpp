@@ -1,6 +1,6 @@
-#include "ob/engine.hpp"
-#include "ob/journal.hpp"
-#include "ob/log.hpp"
+#include "ob/engine.h"
+#include "ob/journal.h"
+#include "ob/log.h"
 
 #include <csignal>
 #include <cstdlib>

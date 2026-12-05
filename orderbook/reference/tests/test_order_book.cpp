@@ -2,8 +2,8 @@
 //
 // Account 1 and account 2 are two different traders throughout. Prices are pence.
 
-#include "ob/order_book.hpp"
-#include "support.hpp"
+#include "ob/order_book.h"
+#include "support.h"
 
 #include <catch2/catch_test_macros.hpp>
 

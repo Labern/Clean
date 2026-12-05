@@ -1,6 +1,6 @@
 // Balance: available and reserved, and the only ways to move between them.
 
-#include "ob/balance.hpp"
+#include "ob/balance.h"
 
 #include <catch2/catch_test_macros.hpp>
 

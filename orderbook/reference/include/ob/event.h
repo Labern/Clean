@@ -1,7 +1,7 @@
 #pragma once
 
-#include "ob/command.hpp"
-#include "ob/types.hpp"
+#include "ob/command.h"
+#include "ob/types.h"
 
 #include <variant>
 

@@ -124,6 +124,8 @@ h3.session span{font:400 13.5px var(--font);color:var(--muted)}
 .note.on{border-left-color:var(--ink);opacity:1}
 .note h6{margin:0 0 3px;font-size:15.5px;font-weight:600;color:var(--ink)}
 .note p{margin:0;font-size:14.5px;line-height:1.55}
+.note .code{margin:10px 0}.note .code pre{font-size:12.5px;padding:10px 12px}
+.note h6 code{font-size:.9em}
 .note .at{display:block;margin-top:5px;font:500 11px var(--mono);color:var(--muted)}
 .notes ul{padding-left:18px}.notes li{font-size:14.5px;line-height:1.55;margin-bottom:9px}
 .notes .learn,.notes .runs{font-size:14.5px;border-top:1px solid var(--line);padding-top:12px;margin-top:16px}
@@ -312,6 +314,17 @@ document.addEventListener("click", e => {
   const note = e.target.closest(".note"); if (note){ pinned = Date.now(); return activate(note); }
   const line = e.target.closest(".l[data-n]");
   if (line){ const target = line.closest(".step").querySelector(`.note[data-i="${line.dataset.n}"]`); pinned = Date.now(); activate(target, false); target.scrollIntoView({block: "center", behavior: "smooth"}); }
+});
+// hovering a note lights its lines; hovering a line lights its note
+document.addEventListener("mouseover", e => {
+  if (innerWidth <= 1100) return;
+  const note = e.target.closest(".step.is-open .note");
+  if (note && !note.classList.contains("on")){ pinned = Date.now(); activate(note); return; }
+  const line = e.target.closest(".step.is-open .l[data-n]");
+  if (line){
+    const target = line.closest(".step").querySelector(`.note[data-i="${line.dataset.n}"]`);
+    if (target && !target.classList.contains("on")){ pinned = Date.now(); activate(target, false); }
+  }
 });
 // while you read down the notes, the code follows the one nearest your eye
 function follow(){

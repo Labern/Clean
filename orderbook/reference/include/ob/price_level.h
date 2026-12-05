@@ -1,7 +1,7 @@
 #pragma once
 
-#include "ob/order.hpp"
-#include "ob/types.hpp"
+#include "ob/order.h"
+#include "ob/types.h"
 
 namespace ob
 {

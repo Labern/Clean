@@ -19,7 +19,7 @@ small -= 10;                             // unsigned arithmetic wraps: 4'294'967
 
 std::int64_t big = 9'223'372'036'854'775'807;
 big += 1;                                // signed overflow: undefined behaviour. Never let it happen.</pre>
-<p>Mixing signed and unsigned in one expression converts silently and is a classic source of bugs; <code>-Wsign-conversion</code> makes the compiler object. <code>double</code> is for measurements, never for money: <code>0.1 + 0.2 == 0.3</code> is false. <i>In the engine: <a href="#step1">types.hpp</a>.</i></p>
+<p>Mixing signed and unsigned in one expression converts silently and is a classic source of bugs; <code>-Wsign-conversion</code> makes the compiler object. <code>double</code> is for measurements, never for money: <code>0.1 + 0.2 == 0.3</code> is false. <i>In the engine: <a href="#step1">types.h</a>.</i></p>
 
 <h3>Values, references and pointers</h3>
 <table>
@@ -213,7 +213,7 @@ catch (const std::exception&amp; error)     // catch by const reference
 <p>A thrown exception leaves each function on the way up, running the destructors of everything local as it goes, until a <code>catch</code> takes it. That is why resources owned by objects are safe. The engine throws in three places, all in <code>journal.cpp</code>, and catches in one, <code>main</code>.</p>
 
 <h3>Headers, namespaces and the one-definition rule</h3>
-<p><b>Why <code>.hpp</code> and not <code>.h</code>?</b> The compiler does not care: an <code>#include</code> pastes in whatever file it names. The ending is for people and tools. <code>.h</code> is shared with C, so a <code>.h</code> file might be C, C++, or written to work as both. <code>.hpp</code> says "C++ only", pairs visibly with <code>.cpp</code>, and tells editors which language to assume. Both are common; Google and LLVM use <code>.h</code>, Boost uses <code>.hpp</code>. What matters is one convention per project. The standard library's own headers have no ending at all: <code>&lt;vector&gt;</code>, <code>&lt;map&gt;</code>.</p>
+<p><b>Why <code>.h</code>, and not <code>.hpp</code>?</b> The compiler does not care: an <code>#include</code> pastes in whatever file it names. The ending is for people and tools. <code>.h</code> is shared with C, so a <code>.h</code> file might be C, C++, or written to work as both. <code>.hpp</code> says "C++ only", pairs visibly with <code>.cpp</code>, and tells editors which language to assume. Both are common; Google and LLVM use <code>.h</code>, Boost uses <code>.hpp</code>. What matters is one convention per project. This one uses <code>.h</code>. The standard library's own headers have no ending at all: <code>&lt;vector&gt;</code>, <code>&lt;map&gt;</code>.</p>
 <ul>
   <li>A header is pasted into every source file that includes it. So a header holds declarations, and definitions only of things marked <code>inline</code> or <code>constexpr</code>, templates, and functions written inside a class.</li>
   <li>Every function and variable must be defined exactly once across the whole program. Define an ordinary function in a header that two source files include, and the linker reports a duplicate.</li>
