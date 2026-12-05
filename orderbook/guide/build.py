@@ -9,7 +9,10 @@ the guide can never quote code that is not the code.
 
     {{code engine/src/price_level.cpp}}    a highlighted listing
     {{lines 1}}  {{code_lines total}}       line counts per session or in total
-    {{steps}}                               the 23-step writing order
+    {{steps}}                               the writing order: the build file, then 23 files of C++
+    {{growth}}                              when each line of the build file is added
+    {{lineof path|text}}                    the line number of a piece of a source file
+    {{linecount path}}                      how many lines a file has
     {{layout}}                              the two Order layouts, byte by byte
 """
 
@@ -25,14 +28,19 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
-from steps import STEPS, SESSIONS   # noqa: E402
+from steps import STEPS, SESSIONS, BUILD, GROWTH   # noqa: E402
 from notes import NOTES             # noqa: E402
 import highlight                    # noqa: E402
+
+def is_cmake(path: Path) -> bool:
+    return path.name == "CMakeLists.txt"
+
 
 def count(path: Path) -> tuple[int, int]:
     """(all lines, lines of code: not blank, not only a comment)."""
     lines = path.read_text().splitlines()
-    return len(lines), sum(1 for line in lines if line.strip() and not line.strip().startswith("//"))
+    comment = "#" if is_cmake(path) else "//"
+    return len(lines), sum(1 for line in lines if line.strip() and not line.strip().startswith(comment))
 
 
 def listing(relative: str, open_: bool = False, title: str | None = None) -> str:
@@ -41,7 +49,7 @@ def listing(relative: str, open_: bool = False, title: str | None = None) -> str
     total, code = count(path)
     numbers = "\n".join(str(i) for i in range(1, total + 1))
     name = title or relative
-    painted = highlight.cmake(source) if path.name == 'CMakeLists.txt' else highlight.cpp(source)
+    painted = highlight.cmake(source) if is_cmake(path) else highlight.cpp(source)
     return (f'<details class="listing"{" open" if open_ else ""}><summary><b>{name}</b>'
             f'<span>{total} lines · {code} of code</span></summary>'
             f'<div class="code"><button class="copy" type="button">Copy</button>'
@@ -89,44 +97,63 @@ def pane(relative: str, shown_as: str, ranges: list[tuple[int, int]]) -> str:
         for line in range(first, last + 1):
             owner.setdefault(line, index)
     rows = []
-    for number, line in enumerate(highlight.cpp(path.read_text().rstrip("\n")).split("\n"), 1):
+    paint = highlight.cmake if is_cmake(path) else highlight.cpp
+    for number, line in enumerate(paint(path.read_text().rstrip("\n")).split("\n"), 1):
         note = f' data-n="{owner[number]}"' if number in owner else ""
         rows.append(f'<div class="l" data-l="{number}"{note}><i>{number}</i><code>{line or " "}</code></div>')
     return (f'<div class="pane"><header><b>{shown_as}</b><span>{total} lines · {code} of code</span>'
             f'<button type="button">Copy</button></header><div class="lines">{"".join(rows)}</div></div>')
 
 
+def step_html(step: dict, number: int) -> str:
+    relative = path_of(step["file"])
+    source = (ROOT / relative).read_text()
+    name = step["file"].split("/")[-1]
+    notes, ranges = [], []
+    for index, (start, end, title, text) in enumerate(NOTES.get(step["file"], [])):
+        first, last = resolve(source, start, end, step["file"])
+        ranges.append((first, last))
+        at = f"line {first}" if first == last else f"lines {first} to {last}"
+        notes.append(f'<div class="note" data-i="{index}" data-a="{first}" data-b="{last}">'
+                     f'<h6>{title}</h6><p>{text}</p><span class="at">{at}</span></div>')
+    choices = "".join(f"<li>{c}</li>" for c in step.get("choices", []))
+    grows = next((row["remind"] for row in GROWTH if row.get("after") == step["file"]), None)
+    return (
+        f'<article class="step" id="step{number}" data-step="{number}">'
+        f'<header><label class="tick" title="Tick when your version passes"><input type="checkbox" data-step="{number}"><i></i></label>'
+        f'<span class="n">{number:02}</span><h4>{name}</h4><em>{step["title"]}</em>'
+        f'<button class="open" type="button">Walk through</button></header>'
+        f'<div class="tour"><div class="notes"><p class="why">{step["why"]}</p>'
+        + "".join(notes)
+        + (f'<h5>Choices made here, and what the others cost</h5><ul>{choices}</ul>' if choices else "")
+        + (f'<p class="learn"><b>You practise</b> {step["learn"]}</p>' if step.get("learn") else "")
+        + (f'<p class="runs"><b>Build file</b> {grows} Then, inside your folder: '
+           f'<code>cmake --build build</code>.</p>' if grows else "")
+        + (f'<p class="runs"><b>Then run</b> <code>python3 check.py</code>. {step["runs"]}</p>' if step.get("runs") else "")
+        + '</div>' + pane(relative, step["file"], ranges) + '</div></article>')
+
+
 def steps_html() -> str:
-    parts, number = [], 0
+    total, code = count(ROOT / path_of(BUILD["file"]))
+    parts = [f'<h3 class="session" id="session0">Session 0: the build file'
+             f'<span>1 file · {total} lines · {code} of them instructions</span></h3><p>{BUILD["blurb"]}</p>',
+             step_html(BUILD, 0)]
+    number = 0
     for session, (name, blurb) in SESSIONS.items():
         files, total, code = session_counts()[session]
         parts.append(f'<h3 class="session" id="session{session}">Session {session}: {name}'
                      f'<span>{files} files · {total:,} lines · {code:,} of code</span></h3><p>{blurb}</p>')
         for step in (s for s in STEPS if s["session"] == session):
             number += 1
-            relative = path_of(step["file"])
-            source = (ROOT / relative).read_text()
-            name = step["file"].split("/")[-1]
-            notes, ranges = [], []
-            for index, (start, end, title, text) in enumerate(NOTES.get(step["file"], [])):
-                first, last = resolve(source, start, end, step["file"])
-                ranges.append((first, last))
-                at = f"line {first}" if first == last else f"lines {first} to {last}"
-                notes.append(f'<div class="note" data-i="{index}" data-a="{first}" data-b="{last}">'
-                             f'<h6>{title}</h6><p>{text}</p><span class="at">{at}</span></div>')
-            choices = "".join(f"<li>{c}</li>" for c in step.get("choices", []))
-            parts.append(
-                f'<article class="step" id="step{number}" data-step="{number}">'
-                f'<header><label class="tick" title="Tick when your version passes"><input type="checkbox" data-step="{number}"><i></i></label>'
-                f'<span class="n">{number:02}</span><h4>{name}</h4><em>{step["title"]}</em>'
-                f'<button class="open" type="button">Walk through</button></header>'
-                f'<div class="tour"><div class="notes"><p class="why">{step["why"]}</p>'
-                + "".join(notes)
-                + (f'<h5>Choices made here, and what the others cost</h5><ul>{choices}</ul>' if choices else "")
-                + (f'<p class="learn"><b>You practise</b> {step["learn"]}</p>' if step.get("learn") else "")
-                + (f'<p class="runs"><b>Then run</b> <code>python3 check.py</code>. {step["runs"]}</p>' if step.get("runs") else "")
-                + '</div>' + pane(relative, step["file"], ranges) + '</div></article>')
+            parts.append(step_html(step, number))
     return inline_code("\n".join(parts))
+
+
+def growth_html() -> str:
+    """The schedule for the build file: what to add, and when."""
+    rows = "".join(f'<tr><td>{row["when"]}</td><td>{row["add"]}</td><td>{row["then"]}</td></tr>' for row in GROWTH)
+    return ('<table><tr><th>When</th><th>Add to <code>CMakeLists.txt</code></th>'
+            f'<th>What <code>cmake --build build</code> then gives you</th></tr>{rows}</table>')
 
 
 def layout_html() -> str:
@@ -155,12 +182,21 @@ def fill(text: str) -> str:
     tests = sorted((ROOT / "reference" / "tests").glob("*"))
     test_lines = sum(count(t)[0] for t in tests)
     replacements = {
-        "steps": steps_html, "layout": layout_html,
+        "steps": steps_html, "layout": layout_html, "growth": growth_html,
+        "build_lines": lambda: str(count(ROOT / "reference" / "CMakeLists.txt")[0]),
         "test_lines": lambda: f"{test_lines:,}", "test_files": lambda: str(len([t for t in tests if t.name.startswith('test_')])),
     }
 
     def one(match: re.Match) -> str:
+        if match.group(1).startswith("lineof "):
+            relative, text = match.group(1)[len("lineof "):].split("|", 1)
+            source = (ROOT / relative).read_text()
+            if text not in source:
+                raise SystemExit(f"lineof: {text!r} is not in {relative}")
+            return str(source.count("\n", 0, source.index(text)) + 1)
         words = match.group(1).split()
+        if words[0] == "linecount":
+            return str(count(ROOT / words[1])[0])
         key, arguments = words[0], words[1:]
         if key == "code":
             return listing(arguments[0], open_="open" in arguments)
@@ -176,6 +212,9 @@ def fill(text: str) -> str:
     text = re.sub(r"\{\{([^}]+)\}\}", one, text)
     # every piece of code is highlighted: blocks, terminal sessions, and code in a sentence
     text = re.sub(r'<pre class="cpp">(.*?)</pre>', lambda m: snippet(html.unescape(m.group(1))), text, flags=re.S)
+    for language, paint in (("make", highlight.make), ("cmake", highlight.cmake)):
+        text = re.sub(rf'<pre class="{language}">(.*?)</pre>', lambda m: '<div class="code small"><pre class="src"><code>'
+                      + paint(html.unescape(m.group(1)).strip(chr(10))) + '</code></pre></div>', text, flags=re.S)
     text = re.sub(r'<pre class="json">(.*?)</pre>', lambda m: '<div class="code small"><pre class="src"><code>'
                   + highlight.json(html.unescape(m.group(1)).strip(chr(10))) + '</code></pre></div>', text, flags=re.S)
     text = re.sub(r'(<div class="term-out">)(.*?)(</div>)',

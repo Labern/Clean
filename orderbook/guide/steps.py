@@ -1,4 +1,4 @@
-"""The writing order: 23 files, each needing only the files before it.
+"""The writing order: the build file, then 23 files of C++, each needing only the files before it.
 
 The text here is the guide's step-by-step tour. check.py follows the same order.
 """
@@ -174,7 +174,7 @@ STEPS = [
              "in the header about references: growing a vector can move every element in it.",
          learn="<code>resize</code>, and why a reference into a vector can go stale.",
          runs="2 tests in <code>test_account.cpp</code> should pass."),
-    dict(session=2, file="include/orderbook/exchange.h", title="Check, reserve, settle",
+    dict(session=2, file="include/orderbook/exchange.h", title="Validate, reserve, settle",
          why="The class that owns everything: the list of stocks, each with its book, and the accounts. Every public "
              "function returns <code>std::expected</code>, which holds either the result or the reason for refusing. "
              "The comment explains why errors are values here and not exceptions.",
@@ -191,7 +191,7 @@ STEPS = [
                "across a whole class."),
     dict(session=2, file="src/exchange.cpp", title="The rules about money",
          why="The most important file after the order book. <code>submit</code> is the whole life of an order in "
-             "thirty lines: refuse a reused id, check, reserve, match, settle each trade, hand back what was not "
+             "thirty lines: refuse a reused id, validate, reserve, match, settle each trade, hand back what was not "
              "needed. Work the price-improvement test by hand until the numbers are obvious.",
          choices=[
              "<b>Order ids must only go up.</b> One comparison then guarantees no id is ever used twice. The "
@@ -302,5 +302,99 @@ STEPS = [
          ],
          learn="<code>argc</code>/<code>argv</code>, <code>std::cin</code>, <code>std::getline</code>, "
                "<code>try</code>/<code>catch</code>, exit codes, signals.",
-         runs="4 command-line checks should pass. You now have the exchange. Type into it."),
+         runs="4 command-line checks should pass. With the two programs added to your build file, the checker "
+              "then builds the whole project with it and shows 24 of 24. You now have the exchange. Type into it."),
 ]
+
+# The build file. Written first, in Session 0, and grown with every source file.
+BUILD = dict(
+    file="CMakeLists.txt", title="The build, written down",
+    blurb="One file, and the only one that is not C++. It says what the project is made of; CMake turns that into "
+          "the compiler commands you typed by hand. You write its top now and add to it each time a source file is "
+          "finished, so that from your fourth file onwards one command builds and tests everything you have.",
+    why="A professional starts a project here. It is short, it is read far more often than it is changed, and every "
+        "line is a decision about how the code is compiled: which language, which warnings, what is a library and "
+        "what is a program. Type the top of it now, as far as the <code>endif()</code> that closes the checker switch. "
+        "The rest arrives a few lines at a time; the table in Session 0, step 8, says when.",
+    choices=[
+        "<b>Every source file is named</b>, not gathered with a pattern such as <code>src/*.cpp</code>. A pattern "
+        "looks tidier, but CMake only looks at the folder when it configures, so a new file is silently left out of "
+        "the build until somebody re-runs it. Naming the file makes adding one a deliberate, reviewable edit.",
+        "<b>The engine is a library</b>, and the program, the tests and the benchmark each link it. The alternative, "
+        "listing the nine source files three times, compiles everything three times and lets the three lists drift apart.",
+        "<b>Warnings live in their own target</b>, <code>orderbook_warnings</code>, which holds flags and no code. The "
+        "alternative is one global setting for the whole build, which would also switch every warning on, as an "
+        "error, for Catch2's source when it is downloaded: other people's code would then fail your build.",
+        "<b>Flags are attached to targets</b> (<code>target_compile_options</code>), never set globally. A target "
+        "carries what it needs and passes on only what it says it passes on. This is the difference between CMake "
+        "written this decade and CMake written before it, and you will see both in other people's projects.",
+        "<b>Catch2 is found, or else fetched at a pinned version.</b> Requiring it to be installed is simpler and "
+        "fails on a clean machine. Always downloading it is slow and needs a network. Pinning the version means the "
+        "build is the same next year as today.",
+        "<b>Release by default.</b> CMake's own default is no build type at all, which means no optimisation and no "
+        "debug information: the worst of both. An exchange is measured in nanoseconds, so the plain command gives "
+        "the fast build, and the debug and checked builds are asked for by name.",
+    ],
+    learn="targets, libraries and programs; what <code>PUBLIC</code>, <code>PRIVATE</code> and <code>INTERFACE</code> "
+          "pass on; options and build types; finding a library someone else wrote.",
+    runs="5 build checks should pass: CMake can read it, it compiles every source file you have finished, it lists "
+         "every test that can run so far, the warnings and the language version are right, and the checker switch works.")
+
+
+def _added(*files: str) -> str:
+    return " and ".join(f"<code>{file}</code>" for file in files)
+
+
+# When each part of the build file is written. `after` is the step that triggers it.
+GROWTH = [
+    dict(when="Now, in Session 0",
+         add="The top of the file: from <code>cmake_minimum_required</code> down to the <code>endif()</code> that "
+             "closes <code>if(ORDERBOOK_SANITIZE)</code>",
+         then="Nothing to build yet. CMake reads the file and accepts it."),
+    dict(after="src/price_level.cpp", when="<code>price_level.cpp</code>",
+         add="The library, with its first source file: <code>add_library(orderbook_engine STATIC …)</code> and the two "
+             "lines under it. And the whole tests block, from <code>include(CTest)</code> to the last "
+             "<code>endif()</code>, listing one test file: " + _added("tests/test_price_level.cpp"),
+         then="6 tests",
+         remind="this is your first source file, so the library is born here. Add the <code>add_library</code> block "
+                "with <code>src/price_level.cpp</code> in it, and the tests block with <code>tests/test_price_level.cpp</code>. "
+                "The <a href=\"#step0\">build file's walkthrough</a> explains both."),
+    dict(after="src/order_book.cpp", when="<code>order_book.cpp</code>",
+         add=_added("src/order_book.cpp") + " to the library; " + _added("tests/test_order_book.cpp") + " to the tests",
+         then="25 tests: Session 1 is done"),
+    dict(after="src/balance.cpp", when="<code>balance.cpp</code>",
+         add=_added("src/balance.cpp") + " to the library; " + _added("tests/test_balance.cpp") + " to the tests",
+         then="31 tests"),
+    dict(after="src/account.cpp", when="<code>account.cpp</code>",
+         add=_added("src/account.cpp") + " to the library; " + _added("tests/test_account.cpp") + " to the tests",
+         then="33 tests"),
+    dict(after="src/exchange.cpp", when="<code>exchange.cpp</code>",
+         add=_added("src/exchange.cpp") + " to the library; " + _added("tests/test_exchange.cpp", "tests/test_storm.cpp")
+             + " to the tests",
+         then="62 tests: Session 2 is done"),
+    dict(after="src/protocol.cpp", when="<code>protocol.cpp</code>",
+         add=_added("src/protocol.cpp") + " to the library; " + _added("tests/test_protocol.cpp") + " to the tests",
+         then="72 tests"),
+    dict(after="src/journal.cpp", when="<code>journal.cpp</code>",
+         add=_added("src/journal.cpp") + " to the library",
+         then="72 tests, as before; the journal is tested through the engine"),
+    dict(after="src/engine.cpp", when="<code>engine.cpp</code>",
+         add=_added("src/engine.cpp") + " to the library; " + _added("tests/test_engine.cpp", "tests/test_replay.cpp")
+             + " to the tests",
+         then="78 tests: every test there is"),
+    dict(after="src/log.cpp", when="<code>log.cpp</code>",
+         add=_added("src/log.cpp") + " to the library",
+         then="78 tests, as before"),
+    dict(after="src/main.cpp", when="<code>main.cpp</code>",
+         add="The two programs, each an <code>add_executable</code> line and a <code>target_link_libraries</code> "
+             "line: <code>orderbook</code> from <code>src/main.cpp</code>, and <code>orderbook_bench</code> from "
+             "<code>bench/bench.cpp</code>",
+         then="<code>build/orderbook</code>, the exchange, and <code>build/orderbook_bench</code>",
+         remind="add the two programs: <code>add_executable(orderbook src/main.cpp)</code> and "
+                "<code>add_executable(orderbook_bench bench/bench.cpp)</code>, each followed by its "
+                "<code>target_link_libraries</code> line. Your build file is now complete."),
+]
+for _row in GROWTH:
+    if "after" in _row and "remind" not in _row:
+        _row["remind"] = "add " + _row["add"] + "."
+

@@ -101,12 +101,26 @@ SHELL = re.compile(r"(?P<comment>\((?:Ctrl|you |read |and |the |send )[^)\n]*\))
                    r"|(?P<string>\"[^\"\n]*\")")
 
 
+MAKE = re.compile(r"(?P<comment>\#[^\n]*)|(?P<number>\$[@<^]|\$\([^)\n]*\))|(?P<fn>^[\w.%/-]+(?=:(?!=)))"
+                  r"|(?P<kw>^[A-Z_]+(?=\s*:?=)|^-include\b)|(?P<ty>(?<![\w/.])-[-\w=+,]+)", re.M)
+
+
 def _paint(pattern: re.Pattern, escaped: str) -> str:
     return pattern.sub(lambda m: f'<span class="{m.lastgroup}">{m.group()}</span>', escaped)
 
 
 def cmake(source: str) -> str:
     return _paint(CMAKE, html.escape(source, quote=False))
+
+
+def make(source: str) -> str:
+    """A Makefile. The escaping is done per token, because $< is one of them."""
+    out, at = [], 0
+    for match in MAKE.finditer(source):
+        out.append(html.escape(source[at:match.start()], quote=False))
+        out.append(f'<span class="{match.lastgroup}">{html.escape(match.group(), quote=False)}</span>')
+        at = match.end()
+    return "".join(out) + html.escape(source[at:], quote=False)
 
 
 def shell_fragment(fragment: str) -> str:
@@ -117,7 +131,8 @@ def shell_fragment(fragment: str) -> str:
 
 def inline(raw: str) -> str:
     """Code inside a sentence: a protocol line is painted as one, anything else as C++."""
-    looks_like_shell = raw.startswith(("-", "python3 ", "clang", "cmake ", "brew ", "mkdir ", "code ")) or "/" in raw and " " not in raw
+    looks_like_shell = raw.startswith(("-", "python3 ", "clang", "cmake ", "brew ", "mkdir ", "code ", "make", "ctest ", "rm ", "cp ",
+                                       "git ", "meson ", "bazel ", "./configure", "build/", "autoreconf", "otool ", "ar ", "$")) or "/" in raw and " " not in raw
     if looks_like_shell or re.fullmatch(r"[A-Z_]{3,}( .*)?", raw):
         return _paint(SHELL, html.escape(raw, quote=False))
     return cpp(raw)

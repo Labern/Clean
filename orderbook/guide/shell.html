@@ -30,6 +30,11 @@ a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--idle);t
 a:hover{text-decoration-color:var(--ink)}
 b,strong{color:var(--ink);font-weight:600}
 code{font:400 .86em var(--mono);color:var(--code);background:#161B22;box-shadow:inset 0 0 0 1px var(--codeline);padding:.12em .4em;border-radius:5px;white-space:nowrap;font-variant-ligatures:none}
+td code,.card code,.notes code{white-space:normal;overflow-wrap:anywhere;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+code span{white-space:nowrap}
+/* what a program printed: the same box as code, but not painted as a language */
+samp{font:400 .86em var(--mono);color:var(--code);background:#161B22;box-shadow:inset 0 0 0 1px var(--codeline);padding:.12em .4em;border-radius:5px;font-variant-ligatures:none;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+table.said td:first-child{width:38%}
 button{font:inherit;color:inherit;cursor:pointer}
 
 /* side navigation */
@@ -195,7 +200,22 @@ figure{margin:22px 0}figure svg{display:block;width:100%;height:auto}figcaption{
 .paperbook{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:10px 0 18px}
 .foot{margin-top:120px;border-top:1px solid var(--line);padding-top:18px;font-size:14px;color:var(--muted)}
 
-@media(max-width:1100px){:root{--nav:0px}.nav{display:none}.tour{grid-template-columns:1fr}.pane{position:relative;top:0;max-height:70vh}.notes{padding-bottom:0}.lab{grid-template-columns:1fr}.step>header{grid-template-columns:28px 30px 1fr auto}.step header em{display:none}.facts{grid-template-columns:repeat(2,1fr)}}
+/* a small laptop or a tablet on its side: the code gets the larger share */
+@media(max-width:1400px){.tour{grid-template-columns:minmax(280px,38%) minmax(0,1fr);gap:26px}.lines{font-size:13px}.l i{width:40px;padding-right:10px}}
+/* a tablet: the navigation becomes a bar across the top; the walkthrough stays side by side */
+@media(max-width:1100px){
+  :root{--nav:0px}
+  .nav{position:sticky;inset:0 auto auto auto;z-index:20;width:auto;flex-direction:row;align-items:center;gap:14px;padding:8px 16px;border-right:0;border-bottom:1px solid var(--line);background:#000;overflow-x:auto;overflow-y:hidden}
+  .brand b{display:none}.brand svg{width:26px;height:26px}
+  .nav nav{flex-direction:row;gap:2px}.nav nav a{white-space:nowrap;padding:6px 9px}
+  .progress{margin:0;display:flex;align-items:center;gap:14px;flex:none}.progress b{margin:0;white-space:nowrap}.bar{display:none}.toggles{margin:0}.toggles button{white-space:nowrap}
+  main section[id],.step,h3[id]{scroll-margin-top:58px}
+  .tour{grid-template-columns:minmax(250px,40%) minmax(0,1fr);gap:22px}
+  .pane{top:60px;max-height:calc(100vh - 76px)}.lines{font-size:13px}.l i{width:38px;padding-right:10px}
+  .lab{grid-template-columns:1fr}.step>header{grid-template-columns:28px 30px 1fr auto}.step header em{display:none}.facts{grid-template-columns:repeat(2,1fr)}
+}
+/* a phone: one column, the code under its notes */
+@media(max-width:760px){.tour{grid-template-columns:1fr}.pane{position:relative;top:0;max-height:70vh}.notes{padding-bottom:0}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
 /* the PDF: the same pages on paper. Everything opens; the code follows its notes. */
@@ -239,7 +259,7 @@ figure{margin:22px 0}figure svg{display:block;width:100%;height:auto}figcaption{
   <a class="brand" href="#start"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mark"/></svg><b>OrderBook<i>();</i></b></a>
   <nav id="nav"><!--NAV--></nav>
   <div class="progress">
-    <b><span id="done">0</span> of 23 files written</b>
+    <b><span id="done">0</span> of 24 files written</b>
     <div class="bar"><i id="bar"></i></div>
     <div class="toggles">
       <button id="exam" aria-pressed="false" title="Hide every listing, for the rebuild from memory">Exam mode</button>
@@ -264,10 +284,14 @@ const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 // ---- section numbers and the side navigation ---------------------------------
 $$("main section[id]>h2:not([style])").forEach((h, i) => h.dataset.n = String(i + 1).padStart(2, "0"));
 const links = $$("#nav a"), sections = links.map(a => document.querySelector(a.getAttribute("href")));
+const bar = document.querySelector(".nav"); let current = -1;
 function markSection(){
   const y = scrollY + innerHeight * 0.3; let on = 0;
   sections.forEach((s, i) => { if (s && s.offsetTop <= y) on = i; });
   links.forEach((a, i) => a.classList.toggle("on", i === on));
+  // on a tablet the navigation is a bar across the top: keep the current section in view in it
+  if (on !== current && innerWidth <= 1100) bar.scrollLeft = links[on].offsetLeft - (bar.clientWidth - links[on].offsetWidth) / 2;
+  current = on;
 }
 
 // ---- progress: one tick per file, kept in this browser -----------------------
@@ -277,7 +301,7 @@ try { done = new Set(JSON.parse(localStorage.getItem(KEY) || "[]")); } catch (er
 function showProgress(){
   $$(".tick input").forEach(box => box.checked = done.has(box.dataset.step));
   document.getElementById("done").textContent = done.size;
-  document.getElementById("bar").style.width = done.size / 23 * 100 + "%";
+  document.getElementById("bar").style.width = done.size / 24 * 100 + "%";
 }
 document.addEventListener("change", e => {
   if (!e.target.matches(".tick input")) return;
@@ -323,7 +347,7 @@ document.addEventListener("click", e => {
 });
 // hovering a note lights its lines; hovering a line lights its note
 document.addEventListener("mouseover", e => {
-  if (innerWidth <= 1100) return;
+  if (innerWidth <= 760) return;
   const note = e.target.closest(".step.is-open .note");
   if (note && !note.classList.contains("on")){ pinned = Date.now(); activate(note); return; }
   const line = e.target.closest(".step.is-open .l[data-n]");
@@ -335,7 +359,7 @@ document.addEventListener("mouseover", e => {
 // while you read down the notes, the code follows the one nearest your eye
 function follow(){
   markSection();
-  if (!open || Date.now() - pinned < 900 || innerWidth <= 1100) return;
+  if (!open || Date.now() - pinned < 900 || innerWidth <= 760) return;
   const eye = innerHeight * 0.36; let best = null, distance = Infinity;
   for (const note of $$(".note", open)){ const r = note.getBoundingClientRect(), d = Math.abs((r.top + r.bottom) / 2 - eye); if (d < distance){ distance = d; best = note; } }
   if (best && !best.classList.contains("on") && distance < innerHeight * 0.5) activate(best);
@@ -347,7 +371,14 @@ addEventListener("keydown", e => {
   const next = notes[Math.max(0, Math.min(notes.length - 1, at + (e.key === "ArrowDown" || e.key === "j" ? 1 : -1)))];
   e.preventDefault(); pinned = Date.now(); activate(next); next.scrollIntoView({block: "center", behavior: "smooth"});
 });
-if (/^#step\d+$/.test(location.hash)) toggle(document.querySelector(location.hash), true);
+// a link to #step4, from this page or from outside, opens that walkthrough. On arrival
+// it waits for the page to finish laying itself out, or the scroll lands short.
+function openFromHash(){
+  if (!/^#step\d+$/.test(location.hash)) return;
+  const step = document.querySelector(location.hash); if (step) toggle(step, true);
+}
+addEventListener("hashchange", openFromHash);
+addEventListener("load", () => document.fonts.ready.then(() => requestAnimationFrame(openFromHash)));
 
 // ---- the live book: the same rules as the engine, small enough to watch --------
 // This is an illustration written in JavaScript. The real one is the C++ you write.

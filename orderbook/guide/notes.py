@@ -7,12 +7,78 @@ for from the start line onwards; None means the note covers one line.
 """
 
 NOTES = {
+    "CMakeLists.txt": [
+        ("cmake_minimum_required(VERSION 3.24)", "project(orderbook VERSION 1.0 LANGUAGES CXX)", "The two lines every build file starts with",
+         "The first says which CMake this file was written for. An older one stops at once with a clear message, "
+         "which beats failing strangely fifty lines later. The second names the project. <code>CXX</code> is how "
+         "build tools spell C++, because a plus sign is awkward in a name; it tells CMake to find a "
+         "C++ compiler and nothing else."),
+        ("set(CMAKE_CXX_STANDARD 23)", "set(CMAKE_CXX_EXTENSIONS OFF)", "Which C++",
+         "These three become the flag <code>-std=c++23</code>. <code>REQUIRED</code>: if the compiler cannot do "
+         "C++23, stop, rather than quietly using something older. <code>EXTENSIONS OFF</code>: standard C++ only. "
+         "Left on, the flag would be <code>-std=gnu++23</code>, which also accepts one compiler family's private "
+         "additions, and code that used one would not build elsewhere."),
+        ("set(CMAKE_EXPORT_COMPILE_COMMANDS ON)", None, "For your editor",
+         "Writes <code>compile_commands.json</code> into the build folder: the exact compiler command for every "
+         "file. VS Code reads it to know your flags and where your headers are."),
+        ("if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)", "endif()", "Fast unless told otherwise",
+         "The build type is chosen when configuring: <code>-DCMAKE_BUILD_TYPE=Debug</code>. If nobody chose, this "
+         "picks <code>Release</code>. The second half of the test is for tools such as Xcode, which keep every build "
+         "type in one folder and choose later; for them this must be left alone."),
+        ("option(ORDERBOOK_SANITIZE", None, "A switch",
+         "An <code>option</code> is an on-off setting with a description and a default, set with "
+         "<code>-DORDERBOOK_SANITIZE=ON</code>. It carries the project's name because every option in a build shares "
+         "one list, Catch2's included, and a bare <code>SANITIZE</code> would be asking for a collision."),
+        ("add_library(orderbook_warnings INTERFACE)", "-Woverloaded-virtual -Werror)", "A library made of flags",
+         "<code>INTERFACE</code> means this target has no code of its own; it exists to be linked to. Anything that "
+         "links it is compiled with these options. <code>-Wconversion</code> and <code>-Wsign-conversion</code> are "
+         "the two that matter most in an exchange: they refuse a 64-bit amount squeezed into 32 bits, and a signed "
+         "number treated as unsigned. <code>-Wshadow</code> refuses a name that hides another."),
+        ("if(ORDERBOOK_SANITIZE)", "endif()", "The two checkers",
+         "Both a compile option and a link option, because a checker is two things: extra instructions added to your "
+         "code as it is compiled, and a library of its own that must be linked in. "
+         "<code>-fno-omit-frame-pointer</code> keeps the reports readable: it lets a checker say which function "
+         "called which."),
+        ("add_library(orderbook_engine STATIC", "target_link_libraries(orderbook_engine PRIVATE orderbook_warnings)", "The engine, as a library",
+         "<code>STATIC</code>: an archive of object files, the one you made by hand with <code>ar</code>. "
+         "<code>PUBLIC include</code>: the engine is compiled with <code>-Iinclude</code>, and so is anything that "
+         "links it. <code>PRIVATE orderbook_warnings</code>: the engine is compiled with the warnings, and that is "
+         "its own business; it does not impose them on whoever uses it. This block starts with one source file and "
+         "gains a line with each one you finish."),
+        ("add_executable(orderbook src/main.cpp)", "target_link_libraries(orderbook PRIVATE orderbook_engine orderbook_warnings)", "The program",
+         "One source file, the one with <code>main</code>, linked to the engine. Everything else the program needs "
+         "arrives through that link: the code, and the <code>-Iinclude</code> flag."),
+        ("add_executable(orderbook_bench bench/bench.cpp)", "target_link_libraries(orderbook_bench PRIVATE orderbook_engine orderbook_warnings)", "A second program",
+         "The same engine with a different <code>main</code>, for timing. Two lines, because the engine is a library."),
+        ("include(CTest)", "if(BUILD_TESTING)", "Tests that can be switched off",
+         "<code>include(CTest)</code> turns on CMake's test runner and defines <code>BUILD_TESTING</code>, which is on "
+         "unless someone says <code>-DBUILD_TESTING=OFF</code>. A person who only wants the program does not have "
+         "to build, or even have, the test framework."),
+        ("find_package(Catch2 3 QUIET)", "FetchContent_MakeAvailable(Catch2)", "Finding someone else's library",
+         "<b>Catch2</b> is the test framework: the library that supplies <code>TEST_CASE</code>, <code>REQUIRE</code> "
+         "and a <code>main</code> that runs them. <code>find_package</code> looks for an installed copy, version 3 "
+         "or newer; <code>QUIET</code> means say nothing if it is not there. If it is not, <code>FetchContent</code> "
+         "downloads the source at one exact, named version and builds it as part of this project."),
+        ("add_executable(orderbook_tests", "add_test(NAME orderbook_tests COMMAND orderbook_tests)", "The tests",
+         "A third program. <code>Catch2::Catch2WithMain</code> is Catch2 together with its ready-made "
+         "<code>main</code>, which is why no test file has one. The <code>::</code> in the name marks a target that "
+         "came from outside: mistype it and CMake stops when configuring, instead of the linker failing later. "
+         "<code>add_test</code> tells the test runner this program is a test, so <code>ctest</code> will run it. "
+         "This list starts with one test file and gains one or two with each part you finish."),
+    ],
     "include/orderbook/types.h": [
-        ("#pragma once", "#include <cstdint>", "The top of every header",
+        ("// #pragma once:", "#pragma once", "Once per source file",
          "<code>#pragma once</code> tells the compiler to read this file only once per source file, however many other "
-         "headers include it. <code>&lt;cstdint&gt;</code> supplies the integer types with their size in the name."),
+         "headers include it. Without it, <code>order.h</code> and <code>command.h</code> would each paste "
+         "<code>types.h</code> into the same source file, and every type would be defined twice: an error. The comment "
+         "shows the older spelling, an include guard: <code>#ifndef</code> NAME, <code>#define</code> NAME, the file, "
+         "<code>#endif</code>. You will meet it in most code written before about 2010, and it does the same job."),
+        ("// <angle brackets>", "#include <string_view>", "Two kinds of #include",
+         "<code>#include</code> pastes the named file in at this line. Angle brackets are for headers that come with the "
+         "compiler or an installed library; quotes are for this project's own. <code>&lt;cstdint&gt;</code> supplies the "
+         "integer types with their size in the name."),
         ("namespace orderbook", None, "One namespace for the whole engine",
-         "Everything lives in <code>ob</code>. Outside it you write <code>orderbook::Price</code>. A namespace keeps our names "
+         "Everything lives in <code>orderbook</code>. Outside it you write <code>orderbook::Price</code>. A namespace keeps our names "
          "from colliding with anyone else's; it costs nothing at run time."),
         ("/// A price, in pence", "using Price", "Money is whole pence",
          "People read £10.05; the engine holds 1005. A <code>double</code> cannot hold 0.10 exactly, and the error grows as you add. Integers add exactly. "
@@ -89,7 +155,7 @@ NOTES = {
          "any constructor code."),
     ],
     "src/price_level.cpp": [
-        ('#include "orderbook/price_level.h"', "#include <cassert>", "A source file includes its own header first",
+        ("// A source file includes its own header first", "#include <cassert>", "A source file includes its own header first",
          "If the header forgot to include something it needs, this file fails to compile and you find out at once. "
          "Then standard headers."),
         ("void PriceLevel::push_back", None, "Defining a member function",
@@ -283,9 +349,9 @@ NOTES = {
         ("[[nodiscard]] std::optional<SymbolId> find_symbol", "account(AccountId id) const;", "Three ways to say 'maybe'",
          "<code>std::optional</code> for a small value that might not exist; a pointer to <code>const</code> for a "
          "large object that might not exist. <code>std::string_view</code> accepts any text without copying it."),
-        ("[[nodiscard]] std::expected<void, RejectReason> check", None, "expected of void",
-         "Nothing to return on success, a reason on failure. <code>private</code> and <code>const</code>: checking an "
-         "order changes nothing."),
+        ("[[nodiscard]] std::expected<void, RejectReason> validate", None, "expected of void",
+         "Nothing to return on success, a reason on failure. <code>private</code> and <code>const</code>: validating "
+         "an order changes nothing."),
         ("std::vector<Symbol> symbols_;", "OrderId last_order_id_ = 0;", "The whole state of the exchange",
          "Everything the exchange knows is in these four members. Replay works because these, and nothing else, "
          "decide what happens next."),
@@ -294,9 +360,10 @@ NOTES = {
         ("Amount reserved_for", "Amount{quantity};", "What a resting order ties up",
          "Cash for a buy (price times quantity), shares for a sell. <code>Amount{quantity}</code> converts with "
          "braces, which refuse any conversion that could lose information."),
-        ("if (name.empty() || find_symbol(name).has_value())", "return std::unexpected(RejectReason::UnknownSymbol);", "Refusing a listing",
+        ("if (name.empty() || find_symbol(name).has_value())", "return std::unexpected(RejectReason::TooManySymbols);", "Refusing a listing",
          "<code>std::unexpected(reason)</code> is how a function returns the failure half of a "
-         "<code>std::expected</code>. Checks first, each with its own reason, then the work."),
+         "<code>std::expected</code>. Checks first, each with its own reason, then the work. The last one is about "
+         "room: a <code>SymbolId</code> is 16 bits, and its largest value is kept to mean 'no such stock'."),
         ("const auto id = static_cast<SymbolId>", "return id;", "Listing a stock",
          "<code>std::move(name)</code> hands the string's buffer to the new <code>Symbol</code> without copying the "
          "characters. Returning <code>id</code> converts to the success half automatically."),
@@ -312,8 +379,8 @@ NOTES = {
         ("if (order.id <= last_order_id_)", "last_order_id_ = order.id;", "An id is used once",
          "The first thing checked, and the id is spent whether or not the order survives the other checks. That "
          "keeps one rule true for ever: an id appears in the journal at most once."),
-        ("if (const auto checked = check(order); !checked)", "return std::unexpected(checked.error());", "if with an initialiser",
-         "Declare, then test, in one statement; <code>checked</code> exists only inside the <code>if</code>. An "
+        ("if (const auto valid = validate(order); !valid)", "return std::unexpected(valid.error());", "if with an initialiser",
+         "Declare, then test, in one statement; <code>valid</code> exists only inside the <code>if</code>. An "
          "<code>expected</code> is true when it holds a value. <code>error()</code> is the reason, passed up unchanged."),
         ("Amount reserved = reserved_for", "reserved = book.cost_to_buy(order.quantity);", "The most it could cost",
          "A limit buy reserves its limit price for every share. A market buy has no price, so it reserves exactly "
@@ -358,7 +425,8 @@ NOTES = {
     "src/protocol.cpp": [
         ("struct Fields", "};", "A line cut into views",
          "<code>std::array</code> is a fixed-size array that knows its own size. Seven string views live inside the "
-         "struct itself: no heap at all."),
+         "struct itself: no heap at all. <code>fields.word[0]</code> is the command, <code>fields.count</code> says "
+         "how many words the line had."),
         ("Fields split", "return fields;", "Splitting without copying",
          "<code>find_first_not_of</code> and <code>find_first_of</code> return positions; <code>npos</code> means "
          "'not found'. <code>substr</code> on a view makes another view. Returning the struct by value is free: the "
@@ -377,13 +445,13 @@ NOTES = {
         ("const auto id = parse_number<OrderId>", "return std::unexpected(ParseError::BadNumber);", "Three numbers, one check",
          "Each result is an optional. <code>!id</code> is true when it is empty. From here on <code>*id</code> is "
          "safe to use."),
-        ('if (f.field[5] == "MARKET")', "order.price = *price;", "A price or the word MARKET",
+        ('if (fields.word[5] == "MARKET")', "order.price = *price;", "A price or the word MARKET",
          "Comparing a string view with a literal compares the characters. A market order is recorded as "
          "immediate-or-cancel because it never rests."),
-        ("if (f.count == 7)", "return order;", "An optional seventh field",
+        ("if (fields.count == 7)", "return order;", "An optional seventh field",
          "<code>return order;</code> converts the <code>NewOrder</code> into the variant, and the variant into the "
          "success half of the expected."),
-        ("const bool cash = f.field[2] == currency.code;", "parse_number<Amount>(f.field[3]);", "One field, two meanings",
+        ("const bool cash = fields.word[2] == currency.code;", "parse_number<Amount>(fields.word[3]);", "One field, two meanings",
          "After <code>GBP</code> the amount is money; after a stock it is a count of shares. The conditional operator "
          "picks which parser to call; both return an optional, so the check after it is the same."),
         ("std::string_view to_string(CancelReason reason) noexcept", 'return "?";', "A switch with no default",
@@ -394,7 +462,7 @@ NOTES = {
          "destination 'append to this string'. Each <code>{}</code> takes the next argument."),
         ("template <typename Levels>\nvoid format_levels", "++shown;", "A template again",
          "Bids and asks are different types, so printing them takes a template too. The compiler writes two versions."),
-        ("const std::string_view verb = fields.field[0];", "return std::unexpected(ParseError::UnknownCommand);", "Dispatch on the first word",
+        ("const std::string_view verb = fields.word[0];", "return std::unexpected(ParseError::UnknownCommand);", "Dispatch on the first word",
          "A plain chain of comparisons. For seven commands this is as fast as anything cleverer and far easier to read."),
         ("std::string format_money(Money amount)", "currency.decimals);", "Pence back to pounds",
          "Division gives the pounds, remainder the pence. In <code>{:0{}}</code> the second pair of braces is filled "
@@ -464,7 +532,7 @@ NOTES = {
         ("enum class LogLevel", "};", "Ordered levels",
          "Enumerators count up from zero, so <code>Debug &lt; Info &lt; Warning &lt; Error</code>, and levels can be "
          "compared."),
-        ("void log(LogLevel level, std::string_view message);", None, "The whole interface",
+        ("void write_log(LogLevel level, std::string_view message);", None, "The whole interface",
          "Callers build the message themselves. Two functions are all a program this size needs."),
     ],
     "src/log.cpp": [

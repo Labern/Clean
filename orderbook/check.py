@@ -122,7 +122,7 @@ def stale(target: Path, *sources: Path) -> bool:
     """Rebuild if the target is older than its source or than any of your headers."""
     if not target.exists():
         return True
-    headers = list((WORK / "include" / "orderbook").glob("*.h")) + [TESTS / "support.h", Path(__file__)]
+    headers = list((WORK / "include" / "orderbook").glob("*.h")) + [TESTS / "support.h", TESTS / "audit.h", Path(__file__)]
     return any(s.stat().st_mtime > target.stat().st_mtime for s in [*sources, *headers] if s.exists())
 
 

@@ -4,6 +4,7 @@
 // after every single one. The audit must never fail: no money or shares created or
 // destroyed, every reserved pound and share backed by a resting order, no crossed book.
 
+#include "audit.h"
 #include "orderbook/exchange.h"
 #include "support.h"
 

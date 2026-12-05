@@ -181,3 +181,25 @@ moment something breaks. Each entry: what we saw, why, and the rule that prevent
   both PDFs for "Press", "Hover" and "Click".
 - **Rule:** a page printed from an interactive page must be read as paper. Search the PDF for words that need a
   mouse, and look at every picture in it.
+
+### 5 Dec 2026 · OrderBook · A folder called `ob`
+- **Saw:** the owner could not tell what `include/ob` was ("sounds like obj") and was rightly angry: he had asked from
+  the start for names a person can read. The same habit had left `f`, `ioc`, `check` and `log` in the code.
+- **Why:** I shortened the project's name to save typing, in the one place a learner types it most. Nobody had read
+  the names as a stranger would.
+- **Fix:** version 2. `ob` is `orderbook` everywhere: folder, namespace, build names. `f` is `fields`, `ioc` is
+  `immediate_or_cancel`, `Exchange::check` is `validate`, `log` is `write_log`. A leftover search over every file
+  and inside both PDFs is part of the release.
+- **Rule:** a name is spelled out. An abbreviation is allowed only when it is the word people already say aloud
+  (GBP, id). Read every name as someone who has never seen the project, before the owner has to.
+
+### 5 Dec 2026 · OrderBook · The course would have stopped its own learner at file 8
+- **Saw:** walking the course in an empty folder, the checker refused `order_book.cpp`: "the test would not build
+  against your code ... orderbook/exchange.h: No such file". The code was right. Version 1 had this fault too.
+- **Why:** `test_order_book.cpp` included `support.h`, and `support.h` included `exchange.h` for the audit, a file
+  the learner does not write until Session 2. I had only ever run the checker on the finished folder, where every
+  file exists.
+- **Fix:** the audit moved to `tests/audit.h`; `support.h` needs only commands and events. `check_journey.py` now
+  walks the whole course in an empty folder, file by file, and fails if any stage does not build, test and pass.
+- **Rule:** test a course the way it is taken: from nothing, one file at a time. A check that passes on the finished
+  thing proves nothing about the half-finished one. Run `python3 check_journey.py` after any change.

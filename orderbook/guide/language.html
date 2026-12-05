@@ -207,7 +207,7 @@ try
 }
 catch (const std::exception&amp; error)     // catch by const reference
 {
-    orderbook::log(orderbook::LogLevel::Error, error.what());
+    orderbook::write_log(orderbook::LogLevel::Error, error.what());
     return EXIT_FAILURE;
 }</pre>
 <p>A thrown exception leaves each function on the way up, running the destructors of everything local as it goes, until a <code>catch</code> takes it. That is why resources owned by objects are safe. The engine throws in three places, all in <code>journal.cpp</code>, and catches in one, <code>main</code>.</p>
@@ -217,7 +217,7 @@ catch (const std::exception&amp; error)     // catch by const reference
 <ul>
   <li>A header is pasted into every source file that includes it. So a header holds declarations, and definitions only of things marked <code>inline</code> or <code>constexpr</code>, templates, and functions written inside a class.</li>
   <li>Every function and variable must be defined exactly once across the whole program. Define an ordinary function in a header that two source files include, and the linker reports a duplicate.</li>
-  <li><code>#pragma once</code> at the top stops a header being pasted twice into the same file.</li>
+  <li><code>#pragma once</code> at the top stops a header being pasted twice into the same file. Older code does the same with an include guard: <code>#ifndef</code>, <code>#define</code>, the file, <code>#endif</code>. Session 0, step 2, shows both.</li>
   <li><code>namespace orderbook { … }</code> puts names inside <code>orderbook::</code>. An unnamed <code>namespace { … }</code> in a source file makes what is inside it invisible to every other file: the way to write a private helper.</li>
   <li>Include what you use, in every file, and do not rely on some other header having included it for you.</li>
 </ul>
@@ -226,7 +226,7 @@ catch (const std::exception&amp; error)     // catch by const reference
 <pre class="cpp">auto best = makers.begin();                    // auto: let the compiler write the type
 const auto&amp; [price, level] = *best;            // structured binding: name the parts
 
-if (const auto checked = check(order); !checked)   // declare, then test; `checked` lives only in the if
+if (const auto valid = validate(order); !valid)   // declare, then test; `valid` lives only in the if
 {
 }
 

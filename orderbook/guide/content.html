@@ -29,9 +29,9 @@
 <h3>How to use this guide</h3>
 <ol class="steps-ol">
   <li><b>Read the market section.</b> You cannot write an order book well without knowing what the words mean. <span class="screen">There is a small live book to try them on.</span><span class="paper">The HTML guide has a small live book to try them on; here you see it in pictures.</span></li>
-  <li><b>Do Session 0.</b> Build the finished engine by hand with <code>clang++</code>, one command at a time, so that nothing about compiling and linking is a mystery when you start typing.</li>
+  <li><b>Do Session 0.</b> Eleven short steps at the keyboard: build the finished engine by hand with <code>clang++</code>, write a Makefile, drive CMake, start your own build file, use the debugger. Nothing about compiling and linking is a mystery when you start typing, in this project or in one you have just cloned.</li>
   <li><b>Read the design.</b> One page on how the parts fit, so each file has somewhere to go in your head.</li>
-  <li><b>Write the 23 files in order.</b> <span class="screen">Each opens into a walkthrough: notes on the left, the code on the right, and each note lights up the lines it is about.</span><span class="paper">Each comes with its notes, then the full listing; the notes say which lines they are about.</span> Type the code into your own folder, replace my comments with your own, and run <code>python3 check.py</code>.</li>
+  <li><b>Write the 24 files in order:</b> the build file, then 23 of C++. <span class="screen">Each opens into a walkthrough: notes on the left, the code on the right, and each note lights up the lines it is about.</span><span class="paper">Each comes with its notes, then the full listing; the notes say which lines they are about.</span> Type the code into your own folder, replace my comments with your own, and run <code>python3 check.py</code>.</li>
   <li><b>Send me each file.</b> I check it against the reference and explain anything you ask.</li>
   <li><b>Rebuild it from memory.</b> In the HTML guide, switch on Exam mode (bottom left), which hides every listing, and write it again. The checker is the examiner.</li>
 </ol>
@@ -136,13 +136,14 @@
 </svg>
 </figure>
 
-<h3>The three sessions</h3>
+<h3>The sessions</h3>
 <table>
   <tr><th>Session</th><th>What you write</th><th class="num">Files</th><th class="num">Lines</th><th class="num">Of code</th><th>What runs at the end</th></tr>
+  <tr><td><b>0</b></td><td>The build file, <code>CMakeLists.txt</code>: started here, and grown with every source file</td><td class="num">1</td><td class="num">{{build_lines}}</td><td class="num"></td><td>A build that accepts your file, with nothing in it yet</td></tr>
   <tr><td><b>1</b></td><td>Types, the order, the price level, the order book, matching</td><td class="num">{{files 1}}</td><td class="num">{{lines 1}}</td><td class="num">{{code_lines 1}}</td><td>25 tests: a matching engine for one stock</td></tr>
   <tr><td><b>2</b></td><td>Balances, accounts, the pre-trade checks, settlement</td><td class="num">{{files 2}}</td><td class="num">{{lines 2}}</td><td class="num">{{code_lines 2}}</td><td>62 tests: an exchange whose books always balance</td></tr>
   <tr><td><b>3</b></td><td>The text protocol, the journal, replay, logging, <code>main</code></td><td class="num">{{files 3}}</td><td class="num">{{lines 3}}</td><td class="num">{{code_lines 3}}</td><td>78 tests and a program you can type into</td></tr>
-  <tr><td></td><td><b>Total</b></td><td class="num"><b>{{files total}}</b></td><td class="num"><b>{{lines total}}</b></td><td class="num"><b>{{code_lines total}}</b></td><td></td></tr>
+  <tr><td></td><td><b>Total, C++</b></td><td class="num"><b>{{files total}}</b></td><td class="num"><b>{{lines total}}</b></td><td class="num"><b>{{code_lines total}}</b></td><td></td></tr>
 </table>
 <p>"Of code" leaves out blank lines and lines that are only a comment. About a third of those lines are a lone <code>{</code> or <code>}</code>, because the house layout puts braces on their own lines; the code with something to say is about 1,080 lines. You type the code and write your own comments in place of mine.</p>
 <p>The tests ({{test_lines}} lines in {{test_files}} files) are written for you to read. Whether you also type them is up to you.</p>
@@ -150,29 +151,36 @@
 <h3>Two folders, two windows</h3>
 <p>The finished exchange is in <code>reference/</code>. Yours starts as an empty folder beside it. Open each in its own VS Code window, side by side: read on the left, write on the right.</p>
 <div class="term-out">orderbook/
-├── reference/            <i>the finished code: open this in one VS Code window</i>
+├── reference/              <i>the finished code: open this in one VS Code window</i>
+│   ├── CMakeLists.txt      <i>the build file</i>
+│   ├── include/orderbook/  <i>13 headers</i>
+│   ├── src/                <i>10 source files</i>
+│   ├── tests/              <i>the tests, written to be read</i>
+│   └── bench/              <i>the benchmark</i>
+├── mine/                   <i>yours: you make it, and write the 24 files in it</i>
 │   ├── CMakeLists.txt
-│   ├── include/orderbook/       <i>13 headers</i>
-│   ├── src/              <i>10 source files</i>
-│   ├── tests/            <i>the tests, written to be read</i>
-│   └── bench/
-├── mine/                 <i>yours: you make it, and everything in it</i>
 │   ├── include/orderbook/
-│   └── src/
-├── check.py              <i>checks mine/ against the reference tests</i>
+│   ├── src/
+│   └── tests/   bench/     <i>copied from the reference, to read and to build against</i>
+├── check.py                <i>checks mine/, file by file</i>
 ├── guide/   drills/   attacks/   platform/</div>
 <div class="term-out"><b>$ cd orderbook</b>
-<b>$ code reference</b>                      <i>window one: the finished code</i>
-<b>$ mkdir -p mine/include/orderbook mine/src</b>   <i>your folder, and the two folders inside it</i>
-<b>$ code mine</b>                           <i>window two: yours</i></div>
-<p>Your folder has the same shape as the reference: headers in <code>include/orderbook/</code>, source files in <code>src/</code>, the same file names. You make every folder and every file. The checker never writes inside it.</p>
+<b>$ code reference</b>                              <i>window one: the finished code</i>
+<b>$ mkdir -p mine/include/orderbook mine/src</b>    <i>your folder, and the two folders inside it</i>
+<b>$ cp -R reference/tests reference/bench mine/</b> <i>the tests and the benchmark</i>
+<b>$ cp reference/.clang-format mine/</b>            <i>the layout rules</i>
+<b>$ code mine</b>                                   <i>window two: yours</i></div>
+<p>Your folder has the same shape as the reference: the build file at the top, headers in <code>include/orderbook/</code>, source files in <code>src/</code>, the same file names. You write the build file and every file of C++. The tests and the benchmark are copied in, for you to read and for your build to compile; whether you also type them is up to you. The checker never writes inside your folder.</p>
+<p><b>Why <code>include/orderbook/</code> and not just <code>include/</code>?</b> So that every include says whose header it is: <code>#include "orderbook/order.h"</code>. The compiler is given the folder <code>include</code>, and the project's name is part of the path. A program that uses several libraries would otherwise have no way to tell this <code>order.h</code> from another library's, and whichever folder came first would win. It is the convention you will find in nearly every C++ library you clone.</p>
 <p>So that VS Code understands your code as you type (finds <code>orderbook/order.h</code>, uses C++23, lays the code out on save), make one settings file in your folder, <code>mine/.vscode/settings.json</code>:</p>
 <pre class="json">{
     "C_Cpp.default.cppStandard": "c++23",
-    "C_Cpp.default.includePath": ["${workspaceFolder}/include"],
-    "C_Cpp.clang_format_style": "file:${workspaceFolder}/../reference/.clang-format",
+    "C_Cpp.default.includePath": ["${workspaceFolder}/include", "${workspaceFolder}/tests"],
+    "C_Cpp.clang_format_style": "file",
     "editor.formatOnSave": true,
-    "editor.rulers": [100]
+    "editor.rulers": [100],
+    "files.insertFinalNewline": true,
+    "cmake.generator": "Ninja"
 }</pre>
 <p>It needs Microsoft's C/C++ extension for VS Code. The reference has the same file already.</p>
 
@@ -180,20 +188,24 @@
 <ol class="steps-ol">
   <li><b>Open its walkthrough.</b> Read the notes with the code beside them until you could explain each part.</li>
   <li><b>Type it in your window.</b> Same file name, same place as in the reference. Your own comments in place of mine.</li>
-  <li><b>Run the checker.</b> <code>python3 check.py</code> compiles your file with every warning switched on, runs the reference tests against your code when there is something to test, and says what to write next.</li>
+  <li><b>Add it to your build file</b>, if it is a source file, and build: <code>cmake --build build</code>. The walkthrough says what to add.</li>
+  <li><b>Run the checker.</b> <code>python3 check.py</code> compiles your file with every warning switched on, runs the reference tests against your code when there is something to test, checks your build file is in step, and says what to write next.</li>
   <li><b>Send it to me</b> with your comments and questions. I check it for errors and explain the design: the choice made, the alternatives, what each would cost.</li>
 </ol>
 <div class="term-out"><b>$ python3 check.py</b>
-<b>OrderBook();</b>  4 of 23 files  ▰▰▰▰▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱  6 checks passing
+<b>OrderBook();</b>  5 of 24 files  ▰▰▰▰▰▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱  11 checks passing
+
+<b>Session 0 · the build file</b>
+  <span class="up">✓</span> CMakeLists.txt     5 of 5 build checks pass · 55 lines
 
 <b>Session 1 · the order book</b>
-  <span class="up">✓</span> types.h          95 lines
-  <span class="up">✓</span> order.h          41 lines
-  <span class="up">✓</span> price_level.h    47 lines
-  <span class="up">✓</span> price_level.cpp    6 of 6 tests pass (test_price_level.cpp) · 68 lines
-  <b>→ command.h        write this next: what the outside world can ask</b>
-<i>  · event.h          what the exchange reports back
-  · order_book.h     three containers and their jobs
+  <span class="up">✓</span> types.h            {{linecount reference/include/orderbook/types.h}} lines
+  <span class="up">✓</span> order.h            {{linecount reference/include/orderbook/order.h}} lines
+  <span class="up">✓</span> price_level.h      {{linecount reference/include/orderbook/price_level.h}} lines
+  <span class="up">✓</span> price_level.cpp    6 of 6 tests pass (test_price_level.cpp) · {{linecount reference/src/price_level.cpp}} lines
+  <b>→ command.h          write this next: what the outside world can ask</b>
+<i>  · event.h            what the exchange reports back
+  · order_book.h       three containers and their jobs
   · order_book.cpp     matching</i>
 
 Next: write mine/include/orderbook/command.h</div>
@@ -201,17 +213,32 @@ Next: write mine/include/orderbook/command.h</div>
 
 <h3>After session 3</h3>
 <div class="cols">
-  <div class="card"><span class="n">THE EXAM</span><h4>Rebuild from memory</h4><p>Exam mode in the HTML guide hides every listing. Start again in a new empty folder, <code>again/</code>, and run <code>python3 check.py again</code>. You are done when the checker shows 23 of 23.</p></div>
+  <div class="card"><span class="n">THE EXAM</span><h4>Rebuild from memory</h4><p>Exam mode in the HTML guide hides every listing. Start again in a new empty folder, <code>again/</code>, and run <code>python3 check.py again</code>. You are done when the checker shows 24 of 24.</p></div>
   <div class="card"><span class="n">SESSION 4</span><h4>Harden it</h4><p>I attacked the finished engine. One bug was fixed; five weaknesses were left in on purpose. You design and write each defence, then I attack your version. See the attack report.</p></div>
   <div class="card"><span class="n">THEN</span><h4>Extend it</h4><p>Bots in C++, an interface other programs can call, threads, a faster book. Each challenge says what it teaches.</p></div>
 </div>
 </section>
 
 <section id="tools"><h2>Session 0: from text to a running program</h2>
-<p class="lede">Before writing any C++, build the finished engine by hand, one command at a time. Nothing after this will be magic.</p>
+<p class="lede">Before writing any C++, build the finished engine by hand, one command at a time. Then write the two files that do it for you: a Makefile, and the build file you will keep. Nothing after this will be magic, in your project or in anyone else's.</p>
+<p>Eleven short steps. Each one is something you type and watch happen.</p>
+<table>
+  <tr><th class="num">Step</th><th>What you do</th><th>What you can do afterwards</th></tr>
+  <tr><td class="num">1</td><td>Install the tools, and check they work</td><td>Know what each tool is for</td></tr>
+  <tr><td class="num">2</td><td>Read a header and a source file, and every line that starts with <code>#</code></td><td>Say what <code>#include</code>, <code>#pragma once</code> and <code>#ifndef</code> do</td></tr>
+  <tr><td class="num">3</td><td>Compile one file with <code>clang++</code> and look inside the result</td><td>Read a compiler command, flag by flag</td></tr>
+  <tr><td class="num">4</td><td>Link the program by hand; make a library</td><td>Say what the linker does, and what a library is</td></tr>
+  <tr><td class="num">5</td><td>Cause an error at compile time, at link time and at run time</td><td>Tell the three apart at a glance, and say what <code>const</code> and <code>constexpr</code> have to do with them</td></tr>
+  <tr><td class="num">6</td><td>Write a Makefile</td><td>Read any Makefile</td></tr>
+  <tr><td class="num">7</td><td>Build the same thing with CMake</td><td>Drive CMake: configure, build, test, debug build, checked build</td></tr>
+  <tr><td class="num">8</td><td>Start your own build file</td><td>Write <code>CMakeLists.txt</code> yourself, and grow it file by file</td></tr>
+  <tr><td class="num">9</td><td>Stop a running program in the debugger</td><td>Look inside a program while it runs</td></tr>
+  <tr><td class="num">10</td><td>Lay the code out with one command</td><td>Never argue about layout</td></tr>
+  <tr><td class="num">11</td><td>Read the field guide to other people's projects</td><td>Clone a C++ project you have never seen, build it, and change it</td></tr>
+</table>
 
-<h3>What you need</h3>
-<p>Your Mac's compiler is Apple Clang, which comes with the Xcode command line tools. Check it, and install three more things with Homebrew:</p>
+<h3 id="tools-1">Step 1 · What you need</h3>
+<p>Your Mac's compiler is Apple Clang, which comes with the Xcode command line tools. Check it, and install four more things with Homebrew:</p>
 <div class="term-out"><b>$ clang++ --version</b>
 <i>Apple clang version 16 or newer is what you want. If the command is missing or older:</i>
 <b>$ xcode-select --install</b>
@@ -220,21 +247,55 @@ Next: write mine/include/orderbook/command.h</div>
 <table class="term">
   <tr><th>Tool</th><th>What it is for</th></tr>
   <tr><td><b>clang++</b></td><td>The compiler. Turns C++ into machine code, and calls the linker.</td></tr>
-  <tr><td><b>cmake</b></td><td>Reads a description of the project and writes out the compiler commands, so you do not type them every time.</td></tr>
-  <tr><td><b>ninja</b></td><td>Runs those commands, only the ones whose files changed, several at once.</td></tr>
+  <tr><td><b>make</b></td><td>Runs the compiler commands written in a Makefile, and only the ones whose files changed. Already on your Mac.</td></tr>
+  <tr><td><b>cmake</b></td><td>Reads a description of the project and writes out the compiler commands, so nobody types them or keeps a Makefile by hand.</td></tr>
+  <tr><td><b>ninja</b></td><td>Does make's job for the commands CMake writes: runs only the ones that are out of date, several at once.</td></tr>
   <tr><td><b>catch2</b></td><td>The test framework: a library the tests link against.</td></tr>
   <tr><td><b>clang-format</b></td><td>Lays code out by a fixed set of rules, so layout is never a matter of opinion.</td></tr>
+  <tr><td><b>lldb</b></td><td>The debugger: stops a running program at a line and lets you look. Comes with the compiler.</td></tr>
 </table>
+<p><b>Optional: check your machine before you trust it.</b> Copy the finished code to a new folder and run the checker on the copy. If your tools are right, every line is green. If they are not, you find out now and not halfway through your third file.</p>
+<div class="term-out"><b>$ cd orderbook</b>
+<b>$ cp -R reference sanitycheck</b>
+<b>$ python3 check.py sanitycheck</b>
+<b>OrderBook();</b>  24 of 24 files  ▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰  88 checks passing
+<i>…</i>
+<span class="up">All of it works.</span>
+<b>$ rm -rf sanitycheck</b>                 <i>it has done its job</i></div>
+<p>The first run takes about a minute, because it compiles everything and builds the whole project with CMake.</p>
 
-<h3>Two kinds of file</h3>
+<h3 id="tools-2">Step 2 · Two kinds of file, and the lines that start with #</h3>
 <p>C++ splits each piece of a program in two.</p>
 <div class="cols">
   <div class="card"><h4>A header: <code>price_level.h</code></h4><p>Says <b>what exists</b>: the class, its functions' names and types. Other files <code>#include</code> it to learn how to use the class. It is never compiled on its own.</p></div>
   <div class="card"><h4>A source file: <code>price_level.cpp</code></h4><p>Says <b>how it works</b>: the bodies of those functions. It is compiled once, by itself, into machine code.</p></div>
 </div>
 <p>The split exists because the compiler handles one source file at a time and knows nothing about the others. A header is how one file tells the compiler about things that live in another.</p>
+<p>A line that starts with <code>#</code> is not C++. It is an instruction to the <b>preprocessor</b>, a small text-editing program that runs over the file before the compiler sees it. There are only a few, and you will meet all of them in other people's code.</p>
+<table class="term">
+  <tr><th>Line</th><th>What the preprocessor does</th></tr>
+  <tr><td><code>#include "orderbook/order.h"</code></td><td>Replaces this line with the whole text of that file. Quotes mean one of this project's own headers, found in the folders given to the compiler with <code>-I</code>.</td></tr>
+  <tr><td><code>#include &lt;vector&gt;</code></td><td>The same paste. Angle brackets mean a header that came with the compiler or with an installed library.</td></tr>
+  <tr><td><code>#pragma once</code></td><td>"If this file has already been pasted into the source file being compiled, skip it." The first line of every header in this project.</td></tr>
+  <tr><td><code>#ifndef ORDERBOOK_ORDER_H</code><br><code>#define ORDERBOOK_ORDER_H</code><br>…<br><code>#endif</code></td><td>The older way to say <code>#pragma once</code>, called an <b>include guard</b>. "If this name is not defined yet, define it and keep everything down to <code>#endif</code>." The second time round the name exists, so the whole file is skipped. Most code written before about 2010 uses it.</td></tr>
+  <tr><td><code>#define MAX_ORDERS 1000</code></td><td>From here on, replaces the word <code>MAX_ORDERS</code> with <code>1000</code>, as text, knowing nothing about types or scope. That is why this project uses <code>inline constexpr</code> constants and has no <code>#define</code> at all.</td></tr>
+  <tr><td><code>#ifdef __APPLE__</code><br>…<br><code>#else</code><br>…<br><code>#endif</code></td><td>Keeps one block of text or the other, depending on whether a name is defined. This is how one file holds code for the Mac and code for Linux. The compiler never sees the half that was dropped.</td></tr>
+</table>
+<p>Why a header needs the guard at all:</p>
+<pre class="cpp">// exchange.cpp
+#include "orderbook/order.h"     // pastes order.h, which pastes types.h
+#include "orderbook/command.h"   // pastes command.h, which pastes types.h again
 
-<h3>The four steps</h3>
+// Without #pragma once in types.h, the compiler would now be reading
+// "enum class Side { Buy, Sell };" for the second time, and that is an error:
+// a type may be defined once in a source file.</pre>
+<p>See it happen. <code>-E</code> stops after the preprocessor and prints what the compiler would have been given. Inside the <code>reference</code> folder:</p>
+<div class="term-out"><b>$ wc -l src/price_level.cpp</b>
+      {{linecount reference/src/price_level.cpp}} src/price_level.cpp
+<b>$ clang++ -std=c++23 -Iinclude -E src/price_level.cpp | wc -l</b>
+<i>Many thousands. A few dozen lines of yours, and the rest is the standard headers pasted in.</i></div>
+
+<h3 id="tools-3">Step 3 · Compile one file</h3>
 <figure>
 <svg viewBox="0 0 1100 170" role="img" aria-label="Source files are preprocessed and compiled to object files, which are linked into a program">
   <g font-family="Graphik,Inter,Helvetica Neue,sans-serif" fill="#fff" font-size="14">
@@ -250,14 +311,12 @@ Next: write mine/include/orderbook/command.h</div>
 <figcaption>Each source file is compiled alone. The linker joins the results.</figcaption>
 </figure>
 <ol class="steps-ol">
-  <li><b>Preprocess.</b> Every <code>#include</code> line is replaced by the whole text of the file it names. The 68 lines of <code>price_level.cpp</code> become several thousand once the standard headers are pasted in. That is the text the compiler really sees.</li>
+  <li><b>Preprocess.</b> Every <code>#include</code> line is replaced by the text of the file it names, as you just saw.</li>
   <li><b>Compile.</b> That text is checked and turned into machine code for your processor. This is where almost all errors appear: a misspelt name, a wrong type, a missing semicolon.</li>
   <li><b>An object file comes out.</b> <code>price_level.o</code> holds the machine code for the functions defined in that source file, and a list of names it uses but does not define. It cannot run.</li>
-  <li><b>Link.</b> The linker takes every object file, matches each name one file uses to the file that defines it, and writes one program. If a name is used and nobody defines it, you get an "undefined symbol" error. That error always comes from the linker, never the compiler, and it always means a <code>.cpp</code> file is missing from the command or a function was declared and never written.</li>
+  <li><b>Link.</b> The linker takes every object file, matches each name one file uses to the file that defines it, and writes one program.</li>
 </ol>
-
-<h3>Do it by hand</h3>
-<p>In a terminal, inside the <code>reference</code> folder. First, one file:</p>
+<p>Still inside the <code>reference</code> folder. First, one file:</p>
 <div class="term-out"><b>$ mkdir by-hand</b>
 <b>$ clang++ -std=c++23 -Wall -Wextra -Werror -Iinclude -c src/price_level.cpp -o by-hand/price_level.o</b></div>
 <table class="term">
@@ -265,7 +324,7 @@ Next: write mine/include/orderbook/command.h</div>
   <tr><td><code>-std=c++23</code></td><td>Which version of the language. We need 23 for <code>std::expected</code>.</td></tr>
   <tr><td><code>-Wall -Wextra</code></td><td>Switch on the warnings: code that is legal but probably a mistake.</td></tr>
   <tr><td><code>-Werror</code></td><td>Treat every warning as an error. The build fails until it is fixed.</td></tr>
-  <tr><td><code>-Iinclude</code></td><td>Where to look for headers. It is why the code can say <code>#include "orderbook/order.h"</code>.</td></tr>
+  <tr><td><code>-Iinclude</code></td><td>Where to look for headers. It is why the code can say <code>#include "orderbook/order.h"</code>: the compiler looks for <code>include/orderbook/order.h</code>.</td></tr>
   <tr><td><code>-c</code></td><td>Compile only; do not link. Without it the compiler would try to make a whole program from one file.</td></tr>
   <tr><td><code>-o …</code></td><td>Where to write the output.</td></tr>
 </table>
@@ -276,7 +335,21 @@ Next: write mine/include/orderbook/command.h</div>
 00000000000000d0 T orderbook::PriceLevel::fill(orderbook::Order&amp;, unsigned int)
                  U ___assert_rtn</div>
 <p><b>T</b> means "defined here": the three functions you will write. <b>U</b> means "used here, defined somewhere else". Note the function names carry their parameter types: that is how two functions with the same name and different parameters can exist.</p>
-<p>Now the other nine source files, the same way:</p>
+<p>The rest of the flags you will meet. None of them is needed yet; come back to this table when a command in somebody's build puzzles you.</p>
+<table class="term">
+  <tr><th>Flag</th><th>Meaning</th></tr>
+  <tr><td><code>-O0</code> <code>-O1</code> <code>-O2</code> <code>-O3</code></td><td>How hard the compiler works to make the code fast. <code>-O0</code> does nothing clever and compiles quickest: right for debugging. <code>-O2</code> is what software ships with. The benchmark is meaningless below <code>-O2</code>.</td></tr>
+  <tr><td><code>-g</code></td><td>Keep the map from machine code back to your lines and names. The debugger and the checkers need it to tell you <i>where</i>.</td></tr>
+  <tr><td><code>-DNDEBUG</code></td><td><code>-D</code> defines a name, as <code>#define</code> would. This particular name switches every <code>assert</code> off. A release build passes it.</td></tr>
+  <tr><td><code>-fsanitize=address,undefined</code></td><td>Build in two checkers that watch the running program: one for memory misuse, one for arithmetic the language does not define. Step 5 uses them.</td></tr>
+  <tr><td><code>-L/some/folder</code> <code>-lCatch2</code></td><td>For the linker. <code>-L</code>: also look for libraries in this folder. <code>-l</code>: link the library called <code>libCatch2</code>.</td></tr>
+  <tr><td><code>-E</code></td><td>Stop after the preprocessor and print the text.</td></tr>
+  <tr><td><code>-fsyntax-only</code></td><td>Check the file and write nothing. The checker compiles each of your headers this way.</td></tr>
+  <tr><td><code>-MMD</code></td><td>While compiling, also write a small file listing every header this source file included. Step 6 needs it.</td></tr>
+</table>
+
+<h3 id="tools-4">Step 4 · Link it by hand</h3>
+<p>Compile the other nine source files, the same way:</p>
 <div class="term-out"><b>$ for f in order_book balance account exchange protocol journal engine log main; do
     clang++ -std=c++23 -Wall -Wextra -Werror -Iinclude -c src/$f.cpp -o by-hand/$f.o
   done</b></div>
@@ -299,39 +372,287 @@ ACCEPTED 1 1 PEN BUY 10 10.00
 BOOK PEN LAST - VOLUME 0 BIDS 10.00x10 ASKS
 <i>(Ctrl-D ends the input and the program exits.)</i></div>
 <p>That is the exchange, built with eleven commands.</p>
-
-<h3>What we link, and why</h3>
+<h4>What we link, and why</h4>
 <table>
   <tr><th>Target</th><th>Made from</th><th>Why it is separate</th></tr>
   <tr><td><b>liborderbook_engine.a</b></td><td>The nine object files that are not <code>main</code></td><td>A <b>static library</b>: object files bundled into one archive. The engine as a reusable piece.</td></tr>
-  <tr><td><b>orderbook</b></td><td><code>main.o</code> + <code>liborderbook_engine.a</code></td><td>The program. Only this has a <code>main</code>.</td></tr>
-  <tr><td><b>orderbook_tests</b></td><td>The test files + <code>liborderbook_engine.a</code> + Catch2</td><td>A different program with a different <code>main</code> (Catch2 supplies it) that calls the same engine code.</td></tr>
-  <tr><td><b>orderbook_bench</b></td><td><code>bench.o</code> + <code>liborderbook_engine.a</code></td><td>A third program, for timing.</td></tr>
+  <tr><td><b>orderbook</b></td><td><code>main.o</code> + the library</td><td>The program. Only this has a <code>main</code>.</td></tr>
+  <tr><td><b>orderbook_tests</b></td><td>The test files + the library + Catch2</td><td>A different program with a different <code>main</code> (Catch2 supplies it) that calls the same engine code.</td></tr>
+  <tr><td><b>orderbook_bench</b></td><td><code>bench.o</code> + the library</td><td>A third program, for timing.</td></tr>
 </table>
 <p>A program can have only one <code>main</code>. That is the whole reason the engine is a library: three programs need the same code, and each brings its own <code>main</code>. You can make the archive by hand too:</p>
 <div class="term-out"><b>$ ar rcs by-hand/liborderbook_engine.a by-hand/{price_level,order_book,balance,account,exchange,protocol,journal,engine,log}.o</b>
 <b>$ clang++ by-hand/main.o by-hand/liborderbook_engine.a -o by-hand/orderbook</b></div>
+<h4>Two kinds of library</h4>
+<div class="cols">
+  <div class="card"><h4>Static: <code>.a</code></h4><p>An archive of object files. The linker copies the parts you use <b>into your program</b>. The program then needs nothing else to run. This engine is one.</p></div>
+  <div class="card"><h4>Dynamic: <code>.dylib</code></h4><p>(<code>.so</code> on Linux, <code>.dll</code> on Windows.) Stays a separate file. Your program only records its name, and the system loads it <b>when the program starts</b>. Many programs share one copy. The C++ standard library on your Mac is one.</p></div>
+</div>
+<div class="term-out"><b>$ otool -L by-hand/orderbook</b>          <i>which dynamic libraries does this program load when it starts?</i>
+by-hand/orderbook:
+	/usr/lib/libc++.1.dylib …
+	/usr/lib/libSystem.B.dylib …</div>
+<p>Two: the C++ standard library and the system library. Nothing of yours, because your engine was copied in. A third kind has no file at all: a <b>header-only</b> library is nothing but headers, and "installing" it means putting them where <code>-I</code> can find them.</p>
 
-<h3>The same thing, written down once: CMake</h3>
-<p><code>CMakeLists.txt</code> describes those targets. CMake turns the description into the commands you just typed, and Ninja runs only the ones that are out of date.</p>
-<p>Still inside <code>reference</code>:</p>
-<div class="term-out"><b>$ cmake -S . -B build -G Ninja</b>      <i>read CMakeLists.txt, write the build into build/</i>
-<b>$ cmake --build build</b>               <i>compile and link whatever has changed</i>
-<b>$ build/orderbook_tests</b>                    <i>run the tests</i>
+<h3 id="tools-5">Step 5 · Three moments an error can happen</h3>
+<p class="lede">Every error you will ever see arrives at one of three moments. The first thing to read in an error message is which.</p>
+<table>
+  <tr><th>Moment</th><th>Who reports it</th><th>What it looks like</th><th>What it means</th></tr>
+  <tr><td><b>Compile time</b></td><td>The compiler, on one source file</td><td><samp>order_book.cpp:59:16: error: …</samp> A file, a line, a column.</td><td>The text is not valid C++, or breaks a promise the types make. No program exists yet.</td></tr>
+  <tr><td><b>Link time</b></td><td>The linker, on all the object files</td><td><samp>Undefined symbols …</samp> or <samp>duplicate symbol …</samp>, ending <samp>ld: …</samp>. A function's name, and no line number.</td><td>Every file was fine alone; together, a name is defined nowhere, or twice.</td></tr>
+  <tr><td><b>Run time</b></td><td>The program itself, a checker, a test, or nobody</td><td>A crash, an <samp>Assertion failed</samp>, a checker's report, a failing test, or a wrong number that looks right.</td><td>The program was built, and does the wrong thing while it runs.</td></tr>
+</table>
+<p>The moments get worse in that order. A compile error costs you seconds and can never reach anyone else. A run-time error can sit unseen for a year and then lose somebody's money. So the craft of C++ is largely this: <b>arrange the code so that mistakes are caught at the earliest moment possible</b>. Most of the choices in this engine are that one idea.</p>
+<p>Make each kind happen once, in a scratch file, <code>by-hand/moment.cpp</code>, changed as you go. Still inside <code>reference</code>.</p>
+<h4>Compile time</h4>
+<pre class="cpp">#include "orderbook/types.h"
+
+int main()
+{
+    const orderbook::Price limit = 1010;
+    limit = 1020;
+}</pre>
+<div class="term-out"><b>$ clang++ -std=c++23 -Iinclude by-hand/moment.cpp -o by-hand/moment</b>
+by-hand/moment.cpp:6:11: error: cannot assign to variable 'limit' with const-qualified type 'const orderbook::Price' …
+    6 |     limit = 1020;
+      |     ~~~~~ ^
+by-hand/moment.cpp:5:28: note: variable 'limit' declared const here</div>
+<p>File, line, column, and a note pointing at the promise that was broken. No program was written.</p>
+<h4>Link time</h4>
+<p>You have made this one already: <code>clang++ by-hand/main.o -o by-hand/orderbook</code> in step 4. Every file compiled; a function that was promised in a header was not among the object files. Its two forms:</p>
+<table class="term said">
+  <tr><th>The linker says</th><th>It always means</th></tr>
+  <tr><td><samp>Undefined symbols</samp> … <samp>symbol(s) not found</samp></td><td>Declared and used, defined nowhere: a <code>.cpp</code> file or a library is missing from the link command, or a function was declared in a header and its body never written.</td></tr>
+  <tr><td><samp>duplicate symbol</samp></td><td>Defined twice: usually a function or a variable with a body in a header, without <code>inline</code>, included by two source files. Each object file then carries its own copy, and the linker will not choose.</td></tr>
+</table>
+<h4>Run time</h4>
+<pre class="cpp">#include &lt;cstdint&gt;
+#include &lt;iostream&gt;
+#include &lt;limits&gt;
+
+int main()
+{
+    std::int64_t balance = std::numeric_limits&lt;std::int64_t&gt;::max();
+    balance += 1;
+    std::cout &lt;&lt; balance &lt;&lt; '\n';
+}</pre>
+<div class="term-out"><b>$ clang++ -std=c++23 by-hand/moment.cpp -o by-hand/moment &amp;&amp; by-hand/moment</b>
+-9223372036854775808</div>
+<p>It compiled, it linked, it ran, it printed a number, and it exited with success. The largest balance there can be, plus a penny, came out as the largest debt there can be. Nothing said so. This is the worst kind of error, and it is exactly the bug the attack report found in this engine's first draft. Now build the same file with the two checkers:</p>
+<div class="term-out"><b>$ clang++ -std=c++23 -g -fsanitize=address,undefined by-hand/moment.cpp -o by-hand/moment &amp;&amp; by-hand/moment</b>
+by-hand/moment.cpp:8:13: runtime error: signed integer overflow: 9223372036854775807 + 1 cannot be represented in type …</div>
+<p>Still a run-time error, but now it has a file and a line and cannot be missed. The same goes for <code>assert</code>: a line of code that stops the program the moment something that must be true is not.</p>
+<div class="term-out">Assertion failed: (order.level == nullptr &amp;&amp; "order is already in a queue"), function push_back, file price_level.cpp, line {{lineof reference/src/price_level.cpp|assert(order.level == nullptr}}.</div>
+<h4>Where <code>const</code> and <code>constexpr</code> come in</h4>
+<p>Both are ways of moving an error from run time to compile time. They answer different questions.</p>
+<div class="cols">
+  <div class="card"><h4><code>const</code>: will this change?</h4><p>"Once set, this is not modified." The value may only be known while the program runs: <code>const Quantity traded = std::min(remaining, maker.remaining);</code>. The promise is <b>checked at compile time</b>: any line that tries to modify it does not compile, as you just saw. It costs nothing while the program runs. On a member function, <code>const</code> promises that calling it leaves the object unchanged, so it can be called on an object you are only allowed to read.</p></div>
+  <div class="card"><h4><code>constexpr</code>: when is this known?</h4><p>"This value can be worked out <b>by the compiler</b>, before the program exists": the engine's limits, such as <code>max_quantity</code>, are written this way. A <code>constexpr</code> function is one the compiler is allowed to run itself when its inputs are known: <code>currency.minor_units()</code> can become the plain number 100 before the program exists. Every <code>constexpr</code> value is also <code>const</code>.</p></div>
+</div>
+<p>What <code>constexpr</code> buys is that the compiler does the arithmetic, and the compiler refuses arithmetic that goes wrong. The overflow that ran silently a moment ago:</p>
+<pre class="cpp">constexpr std::int64_t most = std::numeric_limits&lt;std::int64_t&gt;::max();
+constexpr std::int64_t more = most + 1;</pre>
+<div class="term-out">by-hand/moment.cpp:5:24: error: constexpr variable 'more' must be initialized by a constant expression
+by-hand/moment.cpp:5:36: note: value 9223372036854775808 is outside the range of representable values of type …</div>
+<p>The same mistake, caught before a program existed. And because a <code>constexpr</code> value is known to the compiler, it can be tested there too. <code>static_assert</code> is an <code>assert</code> the compiler runs:</p>
+<pre class="cpp">static_assert(sizeof(Order) == 56, "Order has grown: check the member order");</pre>
+<p>Add a member to <code>Order</code> carelessly and the build stops, with that sentence, on every machine, every time. Nobody has to remember to check.</p>
+<table>
+  <tr><th>Tool</th><th>Moment it works at</th><th>What it catches, in this engine</th></tr>
+  <tr><td>Types: <code>Quantity</code> is unsigned, <code>enum class Side</code></td><td>Compile</td><td>A negative quantity cannot be written down. A <code>Side</code> cannot be mistaken for a number.</td></tr>
+  <tr><td><code>const</code></td><td>Compile</td><td>Code that changes what it promised only to read: <code>find()</code> hands out a <code>const Order*</code>, so no caller can edit an order behind the book's back.</td></tr>
+  <tr><td><code>constexpr</code>, <code>static_assert</code></td><td>Compile</td><td>The limits, the currency's arithmetic, the size of <code>Order</code>.</td></tr>
+  <tr><td><code>[[nodiscard]]</code>, <code>-Wall -Wextra -Werror</code></td><td>Compile</td><td>An ignored result, a narrowing conversion, a <code>switch</code> that forgot an enumerator.</td></tr>
+  <tr><td><code>inline</code> on what a header defines</td><td>Link</td><td>The duplicate symbol error, before it happens.</td></tr>
+  <tr><td><code>assert</code></td><td>Run, in a debug build</td><td>A bug in the engine's own logic: an order pushed into two queues.</td></tr>
+  <tr><td>The two checkers (sanitizers)</td><td>Run, in a checked build</td><td>Overflow, reading freed memory, running off the end of an array.</td></tr>
+  <tr><td>Tests, and the audit</td><td>Run, on your machine</td><td>A wrong answer: money created, a book left crossed.</td></tr>
+  <tr><td><code>std::expected</code></td><td>Run, by design</td><td>Not a bug at all: a customer's bad order, refused with a reason, thousands of times a day.</td></tr>
+</table>
+<p>Read that table top to bottom and it is the engine's whole approach to being right: everything that can be checked by the compiler is, and what is left is checked by something that runs on every build.</p>
+</section>
+
+<section id="build"><h2>Session 0, continued: make, CMake and your build file</h2>
+<p class="lede">You have built the exchange with eleven commands. Nobody types eleven commands twice. This is how the typing is handed to a tool, first the old way and then the way this project keeps.</p>
+
+<h3 id="tools-6">Step 6 · Write a Makefile</h3>
+<p><b>make</b> is the oldest build tool still in daily use, from 1976. You will find a <code>Makefile</code> in a great deal of other people's code, so write one once. It is a list of rules, and a rule has three parts:</p>
+<pre class="make">target: what it is made from
+	the command that makes it</pre>
+<p>make compares the times the files were last changed. If the target is missing, or older than anything it is made from, the command runs. Otherwise nothing happens. That is the entire idea.</p>
+<p>Create <code>reference/by-hand/Makefile</code> and type this. The indented lines must start with a <b>tab</b>, not spaces: it is make's most famous trap, and the error for getting it wrong is <samp>missing separator</samp>.</p>
+<pre class="make">CXX      := clang++
+CXXFLAGS := -std=c++23 -Wall -Wextra -Werror -I../include -MMD
+OBJECTS  := price_level.o order_book.o balance.o account.o exchange.o \
+            protocol.o journal.o engine.o log.o main.o
+
+orderbook: $(OBJECTS)
+	$(CXX) $(OBJECTS) -o $@
+
+%.o: ../src/%.cpp
+	$(CXX) $(CXXFLAGS) -c $&lt; -o $@
+
+-include $(OBJECTS:.o=.d)
+
+.PHONY: clean
+clean:
+	rm -f *.o *.d orderbook</pre>
+<table class="term">
+  <tr><th>Line</th><th>Meaning</th></tr>
+  <tr><td><code>CXX := clang++</code></td><td>A variable. <code>$(CXX)</code> later means its value. <code>CXX</code> and <code>CXXFLAGS</code> are the names everyone uses for the C++ compiler and its flags.</td></tr>
+  <tr><td><code>orderbook: $(OBJECTS)</code></td><td>The first rule in the file is the one plain <code>make</code> builds. The program is made from the ten object files; the line below it is the link command you typed in step 4.</td></tr>
+  <tr><td><code>%.o: ../src/%.cpp</code></td><td>A pattern rule: "any <code>.o</code> is made from the <code>.cpp</code> of the same name". One rule instead of ten.</td></tr>
+  <tr><td><code>$@</code> and <code>$&lt;</code></td><td>Filled in by make for each rule: <code>$@</code> is the target, <code>$&lt;</code> is the first thing it is made from.</td></tr>
+  <tr><td><code>-MMD</code> and <code>-include …</code></td><td>The compiler writes <code>order_book.d</code>, listing every header <code>order_book.cpp</code> included, and make reads those lists back in. Without this pair, changing a header rebuilds nothing, and you run a program built from stale code.</td></tr>
+  <tr><td><code>.PHONY: clean</code></td><td>"<code>clean</code> is the name of a job, not of a file."</td></tr>
+</table>
+<p>Now watch it decide what to do:</p>
+<div class="term-out"><b>$ cd by-hand</b>
+<b>$ make clean</b>                         <i>throw away the object files from step 4</i>
+<b>$ make -j8</b>                           <i>ten compiles, eight at a time, then one link</i>
+<b>$ make</b>
+make: 'orderbook' is up to date.
+<b>$ touch ../src/log.cpp</b>               <i>pretend you edited one source file</i>
+<b>$ make</b>
+clang++ -std=c++23 -Wall -Wextra -Werror -I../include -MMD -c ../src/log.cpp -o log.o
+clang++ price_level.o order_book.o … main.o -o orderbook
+<b>$ touch ../include/orderbook/balance.h</b>      <i>pretend you edited one header</i>
+<b>$ make -n</b>                            <i>-n: print what would run, and run nothing</i>
+<i>Six compiles: the six source files that include balance.h, directly or through another header.</i></div>
+<p>One compile and one link for a changed source file. Six compiles for a changed header. That is what a build tool is for, and it is why a change to <code>types.h</code>, which everything includes, rebuilds everything.</p>
+<p><b>Where make runs out.</b> This Makefile says <code>clang++</code>, and breaks on a machine without it. It knows nothing about where Catch2 is installed. A debug build and a release build would fight over the same object files. A project for three platforms needs a Makefile three times this long, written by someone who knows all three. So most C++ projects no longer write the Makefile by hand. They describe the project, and a tool writes it.</p>
+
+<h3 id="tools-7">Step 7 · The same thing with CMake</h3>
+<p><b>CMake</b> is that tool, and it is what most C++ projects use today. You describe <b>what</b> to build in a file called <code>CMakeLists.txt</code>: "a library made from these nine files, a program made from this one and the library". CMake works out the compiler, the flags and where the libraries are on <b>this</b> machine, and writes the low-level build file. That low-level file can be a Makefile; this project asks for a <b>Ninja</b> file instead, which does the same job faster. You never read or edit it.</p>
+<p>Two stages, always. Inside <code>reference</code>:</p>
+<div class="term-out"><b>$ cmake -S . -B build -G Ninja</b>      <i>configure: read CMakeLists.txt here (-S .), write the build into build/ (-B)</i>
+<b>$ cmake --build build</b>               <i>build: compile and link whatever is out of date</i>
+<b>$ build/orderbook_tests</b>             <i>run the tests</i>
 All tests passed (117476 assertions in 78 test cases)
-<b>$ build/orderbook_bench</b>                    <i>time it</i></div>
+<b>$ build/orderbook_bench</b>             <i>time it</i></div>
+<p>You configure once. After that, <code>cmake --build build</code> is the only command, and it re-reads <code>CMakeLists.txt</code> by itself when that file changes. Everything it makes goes into <code>build/</code>, so deleting that folder is how you start clean.</p>
+<p>This is the file. You will write it yourself in the next step.</p>
 {{code reference/CMakeLists.txt}}
 <p>Read it once with these in mind:</p>
 <ul>
-  <li><code>add_library(ob STATIC …)</code> is <code>liborderbook_engine.a</code>. <code>target_include_directories(ob PUBLIC …)</code> is the <code>-I</code> flag, and <code>PUBLIC</code> means anything that links <code>ob</code> gets the flag too.</li>
+  <li>A <b>target</b> is something to build. <code>add_library(orderbook_engine STATIC …)</code> is the archive you made by hand with <code>ar</code>. <code>add_executable(orderbook …)</code> is a program.</li>
+  <li><code>target_include_directories(orderbook_engine PUBLIC include)</code> is the <code>-Iinclude</code> flag. <code>PUBLIC</code> means anything that links the engine gets the flag too, which is how the tests find <code>orderbook/exchange.h</code> without being told.</li>
+  <li><code>target_link_libraries(orderbook PRIVATE orderbook_engine …)</code> is the link command: this program is made from its own file and that library.</li>
   <li><code>orderbook_warnings</code> is a library with no code in it, only flags. Linking a target to it is how the target gets the warnings.</li>
-  <li><code>ORDERBOOK_ENGINE_DIR</code> chooses which engine to build. When your 23 files are done, from the <code>orderbook</code> folder: <code>cmake -S reference -B mine/build -G Ninja -DORDERBOOK_ENGINE_DIR=../mine</code>. Same build file, same tests, your code.</li>
-  <li><code>ORDERBOOK_SANITIZE</code> builds with two checkers that watch the running program for memory misuse and for arithmetic the language does not define. Slow, and worth running before you call anything finished.</li>
+  <li><code>find_package(Catch2 3 QUIET)</code> looks for the test framework you installed with Homebrew. If it is not there, <code>FetchContent</code> downloads its source and builds it as part of this project.</li>
+  <li><code>option(ORDERBOOK_SANITIZE …)</code> is a switch you set when configuring, with <code>-D</code>.</li>
 </ul>
+<h4>The commands you will use every day</h4>
+<table class="term">
+  <tr><th>Command</th><th>What it does</th></tr>
+  <tr><td><code>cmake --build build</code></td><td>Build whatever changed. The one you type a hundred times.</td></tr>
+  <tr><td><code>cmake --build build --target orderbook_tests</code></td><td>Build one target and what it needs, nothing else.</td></tr>
+  <tr><td><code>cmake --build build -v</code></td><td>Also print every compiler command. They are the ones you typed by hand in step 3.</td></tr>
+  <tr><td><code>build/orderbook_tests --list-tests</code></td><td>The name of every test.</td></tr>
+  <tr><td><code>build/orderbook_tests "a market*"</code></td><td>Run only the tests whose names start that way.</td></tr>
+  <tr><td><code>ctest --test-dir build</code></td><td>Run every test program the build file registered with <code>add_test</code>, and report pass or fail for each. This is the command other people's projects expect.</td></tr>
+  <tr><td><code>cmake -S . -B build-debug -G Ninja -DCMAKE_BUILD_TYPE=Debug</code></td><td>A second build folder, with <code>-g</code>, no optimising and asserts on, for the debugger. Each folder keeps its own settings, so debug and release never mix. The default in this build file is <code>Release</code>: <code>-O3 -DNDEBUG</code>, full speed, asserts off.</td></tr>
+  <tr><td><code>cmake -S . -B build-checked -G Ninja -DCMAKE_BUILD_TYPE=Debug -DORDERBOOK_SANITIZE=ON</code></td><td>A third, with the two checkers from step 5 built in. Slow, and worth running before you call anything finished.</td></tr>
+  <tr><td><code>rm -rf build</code></td><td>Start clean. Nothing in a build folder is precious.</td></tr>
+</table>
+<p>The configure step also writes <code>build/compile_commands.json</code>: the exact compiler command for every file. Editors read it to understand a project, which is how VS Code can jump to a definition and underline an error as you type. With the CMake Tools extension, the <code>reference</code> window offers <code>orderbook</code>, <code>orderbook_tests</code> and <code>orderbook_bench</code> to build and run from the status bar. It is doing exactly what you did by hand.</p>
 
-<h3>Layout is not a decision</h3>
-<p><code>.clang-format</code> holds the layout rules: braces on their own lines, four spaces, lines up to 100 characters. Run <code>clang-format -i src/price_level.cpp</code> and the file is laid out. The checker tells you when a file differs. With the settings file above, VS Code does it every time you save.</p>
-<p><b>In VS Code:</b> with the CMake Tools extension, the <code>reference</code> window reads <code>CMakeLists.txt</code> and offers <code>orderbook</code>, <code>orderbook_tests</code> and <code>orderbook_bench</code> to build and run from the status bar. It is doing exactly what you did by hand.</p>
+<h3 id="tools-8">Step 8 · Start your own build file</h3>
+<p>The build file is the first of the 24 files you write, and the only one that is not C++. A professional starts a project with it and adds a line every time a source file is born. You will do the same.</p>
+<p>First, your folder. From <code>orderbook</code>:</p>
+<div class="term-out"><b>$ mkdir -p mine/include/orderbook mine/src</b>
+<b>$ cp -R reference/tests reference/bench mine/</b>   <i>the tests and the benchmark: yours to read, and to build against</i>
+<b>$ cp reference/.clang-format mine/</b>              <i>the layout rules</i></div>
+<p>Then open the walkthrough for <a href="#step0"><code>CMakeLists.txt</code></a>, and type the top of it into <code>mine/CMakeLists.txt</code>: everything down to the <code>endif()</code> that closes the checker switch. That part says which language, which warnings and which switches. It names no source files yet, because there are none.</p>
+<div class="term-out"><b>$ cd mine</b>
+<b>$ cmake -S . -B build -G Ninja</b>       <i>CMake reads your file. If you mistyped something, it says where.</i>
+<b>$ cmake --build build</b>
+ninja: no work to do.
+<b>$ cd .. &amp;&amp; python3 check.py</b>
+<b>OrderBook();</b>  1 of 24 files  ▰▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱  5 checks passing
+
+<b>Session 0 · the build file</b>
+  <span class="up">✓</span> CMakeLists.txt     5 of 5 build checks pass · 28 lines</div>
+<p>From here on it grows with the code. Each time you finish a source file, you add it to the build file, in the same edit. This is the whole schedule; each walkthrough reminds you when its turn comes.</p>
+{{growth}}
+<p>After each addition, inside <code>mine</code>:</p>
+<div class="term-out"><b>$ cmake --build build &amp;&amp; build/orderbook_tests</b></div>
+<p>The checker reads your build file on every run. If you finish a source file and forget to add it, it says so:</p>
+<div class="term-out">  <span class="down">✗</span> CMakeLists.txt     3 of 5 build checks pass · 28 lines
+      it does not compile src/price_level.cpp yet: add it to the build file
+      these tests can run now, and the build file does not list them: tests/test_price_level.cpp</div>
+<p>So you have two ways to build your code, and they check each other. <code>python3 check.py</code> compiles each file by hand, the way step 3 did, against the reference's copy of the tests. Your own <code>cmake --build build</code> is the real build of your project. When all 24 files are done, the checker builds everything with <b>your</b> build file and runs the tests that build made.</p>
+
+<h3 id="tools-9">Step 9 · Stop a running program and look inside</h3>
+<p>A <b>debugger</b> runs your program and stops it where you say. Then you can read every variable and walk forward one line at a time. Printing values and rebuilding works for small questions; this is the tool for the rest. Yours is <b>lldb</b>. It needs a debug build, which keeps the map from machine code back to your lines. Inside <code>reference</code>:</p>
+<div class="term-out"><b>$ cmake -S . -B build-debug -G Ninja -DCMAKE_BUILD_TYPE=Debug &amp;&amp; cmake --build build-debug</b>
+<b>$ lldb build-debug/orderbook_tests</b>
+<b>(lldb) breakpoint set --file order_book.cpp --line {{lineof reference/src/order_book.cpp|reason = CancelReason::NoLiquidity;}}</b>
+<b>(lldb) run "a market order*"</b>
+Process 9936 stopped
+* thread #1, stop reason = breakpoint 1.1
+    frame #0: orderbook::OrderBook::submit(this=…, order=…, events=size=1) at order_book.cpp:{{lineof reference/src/order_book.cpp|reason = CancelReason::NoLiquidity;}}
+-&gt; {{lineof reference/src/order_book.cpp|reason = CancelReason::NoLiquidity;}}  	        reason = CancelReason::NoLiquidity;
+<b>(lldb) bt</b>
+  * frame #0: orderbook::OrderBook::submit(…) at order_book.cpp:{{lineof reference/src/order_book.cpp|reason = CancelReason::NoLiquidity;}}
+    frame #1: CATCH2_INTERNAL_TEST_18() at test_order_book.cpp:…
+<b>(lldb) frame variable order.id order.quantity</b>
+(orderbook::OrderId) order.id = 2
+(orderbook::Quantity) order.quantity = 100
+<b>(lldb) next</b>
+<b>(lldb) continue</b>
+<b>(lldb) quit</b></div>
+<table class="term">
+  <tr><th>Command</th><th>Short</th><th>What it does</th></tr>
+  <tr><td><code>breakpoint set --file order_book.cpp --line {{lineof reference/src/order_book.cpp|reason = CancelReason::NoLiquidity;}}</code></td><td><code>b order_book.cpp:{{lineof reference/src/order_book.cpp|reason = CancelReason::NoLiquidity;}}</code></td><td>Stop when the program reaches that line. <code>b OrderBook::cancel</code> stops at a function instead.</td></tr>
+  <tr><td><code>run</code></td><td><code>r</code></td><td>Start the program. What follows <code>run</code> is passed to it: here, which tests to run.</td></tr>
+  <tr><td><code>bt</code></td><td></td><td>The backtrace: this function, who called it, who called that. Here it shows which test got you to this line.</td></tr>
+  <tr><td><code>frame variable</code></td><td><code>v</code></td><td>Print variables. With no name, every local variable.</td></tr>
+  <tr><td><code>next</code> / <code>step</code></td><td><code>n</code> / <code>s</code></td><td>Run one line. <code>step</code> goes into a function that the line calls; <code>next</code> steps over it.</td></tr>
+  <tr><td><code>continue</code></td><td><code>c</code></td><td>Run on to the next breakpoint, or the end.</td></tr>
+</table>
+<p>VS Code's debugger is lldb with buttons. When an assert fires or a checker reports an error, run the same program under lldb and it stops at that very moment, with every variable still there to read.</p>
+
+<h3 id="tools-10">Step 10 · Layout is not a decision</h3>
+<p><b>clang-format</b> rewrites a file's layout by fixed rules, so nobody spends a thought on where a brace goes. <code>.clang-format</code> holds this project's rules: braces on their own lines, four spaces, lines up to 100 characters. Run <code>clang-format -i src/price_level.cpp</code> and the file is laid out. The checker tells you when a file differs. With the settings file from the plan, VS Code does it every time you save. Most projects you clone will have a <code>.clang-format</code> of their own: run it before you send them a change.</p>
+
+<h3 id="tools-11">Step 11 · Other people's code</h3>
+<p class="lede">Every C++ project you will ever clone is some arrangement of what you have just done by hand: source files compiled one at a time, object files linked, libraries found. The only question is which tool is driving.</p>
+<h4>Which build tool is it?</h4>
+<p>Look at the files at the top of the repository.</p>
+<table class="term">
+  <tr><th>You see</th><th>It is</th><th>Build it with</th></tr>
+  <tr><td><code>CMakeLists.txt</code></td><td>CMake. Most projects.</td><td><code>cmake -S . -B build &amp;&amp; cmake --build build</code></td></tr>
+  <tr><td><code>Makefile</code> and nothing else</td><td>A hand-written Makefile</td><td><code>make -j8</code>. Read its first rule to see what that builds.</td></tr>
+  <tr><td><code>configure</code>, or <code>configure.ac</code></td><td>Autotools, the generation before CMake: a script that writes a Makefile for this machine</td><td><code>./configure &amp;&amp; make -j8</code>. If only <code>configure.ac</code> is there, <code>autoreconf -i</code> first.</td></tr>
+  <tr><td><code>meson.build</code></td><td>Meson</td><td><code>meson setup build &amp;&amp; meson compile -C build</code></td></tr>
+  <tr><td><code>BUILD</code> or <code>MODULE.bazel</code></td><td>Bazel</td><td><code>bazel build //...</code></td></tr>
+  <tr><td><code>.gitmodules</code></td><td>Other repositories pinned inside this one</td><td><code>git submodule update --init --recursive</code> before anything else</td></tr>
+  <tr><td><code>vcpkg.json</code> or <code>conanfile.txt</code></td><td>A list of libraries for a package manager to fetch</td><td>The README says which. It runs before the build.</td></tr>
+</table>
+<p>Then read the README's section on building. It lists what must be installed first, and that is where most first builds fail.</p>
+<h4>When it does not build</h4>
+<p>It often will not, the first time. Ask which of the three moments you are at, and the cause is nearly always one of these.</p>
+<table class="term said">
+  <tr><th>The message</th><th>The moment</th><th>What is wrong</th></tr>
+  <tr><td><samp>Could NOT find Boost</samp> (or any name)</td><td>Configure, before anything compiles</td><td>A library the project needs is not installed, or CMake cannot see it. <code>brew install</code> it. On a Mac, <code>-DCMAKE_PREFIX_PATH=$(brew --prefix)</code> tells CMake where Homebrew puts things.</td></tr>
+  <tr><td><samp>fatal error: 'fmt/core.h' file not found</samp></td><td>Compile</td><td>The same problem one stage later: a header is in no folder the compiler was told about with <code>-I</code>.</td></tr>
+  <tr><td><samp>no member named 'expected' in namespace 'std'</samp></td><td>Compile</td><td>The code needs a newer C++ than it is being compiled as. Look for the <code>-std=</code> flag, or the compiler is too old.</td></tr>
+  <tr><td>A warning, reported as an error, in code nobody has touched for years</td><td>Compile</td><td>Your compiler is newer than the author's and has learned a new warning; the project builds with <code>-Werror</code>. Take <code>-Werror</code> out of the build file for your copy. It is not your bug to fix first.</td></tr>
+  <tr><td><samp>Undefined symbols</samp> … <samp>ld:</samp></td><td>Link</td><td>A library was found for its headers and never linked, or was built for a different processor.</td></tr>
+  <tr><td><samp>dyld</samp> … <samp>Library not loaded</samp></td><td>Run, at the very start</td><td>The program was linked against a dynamic library that is not where it was. <code>otool -L</code> on the program shows which.</td></tr>
+</table>
+<p>When the cause is not obvious, make the build show its commands, <code>cmake --build build -v</code> or <code>make VERBOSE=1</code>, and read the one that failed. It is a compiler command like the ones you typed in step 3, and now you can read it.</p>
+<h4>Finding your way around</h4>
+<ol class="steps-ol">
+  <li><b>The build file is the map.</b> Search <code>CMakeLists.txt</code> for <code>add_executable</code> and <code>add_library</code>. Those lines name every program and library, and the source files each is made from.</li>
+  <li><b>Find <code>main</code>.</b> Every program starts there. Follow what it calls.</li>
+  <li><b>Read the tests.</b> They show how each part is meant to be used, with real values.</li>
+  <li><b>Configure with <code>-DCMAKE_EXPORT_COMPILE_COMMANDS=ON</code></b> and open the folder in VS Code. Now "go to definition" works across the whole project.</li>
+  <li><b>Build it in debug and put a breakpoint where you are curious.</b> <code>bt</code> answers "how does the program get here?" faster than reading can.</li>
+  <li><b>Change one small thing</b> and rebuild. The build tool recompiles only what your change touched, as make showed you in step 6.</li>
+</ol>
+<p>This exchange is built to the same conventions, so it is a fair first project to practise on: someone cloning it would find a <code>CMakeLists.txt</code>, three targets, a <code>main</code> in <code>src/main.cpp</code>, and tests that read as sentences.</p>
 </section>
 
 <section id="design"><h2>How it is put together</h2>
@@ -343,7 +664,7 @@ All tests passed (117476 assertions in 78 test cases)
     <g fill="none" stroke="#fff"><rect x="30" y="80" width="210" height="96" rx="12"/><rect x="300" y="80" width="230" height="96" rx="12"/><rect x="590" y="80" width="230" height="96" rx="12"/><rect x="880" y="80" width="190" height="96" rx="12"/></g>
     <g font-size="19" font-weight="500"><text x="48" y="112">Protocol</text><text x="318" y="112">Exchange</text><text x="608" y="112">OrderBook</text><text x="898" y="112">PriceLevel</text></g>
     <g font-size="13.5" fill="#D0D1D2"><text x="48" y="136">text ⇄ commands, events</text><text x="48" y="156">checks shape</text>
-    <text x="318" y="136">accounts, balances</text><text x="318" y="156">check · reserve · settle</text>
+    <text x="318" y="136">accounts, balances</text><text x="318" y="156">validate · reserve · settle</text>
     <text x="608" y="136">one per stock</text><text x="608" y="156">match · rest · cancel</text>
     <text x="898" y="136">one per price</text><text x="898" y="156">a queue of orders</text></g>
     <g stroke="#8E8E8E" fill="none" stroke-width="1.5"><path d="M244 116h50m-8-6 8 6-8 6M534 116h50m-8-6 8 6-8 6M824 116h50m-8-6 8 6-8 6M584 146h-50m8-6-8 6 8 6M294 146h-50m8-6-8 6 8 6"/></g>
@@ -382,7 +703,7 @@ All tests passed (117476 assertions in 78 test cases)
 <p>Same members, 8 bytes apart. With a million orders in the book that is 8 megabytes, and more orders fitting in the processor's cache.</p>
 
 <h3>The life of one order</h3>
-<p>Account 2 has offered 100 shares at £10.00 and 100 more at £10.10. Account 1 has £10,000 and sends an order to buy 150 at up to £10.10:</p>
+<p>Sol, account 2, has offered 100 shares at £10.00 and 100 more at £10.10. Lemon, account 1, has £10,000 and sends an order to buy 150 at up to £10.10:</p>
 <div class="term-out"><b>BUY 3 1 PEN 150 10.10</b>
 ACCEPTED 3 1 PEN BUY 150 10.10
 TRADE PEN 10.00 100 1 3 2 1 BUY
@@ -390,7 +711,7 @@ TRADE PEN 10.10 50 2 3 2 1 BUY</div>
 <ol class="steps-ol">
   <li><b>Protocol.</b> The line is cut into seven fields. <code>3</code>, <code>1</code> and <code>150</code> must be whole numbers that fit their types; <code>10.10</code> must be pounds and pence, and becomes the whole number 1,010 in pence; <code>PEN</code> is looked up. Out comes a <code>NewOrder</code>.</li>
   <li><b>Journal.</b> The line is written to the journal before anything else happens.</li>
-  <li><b>Exchange: check.</b> Is 3 higher than every order id so far? Does PEN exist? Does account 1? Is 150 a sensible quantity, £10.10 a sensible price and on the tick?</li>
+  <li><b>Exchange: validate.</b> Is 3 higher than every order id so far? Does PEN exist? Does account 1? Is 150 a sensible quantity, £10.10 a sensible price and on the tick?</li>
   <li><b>Exchange: reserve.</b> The most this could cost is 150 × £10.10 = £1,515.00. That moves from available to reserved. If the account had less, the order would be rejected here and the book would never see it.</li>
   <li><b>OrderBook: match.</b> Best ask is £10.00, which is within the £10.10 limit, so it crosses: 100 shares at £10.00. Next best is £10.10: 50 shares at £10.10. Nothing left to buy.</li>
   <li><b>Exchange: settle.</b> For each trade the buyer's reserved cash is spent and the shares arrive; the seller's reserved shares are spent and the cash arrives. Total paid: £1,000.00 + £505.00 = £1,505.00.</li>
@@ -405,7 +726,7 @@ TRADE PEN 10.10 50 2 3 2 1 BUY</div>
   <tr><td><b>Something outside broke</b>. Rare, and nothing nearby can fix it.</td><td>The journal file cannot be opened. The disk is full.</td><td>An exception, thrown</td><td>It should stop the program, cleanly, from wherever it happens. It is caught once, in <code>main</code>.</td></tr>
   <tr><td><b>Our own bug</b>. Should be impossible.</td><td>Releasing more than is reserved.</td><td><code>assert</code></td><td>It is a statement of what the code relies on. If it is ever false, the program is wrong and should stop where the fault is.</td></tr>
 </table>
-<p>Input from outside is never trusted and never asserted on. It is checked at the boundary, in <code>protocol.cpp</code> for shape and in <code>Exchange::check</code> for sense, and refused with a reason.</p>
+<p>Input from outside is never trusted and never asserted on. It is checked at the boundary, in <code>protocol.cpp</code> for shape and in <code>Exchange::validate</code> for sense, and refused with a reason.</p>
 
 <h3>One thing at a time, on purpose</h3>
 <p>The engine has one thread and handles one command to completion before looking at the next. It has no clock and no random numbers. So the same commands in the same order always produce exactly the same events.</p>
@@ -418,9 +739,9 @@ TRADE PEN 10.10 50 2 3 2 1 BUY</div>
 <p>Real exchanges are built this way for the same reasons. Their speed comes from doing one thing at a time very fast, not from doing many at once. Threads belong at the edges, and are a challenge.</p>
 </section>
 
-<section id="write"><h2>Write it: 23 files, in order</h2>
-<p class="lede">Each file needs only the files above it.<span class="screen"> Click a file to open its walkthrough.</span></p>
-<p class="screen">In a walkthrough, the notes are on the left and the code is on the right. Hover over a note, click it, or just scroll, and the lines it describes light up. Hover over the code and its note lights up; click a line to jump to its note. The arrow keys step through. Tick a file when the checker passes it.</p>
+<section id="write"><h2>Write it: 24 files, in order</h2>
+<p class="lede">Each file needs only the files above it.<span class="screen"> Click or tap a file to open its walkthrough.</span></p>
+<p class="screen">In a walkthrough, the notes are on the left and the code is on the right. Scroll, and the lines each note describes light up as you reach it. Tap or click a note to jump the code to it; tap a line of code to jump to its note. With a mouse, hovering does the same; with a keyboard, the arrow keys step through. Tick a file when the checker passes it. <a href="#step0">Open the first one: the build file.</a></p>
 {{steps}}
 </section>
 
@@ -428,6 +749,12 @@ TRADE PEN 10.10 50 2 3 2 1 BUY</div>
 
 <section id="tests"><h2>Reading the tests</h2>
 <p class="lede">The tests are the specification. Each one names a rule in plain English and then shows it holding.</p>
+<p>They are written with <b>Catch2</b>, a test framework: a library, written by other people, that supplies the words <code>TEST_CASE</code>, <code>CHECK</code> and <code>REQUIRE</code>, and a <code>main</code> that runs every test and prints exactly what failed. You installed it in Session 0 with Homebrew, and your build file finds it and links it into <code>orderbook_tests</code>. Catch2 is the most widely used of its kind in C++; the other name you will meet in other people's projects is GoogleTest, which reads much the same.</p>
+<div class="term-out"><b>$ build/orderbook_tests</b>                       <i>every test</i>
+All tests passed (117476 assertions in 78 test cases)
+<b>$ build/orderbook_tests --list-tests</b>          <i>their names</i>
+<b>$ build/orderbook_tests "price priority*"</b>     <i>only the tests whose names start that way</i>
+<b>$ build/orderbook_tests "[.slow]"</b>             <i>one test kept out of the normal run because it takes several seconds</i></div>
 <h3>How a test reads</h3>
 <pre class="cpp">TEST_CASE("time priority: at one price, the oldest order trades first")
 {
@@ -449,7 +776,7 @@ TRADE PEN 10.10 50 2 3 2 1 BUY</div>
   <li><code>TEST_CASE("…")</code> starts a test. The text is its name and is what you see when it fails.</li>
   <li>Three parts, separated by blank lines: set things up, do one thing, check what happened.</li>
   <li><code>CHECK(x)</code> records a failure if <code>x</code> is false and carries on. <code>REQUIRE(x)</code> stops the test: use it when carrying on would crash, as with <code>trades[0]</code> when there are no trades.</li>
-  <li><code>limit(…)</code> and <code>only&lt;Trade&gt;(…)</code> are small helpers in <code>support.h</code> so a test says what it means in one line. <code>only</code> is a function template.</li>
+  <li><code>limit(…)</code> and <code>only&lt;Trade&gt;(…)</code> are small helpers in <code>tests/support.h</code> so a test says what it means in one line. <code>only</code> is a function template.</li>
   <li><code>SECTION("…")</code>, used in the price level tests, runs the set-up again from the top for each section, so every section starts from the same clean state.</li>
 </ul>
 <h3>The suite</h3>
@@ -464,7 +791,7 @@ TRADE PEN 10.10 50 2 3 2 1 BUY</div>
   <tr><td><b>test_replay.cpp</b></td><td>A session of five thousand random orders is journalled, the engine is destroyed, a new one replays the journal, and every book and balance is compared.</td></tr>
 </table>
 <h3>The audit</h3>
-<p><code>audit()</code> in <code>support.h</code> adds up the whole exchange. After any command, all of these must be true:</p>
+<p><code>audit()</code> in <code>tests/audit.h</code> adds up the whole exchange. After any command, all of these must be true:</p>
 <ul>
   <li>The total cash across all accounts has not changed. Nor has the total of each stock. Trading moves things; it never makes or destroys them.</li>
   <li>The cash accounts have reserved equals what the resting bids would cost. Every reserved penny is explained by an order in a book.</li>
@@ -473,6 +800,7 @@ TRADE PEN 10.10 50 2 3 2 1 BUY</div>
 </ul>
 <p>The storm tests run this after every one of 46,000 orders.</p>
 {{code reference/tests/support.h}}
+{{code reference/tests/audit.h}}
 {{code reference/tests/test_price_level.cpp}}
 {{code reference/tests/test_order_book.cpp}}
 {{code reference/tests/test_balance.cpp}}
@@ -488,7 +816,7 @@ TRADE PEN 10.10 50 2 3 2 1 BUY</div>
 <p class="lede">Measured, not claimed. <code>reference/build/orderbook_bench</code> prints these numbers on your machine.</p>
 <table>
   <tr><th>What was timed</th><th class="num">Per second</th><th class="num">Each</th></tr>
-  <tr><td>The exchange called directly: check, reserve, match, settle, cancel</td><td class="num"><b>9.5 million</b></td><td class="num">about 105 nanoseconds</td></tr>
+  <tr><td>The exchange called directly: validate, reserve, match, settle, cancel</td><td class="num"><b>9.5 million</b></td><td class="num">about 105 nanoseconds</td></tr>
   <tr><td>One order, start to finish, at the median</td><td class="num"></td><td class="num">96 nanoseconds</td></tr>
   <tr><td>… and 99.9% of orders finish within</td><td class="num"></td><td class="num">1.3 microseconds</td></tr>
   <tr><td>Text in, text out: parse, apply, format</td><td class="num"><b>2.5 million</b></td><td class="num">about 400 nanoseconds</td></tr>
@@ -564,6 +892,7 @@ TRADE PEN 10.10 50 2 3 2 1 BUY</div>
 
 <section id="cli"><h2>The command line</h2>
 <p class="lede">The engine reads one command per line and writes one event per line.</p>
+<p>The engine knows accounts by number. In every example here, account 1 is Lemon and account 2 is Sol.</p>
 <p>Prices and cash are written in pounds: <code>10.05</code>, <code>10.5</code> or <code>10</code>. Quantities are whole shares. The parser turns pounds into whole pence the moment a line arrives, and the formatter turns them back on the way out; nothing in between ever sees a decimal point. <code>10.005</code>, <code>-10</code> and <code>1e3</code> are refused, never rounded.</p>
 <div class="term-out"><b>$ reference/build/orderbook --journal exchange.journal</b></div>
 <table class="term">
@@ -592,12 +921,12 @@ TRADE PEN 10.10 50 2 3 2 1 BUY</div>
 </section>
 
 <section id="next"><h2>After the C++</h2>
-<p class="lede">When your 23 files pass, your engine is the exchange. Everything else is built around it and does not change it.</p>
+<p class="lede">When your 24 files pass, your engine is the exchange. Everything else is built around it and does not change it.</p>
 <h3>The web page</h3>
 <p>Already built and waiting in <code>platform/</code>: a gateway that runs the engine as a child process and talks to it over the same lines of text, a PostgreSQL database written to after the fact, and a trading page with a simple view and a full one. Point it at your build:</p>
-<div class="term-out"><b>$ cmake -S reference -B mine/build -G Ninja -DORDERBOOK_ENGINE_DIR=../mine</b>
-<b>$ cmake --build mine/build</b>
+<div class="term-out"><b>$ cmake --build mine/build</b>               <i>your build file, your engine</i>
 <b>$ python3 platform/gateway.py --engine mine/build/orderbook --history 6</b></div>
+<p>The page trades as one of two people, Lemon and Sol, each starting with £100,000 and 1,000 shares of every stock. Everyone else in the market is simulated.</p>
 <p>The six weeks of history it shows are not drawn in. They are real trades from your engine, made by simulated traders following four real episodes:</p>
 <table>
   <tr><th>Stock</th><th>Follows</th><th>What happens</th></tr>
