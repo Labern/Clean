@@ -61,6 +61,7 @@ h2 span{font-size:12px;color:var(--muted);font-weight:400}
 .field input,.field select{all:unset;flex:1;min-width:0;font-size:16px;text-align:right}
 .field select{cursor:pointer}
 .field em{font-style:normal;color:var(--muted);font-size:13px}
+.field label+em{margin-left:auto;font-size:16px}.field label+em+input{flex:none;width:7ch}
 .field.off{opacity:.45}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1px solid var(--line);border-radius:9px;overflow:hidden}
 .seg button{all:unset;cursor:pointer;text-align:center;padding:8px 6px;font-size:13.5px;color:var(--low);transition:background .12s,color .12s;white-space:nowrap}
@@ -156,7 +157,7 @@ body.simple .right{display:contents}
         <div class="field"><label for="account">Account</label><select id="account"></select></div>
         <div class="field"><label for="stock">Stock</label><select id="stock"></select></div>
         <div class="field"><label for="quantity">Quantity</label><input id="quantity" inputmode="numeric" value="100" autocomplete="off"><em>shares</em></div>
-        <div class="field" id="pricefield"><label for="price">Price</label><input id="price" inputmode="numeric" autocomplete="off"><em>pence</em></div>
+        <div class="field" id="pricefield"><label for="price">Price</label><em>£</em><input id="price" inputmode="decimal" autocomplete="off"></div>
         <div class="seg" id="type"><button aria-pressed="true" data-v="limit">Limit</button><button aria-pressed="false" data-v="market">Market</button></div>
         <div class="sides"><button class="buy" id="buy">Buy</button><button class="sell" id="sell">Sell</button></div>
         <div class="cost" id="cost"></div>
@@ -210,7 +211,12 @@ const $ = id => document.getElementById(id);
 const state = {markets:{}, accounts:[], orders:{}, symbol:null, account:null, type:"limit", interval:3600, view:"full", hover:null, engine:{}};
 let socket, redraw = false;
 
-const pence = n => n == null ? "–" : n.toLocaleString("en-GB");
+// The engine counts in whole pence. People read pounds: every price on this page goes through price().
+const count = n => n == null ? "–" : n.toLocaleString("en-GB");
+const price = p => p == null ? "–" : "£" + (p / 100).toLocaleString("en-GB", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const plain = p => (p / 100).toFixed(2);                 // for the price box: 10.05
+// "10.05" or "10" or "£10.5" to pence, or null. No floating point: the digits are read as written.
+const toPence = text => { const m = /^£?\s*(\d{1,9})(?:\.(\d{1,2}))?$/.exec(text.trim().replace(/,/g, "")); return m ? +m[1] * 100 + +((m[2] || "") + "00").slice(0, 2) : null; };
 const pounds = p => "£" + (p/100).toLocaleString("en-GB",{minimumFractionDigits:2,maximumFractionDigits:2});
 const short = n => n >= 1e9 ? (n/1e9).toFixed(2)+"bn" : n >= 1e6 ? (n/1e6).toFixed(2)+"m" : n >= 1e4 ? (n/1e3).toFixed(1)+"k" : n.toLocaleString("en-GB");
 const WORDS = {INSUFFICIENT_FUNDS:"not enough cash", INSUFFICIENT_SHARES:"not enough shares", PRICE_OFF_TICK:"price is not on the tick",
@@ -281,17 +287,17 @@ function change(stats){
 
 function drawTabs(){
   $("tabs").innerHTML = Object.values(state.markets).map(m => { const c = change(m.stats);
-    return `<button class="tab" role="tab" aria-selected="${m.name === state.symbol}" data-v="${m.name}"><span class="n">${m.name}</span><span class="p">${pence(m.stats.last ?? m.stats.reference)}</span><span class="c ${c.cls}">${c.text}</span></button>`; }).join("");
+    return `<button class="tab" role="tab" aria-selected="${m.name === state.symbol}" data-v="${m.name}"><span class="n">${m.name}</span><span class="p">${price(m.stats.last ?? m.stats.reference)}</span><span class="c ${c.cls}">${c.text}</span></button>`; }).join("");
 }
 
 function drawStats(m){
   const s = m.stats, c = change(s), bid = m.bids[0]?.[0], ask = m.asks[0]?.[0];
   const cell = (label, value, cls="") => `<div class="stat"><span>${label}</span><b class="${cls}">${value}</b></div>`;
-  $("stats").innerHTML = cell("Last", pence(s.last) + "<small>p</small>") + cell("Change", c.text || "–", c.cls)
-    + cell("Bid", pence(bid), "up") + cell("Ask", pence(ask), "down")
-    + cell("Spread", bid != null && ask != null ? pence(ask - bid) + "<small>p</small>" : "–")
-    + cell("High", pence(s.high)) + cell("Low", pence(s.low))
-    + cell("Volume", short(s.volume)) + cell("VWAP", pence(s.vwap)) + cell("Trades", short(s.trades));
+  $("stats").innerHTML = cell("Last", price(s.last)) + cell("Change", c.text || "–", c.cls)
+    + cell("Bid", price(bid), "up") + cell("Ask", price(ask), "down")
+    + cell("Spread", bid != null && ask != null ? price(ask - bid) : "–")
+    + cell("High", price(s.high)) + cell("Low", price(s.low))
+    + cell("Volume", short(s.volume)) + cell("VWAP", price(s.vwap)) + cell("Trades", short(s.trades));
 }
 
 const DEPTH = 8;
@@ -299,19 +305,19 @@ function drawBook(m){
   const asks = m.asks.slice(0, DEPTH), bids = m.bids.slice(0, DEPTH);
   let run = 0; const askRows = asks.map(([p, v]) => [p, v, run += v]); const askTotal = run;
   run = 0; const bidRows = bids.map(([p, v]) => [p, v, run += v]); const most = Math.max(askTotal, run, 1);
-  const row = (side, [p, v, total]) => `<div class="lv ${side}" data-p="${p}"><i style="width:${(total/most*100).toFixed(1)}%"></i><b>${pence(p)}</b><span>${pence(v)}</span><span>${pence(total)}</span></div>`;
+  const row = (side, [p, v, total]) => `<div class="lv ${side}" data-p="${p}"><i style="width:${(total/most*100).toFixed(1)}%"></i><b>${price(p)}</b><span>${count(v)}</span><span>${count(total)}</span></div>`;
   const blank = n => Array.from({length:n}, () => `<div class="lv none"><span>&nbsp;</span></div>`).join("");
   const bid = bids[0]?.[0], ask = asks[0]?.[0];
   $("book").innerHTML = `<div class="lv head"><span>Price</span><span>Shares</span><span>Total</span></div>`
     + blank(DEPTH - askRows.length) + askRows.reverse().map(r => row("ask", r)).join("")
-    + `<div class="spread"><b>${pence(m.stats.last)}</b><span>${bid != null && ask != null ? "spread " + pence(ask - bid) + "p" : "one side is empty"}</span></div>`
+    + `<div class="spread"><b>${price(m.stats.last)}</b><span>${bid != null && ask != null ? "spread " + price(ask - bid) : "one side is empty"}</span></div>`
     + bidRows.map(r => row("bid", r)).join("") + blank(DEPTH - bidRows.length);
 }
 
 function drawTape(m){
   $("tape").innerHTML = `<div class="row head"><span>Time</span><span>Price</span><span>Shares</span></div>` + (m.trades.length ? m.trades.slice(0, 40).map(t => {
     const fresh = t.fresh; t.fresh = false;
-    return `<div class="row${fresh ? " new" : ""}"><span class="flat">${new Date(t.t*1000).toLocaleTimeString("en-GB")}</span><b class="${t.side === "BUY" ? "up" : "down"}" style="font-weight:500">${pence(t.price)}</b><span>${pence(t.quantity)}</span></div>`; }).join("")
+    return `<div class="row${fresh ? " new" : ""}"><span class="flat">${new Date(t.t*1000).toLocaleTimeString("en-GB")}</span><b class="${t.side === "BUY" ? "up" : "down"}" style="font-weight:500">${price(t.price)}</b><span>${count(t.quantity)}</span></div>`; }).join("")
     : `<div class="empty">No trades yet</div>`);
 }
 
@@ -324,7 +330,7 @@ function drawBalances(){
   for (const name of Object.keys(state.markets)){
     const h = b[name] || [0, 0]; const last = state.markets[name].stats.last ?? state.markets[name].stats.reference;
     worth += (h[0] + h[1]) * last;
-    html += `<div class="row bal"><span>${name}</span><span>${pence(h[0])}</span><span class="${h[1] ? "" : "flat"}">${pence(h[1])}</span></div>`;
+    html += `<div class="row bal"><span>${name}</span><span>${count(h[0])}</span><span class="${h[1] ? "" : "flat"}">${count(h[1])}</span></div>`;
   }
   $("balances").innerHTML = html + `<div class="row bal" style="border:0"><span class="flat">Worth</span><span></span><span>${pounds(worth)}</span></div>`;
 }
@@ -333,7 +339,7 @@ function drawOrders(){
   const orders = state.orders[state.account] || [];
   $("ordercount").textContent = orders.length || "";
   $("orders").innerHTML = orders.length ? `<div class="row ord head"><span>Stock</span><span>Side</span><span>Price</span><span>Filled</span><span></span></div>` + orders.map(o =>
-    `<div class="row ord"><span>${o.symbol}</span><b class="${o.side === "BUY" ? "up" : "down"}" style="font-weight:500">${o.side === "BUY" ? "Buy" : "Sell"}</b><span>${pence(o.price)}</span><span>${pence(o.filled)} / ${pence(o.quantity)}</span><button class="x" data-id="${o.id}" title="Cancel order ${o.id}" aria-label="Cancel order ${o.id}">✕</button></div>`).join("")
+    `<div class="row ord"><span>${o.symbol}</span><b class="${o.side === "BUY" ? "up" : "down"}" style="font-weight:500">${o.side === "BUY" ? "Buy" : "Sell"}</b><span>${price(o.price)}</span><span>${count(o.filled)} / ${count(o.quantity)}</span><button class="x" data-id="${o.id}" title="Cancel order ${o.id}" aria-label="Cancel order ${o.id}">✕</button></div>`).join("")
     : `<div class="empty">Nothing resting in the book</div>`;
 }
 
@@ -350,8 +356,8 @@ function drawFoot(){
   document.body.classList.toggle("simple", state.view === "simple");
   $("pricefield").classList.toggle("off", state.type === "market"); $("price").disabled = state.type === "market";
   $("charttitle").textContent = state.symbol;
-  const q = +$("quantity").value, p = +$("price").value;
-  $("cost").textContent = state.type === "limit" && q > 0 && p > 0 ? `${pence(q)} × ${pence(p)}p = ${pounds(q * p)}` : state.type === "market" ? "Trades at once, at whatever the book offers" : "";
+  const q = +$("quantity").value, p = toPence($("price").value);
+  $("cost").textContent = state.type === "limit" && q > 0 && p > 0 ? `${count(q)} × ${price(p)} = ${pounds(q * p)}` : state.type === "market" ? "Trades at once, at whatever the book offers" : "";
 }
 
 // Candles arrive ready-made from the gateway in five widths. The live view runs on
@@ -395,7 +401,7 @@ function drawChart(market){
   const left = Math.max(0, (W - axis) - data.length * slot), x = i => left + i * slot + slot / 2;
   // price grid and axis
   g.strokeStyle = "#1E1E1E"; g.fillStyle = "#8E8E8E"; g.textAlign = "left"; g.lineWidth = 1;
-  for (let k = 0; k <= 4; k++){ const p = lo + (hi - lo) * k / 4, yy = Math.round(y(p)) + .5; g.beginPath(); g.moveTo(0, yy); g.lineTo(W - axis, yy); g.stroke(); g.fillText(pence(Math.round(p)), W - axis + 8, yy); }
+  for (let k = 0; k <= 4; k++){ const p = lo + (hi - lo) * k / 4, yy = Math.round(y(p)) + .5; g.beginPath(); g.moveTo(0, yy); g.lineTo(W - axis, yy); g.stroke(); g.fillText(plain(Math.round(p)), W - axis + 8, yy); }
   // candles and volume
   data.forEach((b, i) => {
     if (!b) return; const up = b.c >= b.o, colour = up ? "#5FD7AF" : "#ED4E3B", cx = Math.round(x(i)) + .5, w = Math.max(3, slot - 3);
@@ -407,7 +413,7 @@ function drawChart(market){
   // last price line and tag
   const last = live[live.length - 1].c, ly = Math.round(y(last)) + .5;
   g.setLineDash([3, 3]); g.strokeStyle = "#8E8E8E"; g.beginPath(); g.moveTo(0, ly); g.lineTo(W - axis, ly); g.stroke(); g.setLineDash([]);
-  g.fillStyle = "#fff"; g.fillRect(W - axis + 2, ly - 9, axis - 4, 18); g.fillStyle = "#000"; g.fillText(pence(last), W - axis + 8, ly);
+  g.fillStyle = "#fff"; g.fillRect(W - axis + 2, ly - 9, axis - 4, 18); g.fillStyle = "#000"; g.fillText(plain(last), W - axis + 8, ly);
   // time axis
   g.fillStyle = "#8E8E8E"; g.textAlign = "center";
   const every = Math.ceil(84 / slot); let labelled = null;
@@ -419,21 +425,21 @@ function drawChart(market){
     const i = Math.max(0, Math.min(data.length - 1, Math.floor((state.hover.x - left) / slot))); if (data[i]) shown = data[i];
     g.strokeStyle = "#4A4A4A"; g.beginPath(); g.moveTo(Math.round(x(i)) + .5, 0); g.lineTo(Math.round(x(i)) + .5, H - 20); g.stroke();
   }
-  $("read").innerHTML = `<b>${timeLabel(shown.t)}</b><b>O ${pence(shown.o)}</b><b>H ${pence(shown.h)}</b><b>L ${pence(shown.l)}</b><b>C ${pence(shown.c)}</b><b>V ${short(shown.v)}</b>`;
+  $("read").innerHTML = `<b>${timeLabel(shown.t)}</b><b>O ${plain(shown.o)}</b><b>H ${plain(shown.h)}</b><b>L ${plain(shown.l)}</b><b>C ${plain(shown.c)}</b><b>V ${short(shown.v)}</b>`;
 }
 
 // ---- input -------------------------------------------------------------------
 
 function suggestPrice(){
   const m = state.markets[state.symbol]; if (!m) return;
-  $("price").value = m.stats.last ?? m.stats.reference;
+  $("price").value = plain(m.stats.last ?? m.stats.reference);
 }
 function selectSymbol(name){ state.symbol = name; $("stock").value = name; suggestPrice(); draw(); }
 
 function place(side){
-  const quantity = Number($("quantity").value.replace(/,/g, "")), price = Number($("price").value.replace(/,/g, ""));
+  const quantity = Number($("quantity").value.replace(/,/g, "")), price = toPence($("price").value);
   if (!Number.isInteger(quantity) || quantity <= 0) return toast("Quantity must be a whole number above zero");
-  if (state.type === "limit" && (!Number.isInteger(price) || price <= 0)) return toast("Price must be a whole number of pence");
+  if (state.type === "limit" && !(price > 0)) return toast("Price must be pounds and pence, like 10.05");
   send({type:"order", account:+state.account, symbol:state.symbol, side, quantity, price: state.type === "limit" ? price : null});
 }
 
@@ -445,7 +451,7 @@ $("interval").onclick = e => { if (e.target.dataset.v){ state.interval = +e.targ
 $("view").onclick = e => { if (e.target.dataset.v){ state.view = e.target.dataset.v; draw(); } };
 $("scenarios").onclick = e => { if (e.target.dataset.v) send({type:"scenario", name:e.target.dataset.v, symbol:state.symbol}); };
 $("buy").onclick = () => place("BUY"); $("sell").onclick = () => place("SELL");
-$("book").onclick = e => { const l = e.target.closest(".lv[data-p]"); if (l){ $("price").value = l.dataset.p; state.type = "limit"; draw(); } };
+$("book").onclick = e => { const l = e.target.closest(".lv[data-p]"); if (l){ $("price").value = plain(+l.dataset.p); state.type = "limit"; draw(); } };
 $("orders").onclick = e => { const b = e.target.closest(".x"); if (b) send({type:"cancel", id:+b.dataset.id, account:+state.account}); };
 $("quantity").oninput = $("price").oninput = drawFoot;
 $("chart").onmousemove = e => { const r = e.target.getBoundingClientRect(); state.hover = {x:e.clientX - r.left}; drawChart(state.markets[state.symbol]); };

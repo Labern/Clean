@@ -172,7 +172,7 @@ details.listing summary:hover b{text-decoration:underline;text-underline-offset:
 .lab .presets button{all:unset;cursor:pointer;font-size:12.5px;color:var(--low);padding:4px 10px;border:1px solid var(--line2);border-radius:999px}
 .lab .presets button:hover{color:#000;background:var(--ink);border-color:var(--ink)}
 .ladder{font:400 13px var(--mono);min-height:260px}
-.rung{display:grid;grid-template-columns:54px 1fr;align-items:center;gap:10px;padding:3px 0}
+.rung{display:grid;grid-template-columns:64px 1fr;align-items:center;gap:10px;padding:3px 0}
 .rung b{text-align:right;font-weight:600}.rung.ask b{color:var(--sell)}.rung.bid b{color:var(--buy)}
 .queue{display:flex;gap:4px;flex-wrap:wrap}
 .queue span{border:1px solid var(--line2);border-radius:5px;padding:1px 6px;color:var(--low);white-space:nowrap;animation:rise .2s}
@@ -335,6 +335,8 @@ if (/^#step\d+$/.test(location.hash)) toggle(document.querySelector(location.has
 const lab = document.getElementById("lab");
 if (lab){
   let asks, bids, nextId, lines;
+  const pounds = pence => "£" + (pence / 100).toFixed(2);          // the engine counts pence; people read pounds
+  const toPence = text => { const m = /^£?\s*(\d{1,7})(?:\.(\d{1,2}))?$/.exec(text.trim()); return m ? +m[1] * 100 + +((m[2] || "") + "00").slice(0, 2) : null; };
   const el = id => lab.querySelector("#" + id);
   const reset = () => { asks = new Map(); bids = new Map(); nextId = 1; lines = []; };
   const best = (book, side) => [...book.keys()].sort((a, b) => side === "BUY" ? a - b : b - a)[0];
@@ -367,15 +369,15 @@ if (lab){
     }
   }
   function draw(){
-    const rung = (side, price, queue) => `<div class="rung ${side}"><b>${price}</b><div class="queue">${queue.map(o => `<span data-id="${o.id}" title="Order ${o.id}, account ${o.account}. Click to cancel.">${o.remaining}<small>#${o.id}</small></span>`).join("")}</div></div>`;
+    const rung = (side, price, queue) => `<div class="rung ${side}"><b>${pounds(price)}</b><div class="queue">${queue.map(o => `<span data-id="${o.id}" title="Order ${o.id}, account ${o.account}. Click to cancel.">${o.remaining}<small>#${o.id}</small></span>`).join("")}</div></div>`;
     const a = [...asks.keys()].sort((x, y) => y - x), b = [...bids.keys()].sort((x, y) => y - x);
     const bid = b[0], ask = a[a.length - 1];
     el("ladder").innerHTML = (a.map(p => rung("ask", p, asks.get(p))).join("") || `<div class="rung"><b></b><span style="color:var(--idle)">no asks</span></div>`)
-      + `<div class="gap">${bid != null && ask != null ? `best bid ${bid} · best ask ${ask} · spread ${ask - bid}` : "one side is empty: there is no spread"}</div>`
+      + `<div class="gap">${bid != null && ask != null ? `best bid ${pounds(bid)} · best ask ${pounds(ask)} · spread ${pounds(ask - bid)}` : "one side is empty: there is no spread"}</div>`
       + (b.map(p => rung("bid", p, bids.get(p))).join("") || `<div class="rung"><b></b><span style="color:var(--idle)">no bids</span></div>`);
     el("tape").innerHTML = lines.slice(-60).join("\n"); el("tape").scrollTop = 1e6;
   }
-  const order = side => { const q = parseInt(el("lq").value, 10), market = el("lp").value.trim().toUpperCase() === "MARKET", p = parseInt(el("lp").value, 10);
+  const order = side => { const q = parseInt(el("lq").value, 10), market = el("lp").value.trim().toUpperCase() === "MARKET", p = toPence(el("lp").value);
     if (!(q > 0) || (!market && !(p > 0))) return; submit(el("la").value, side, q, market ? null : p); };
   el("lbuy").onclick = () => order("BUY"); el("lsell").onclick = () => order("SELL");
   el("ladder").onclick = e => { const o = e.target.closest("[data-id]"); if (o) cancel(+o.dataset.id); };

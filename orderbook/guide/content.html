@@ -39,7 +39,7 @@
 
 <section id="market"><h2>The market, in plain words</h2>
 <p class="lede">An exchange is a place where people who want to buy meet people who want to sell, and a rule decides who trades with whom, at what price.</p>
-<p>Everything below uses PEN as the stock and pence as the unit. A price of <b>1,002</b> means £10.02 a share.</p>
+<p>Everything below uses PEN as the stock. Prices are in pounds: <b>£10.02</b> a share. Inside, the engine counts in whole pence, so that same price is the number <code>1002</code> in the lines it reads and writes.</p>
 
 <h3>The order book</h3>
 <p>Someone who wants to buy says how many shares and the most they will pay. That is a <b>bid</b>. Someone who wants to sell says how many and the least they will accept. That is an <b>ask</b> (also called an offer). If nobody on the other side agrees yet, the order waits. The list of everyone waiting is the <b>order book</b>.</p>
@@ -50,11 +50,11 @@
     <h5>Place an order</h5>
     <div class="field"><label for="la">Account</label><select id="la"><option value="1">1 (you)</option><option value="2">2</option><option value="3">3</option></select></div>
     <div class="field"><label for="lq">Quantity</label><input id="lq" value="50" inputmode="numeric"></div>
-    <div class="field"><label for="lp">Price</label><input id="lp" value="1001" title="A price in pence, or the word MARKET"></div>
+    <div class="field"><label for="lp">Price</label><input id="lp" value="10.01" title="A price in pounds, or the word MARKET"></div>
     <div class="sides"><button class="buy" id="lbuy">Buy</button><button class="sell" id="lsell">Sell</button></div>
     <h5 style="margin-top:18px">Or watch one happen</h5>
     <div class="presets">
-      <button data-do="fill">Fill the book</button><button data-do="cross">Buy 70 at 1,002</button><button data-do="sweep">Sell 200 at market</button><button data-do="self">Trade with yourself</button><button data-do="clear">Empty it</button>
+      <button data-do="fill">Fill the book</button><button data-do="cross">Buy 70 at £10.02</button><button data-do="sweep">Sell 200 at market</button><button data-do="self">Trade with yourself</button><button data-do="clear">Empty it</button>
     </div>
     <p style="font-size:13px;color:var(--muted);margin-top:14px">Type <code>MARKET</code> as the price for a market order. Click an order in the book to cancel it.</p>
   </div>
@@ -63,7 +63,7 @@
     <div class="ladder" id="ladder"></div>
   </div>
   <div>
-    <h5>What the engine says</h5>
+    <h5>What the engine says, in pence</h5>
     <div class="tape" id="tape"></div>
   </div>
 </div>
@@ -74,10 +74,10 @@
   <div><dt>Bid</dt><dd>An order to buy that is waiting in the book. The <b>best bid</b> is the highest: the most anyone will pay right now.</dd></div>
   <div><dt>Ask</dt><dd>An order to sell that is waiting. The <b>best ask</b> is the lowest: the least anyone will accept right now.</dd></div>
   <div><dt>Spread</dt><dd>Best ask minus best bid. The gap nobody has yet agreed to cross. Tight in a busy stock, wide in a quiet or frightened one.</dd></div>
-  <div><dt>Tick</dt><dd>The smallest step a price may move in. PEN's tick is 1 penny; BIG's is 5, so 5,603 is not a price BIG can trade at.</dd></div>
+  <div><dt>Tick</dt><dd>The smallest step a price may move in. PEN's tick is 1p; BIG's is 5p, so £56.03 is not a price BIG can trade at.</dd></div>
   <div><dt>Price level</dt><dd>All the orders waiting at one price. A level is a queue: first to arrive is first to trade.</dd></div>
   <div><dt>Depth</dt><dd>How many shares are waiting at each level. A deep book absorbs a big order with little change in price; a thin one does not.</dd></div>
-  <div><dt>Limit order</dt><dd>"Buy 100 at 1,000 or better." It trades at once if it can, and the rest waits in the book at its limit.</dd></div>
+  <div><dt>Limit order</dt><dd>"Buy 100 at £10.00 or better." It trades at once if it can, and the rest waits in the book at its limit.</dd></div>
   <div><dt>Market order</dt><dd>"Buy 100 now, at whatever is being asked." It never waits. If the book runs out, what is left is cancelled.</dd></div>
   <div><dt>Crossing</dt><dd>An arriving order crosses when its price reaches the other side: a buy at or above the best ask, a sell at or below the best bid. Crossing is what causes a trade.</dd></div>
   <div><dt>Maker and taker</dt><dd>The <b>maker</b> was waiting in the book. The <b>taker</b> arrived and crossed. The trade happens at the maker's price, because the maker named it first.</dd></div>
@@ -96,13 +96,13 @@
 </dl>
 
 <h3>The matching rule, once, slowly</h3>
-<p>Press <b>Fill the book</b> above, then <b>Buy 70 at 1,002</b>. The best ask is 1,002, and two orders wait there: 40 shares, then 60. The buyer's limit reaches 1,002, so it crosses.</p>
+<p>Press <b>Fill the book</b> above, then <b>Buy 70 at £10.02</b>. The best ask is £10.02, and two orders wait there: 40 shares, then 60. The buyer's limit reaches £10.02, so it crosses.</p>
 <ol>
-  <li>The oldest order at 1,002 has 40. The buyer takes all 40. That order is finished and leaves the book.</li>
-  <li>The buyer still wants 30. The next order at 1,002 has 60. The buyer takes 30; that order shrinks to 30 and stays at the front of its queue.</li>
-  <li>The buyer has all 70. Nothing waits. Two <code>TRADE</code> lines were printed, both at 1,002, the makers' price.</li>
+  <li>The oldest order at £10.02 has 40. The buyer takes all 40. That order is finished and leaves the book.</li>
+  <li>The buyer still wants 30. The next order at £10.02 has 60. The buyer takes 30; that order shrinks to 30 and stays at the front of its queue.</li>
+  <li>The buyer has all 70. Nothing waits. Two <code>TRADE</code> lines were printed, both at £10.02 (<code>1002</code>), the makers' price.</li>
 </ol>
-<p>Had the buyer bid 1,010, the trades would still be at 1,002: a taker never pays more than the maker asked. The 8 pence saved per share is <b>price improvement</b>, and the exchange hands it back.</p>
+<p>Had the buyer bid £10.10, the trades would still be at £10.02: a taker never pays more than the maker asked. The 8p saved per share is <b>price improvement</b>, and the exchange hands it back.</p>
 <p>Now press <b>Sell 200 at market</b>. It walks down the bids, best price first, until it is filled or the book is empty. That is a sweep, and in a thin book it is how a price collapses.</p>
 
 <h3>What this exchange leaves out</h3>
@@ -378,19 +378,19 @@ All tests passed (117453 assertions in 75 test cases)
 <p>Same members, 8 bytes apart. With a million orders in the book that is 8 megabytes, and more orders fitting in the processor's cache.</p>
 
 <h3>The life of one order</h3>
-<p>Account 2 has offered 100 shares at 1,000 and 100 more at 1,010. Account 1 has £10,000 and sends:</p>
+<p>Account 2 has offered 100 shares at £10.00 and 100 more at £10.10. Account 1 has £10,000 and sends an order to buy 150 at up to £10.10. On the wire, in pence:</p>
 <div class="term-out"><b>BUY 3 1 PEN 150 1010</b>
 ACCEPTED 3 1 PEN BUY 150 1010
 TRADE PEN 1000 100 1 3 2 1 BUY
 TRADE PEN 1010 50 2 3 2 1 BUY</div>
 <ol class="steps-ol">
-  <li><b>Protocol.</b> The line is cut into seven fields. <code>3</code>, <code>1</code> and <code>150</code> must be whole numbers that fit their types; <code>PEN</code> is looked up. Out comes a <code>NewOrder</code>.</li>
+  <li><b>Protocol.</b> The line is cut into seven fields. <code>3</code>, <code>1</code> and <code>150</code> must be whole numbers that fit their types; <code>1010</code> is the price, £10.10, in pence; <code>PEN</code> is looked up. Out comes a <code>NewOrder</code>.</li>
   <li><b>Journal.</b> The line is written to the journal before anything else happens.</li>
-  <li><b>Exchange: check.</b> Is 3 higher than every order id so far? Does PEN exist? Does account 1? Is 150 a sensible quantity, 1,010 a sensible price and on the tick?</li>
-  <li><b>Exchange: reserve.</b> The most this could cost is 150 × 1,010 = 151,500 pence. That moves from available to reserved. If the account had less, the order would be rejected here and the book would never see it.</li>
-  <li><b>OrderBook: match.</b> Best ask is 1,000, and 1,000 ≤ 1,010, so it crosses: 100 shares at 1,000. Next best is 1,010: 50 shares at 1,010. Nothing left to buy.</li>
-  <li><b>Exchange: settle.</b> For each trade the buyer's reserved cash is spent and the shares arrive; the seller's reserved shares are spent and the cash arrives. Total paid: 100,000 + 50,500 = 150,500.</li>
-  <li><b>Exchange: release.</b> 151,500 was reserved, 150,500 was spent, nothing is resting. The 1,000 left over, the price improvement on the first hundred shares, goes back to available.</li>
+  <li><b>Exchange: check.</b> Is 3 higher than every order id so far? Does PEN exist? Does account 1? Is 150 a sensible quantity, £10.10 a sensible price and on the tick?</li>
+  <li><b>Exchange: reserve.</b> The most this could cost is 150 × £10.10 = £1,515.00. That moves from available to reserved. If the account had less, the order would be rejected here and the book would never see it.</li>
+  <li><b>OrderBook: match.</b> Best ask is £10.00, which is within the £10.10 limit, so it crosses: 100 shares at £10.00. Next best is £10.10: 50 shares at £10.10. Nothing left to buy.</li>
+  <li><b>Exchange: settle.</b> For each trade the buyer's reserved cash is spent and the shares arrive; the seller's reserved shares are spent and the cash arrives. Total paid: £1,000.00 + £505.00 = £1,505.00.</li>
+  <li><b>Exchange: release.</b> £1,515.00 was reserved, £1,505.00 was spent, nothing is resting. The £10.00 left over, the price improvement on the first hundred shares, goes back to available.</li>
   <li><b>Protocol.</b> The three events are written out as three lines.</li>
 </ol>
 
@@ -559,15 +559,16 @@ TRADE PEN 1010 50 2 3 2 1 BUY</div>
 </section>
 
 <section id="cli"><h2>The command line</h2>
-<p class="lede">The engine reads one command per line and writes one event per line. Prices and cash are whole pence.</p>
+<p class="lede">The engine reads one command per line and writes one event per line.</p>
+<p>On the wire, prices and cash are whole pence: <code>1005</code> is £10.05 and <code>1000000</code> is £10,000.00. The web page shows and accepts pounds, and converts at its edge. The engine itself never handles a decimal point.</p>
 <div class="term-out"><b>$ reference/build/orderbook --journal exchange.journal</b></div>
 <table class="term">
   <tr><th>Command</th><th>Meaning</th></tr>
-  <tr><td><code>SYMBOL PEN 1</code></td><td>List a stock called PEN with a tick of 1 penny.</td></tr>
+  <tr><td><code>SYMBOL PEN 1</code></td><td>List a stock called PEN with a tick of 1p.</td></tr>
   <tr><td><code>DEPOSIT 1 GBP 1000000</code></td><td>Give account 1 £10,000.00. The account is opened if it is new.</td></tr>
   <tr><td><code>DEPOSIT 2 PEN 500</code></td><td>Give account 2 500 shares of PEN.</td></tr>
-  <tr><td><code>BUY 7 1 PEN 100 1005</code></td><td>Order 7, account 1: buy 100 PEN at 1,005 or better. The rest waits.</td></tr>
-  <tr><td><code>SELL 8 2 PEN 100 1005 IOC</code></td><td>Immediate-or-cancel: sell what you can at 1,005 now, cancel the rest.</td></tr>
+  <tr><td><code>BUY 7 1 PEN 100 1005</code></td><td>Order 7, account 1: buy 100 PEN at £10.05 or better. The rest waits.</td></tr>
+  <tr><td><code>SELL 8 2 PEN 100 1005 IOC</code></td><td>Immediate-or-cancel: sell what you can at £10.05 now, cancel the rest.</td></tr>
   <tr><td><code>BUY 9 1 PEN 100 MARKET</code></td><td>Buy 100 now at whatever is asked.</td></tr>
   <tr><td><code>CANCEL 7 1 PEN</code></td><td>Cancel order 7. Only account 1, its owner, may.</td></tr>
   <tr><td><code>BOOK PEN 5</code></td><td>Show the best 5 levels each side, the last price and the volume.</td></tr>

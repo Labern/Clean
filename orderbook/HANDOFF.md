@@ -73,7 +73,8 @@ Order: **code, then the command line, then the web page.**
 ### The engine in one page
 
 - Four layers, each knowing only the ones below: `PriceLevel` (queue at one price, a hand-written doubly linked list through the orders) → `OrderBook` (one stock: `std::map` of levels per side, `std::unordered_map` owning the orders) → `Exchange` (all books, all accounts; check, reserve, settle) → `Engine` (text in, text out, journal).
-- Prices and money are whole pence in `std::int64_t`. Quantity is `std::uint32_t`. `Order` is 56 bytes.
+- Prices and money are whole pence in `std::int64_t` inside the engine and on its wire (`1002`). Every page shows
+  and accepts pounds (£10.02) and converts at its edge. Quantity is `std::uint32_t`. `Order` is 56 bytes.
 - Matching is price-time priority. Trades happen at the maker's price. Limit, market, immediate-or-cancel, cancel, self-trade prevention.
 - Money is reserved before an order touches the book and released or spent after. The books balance to the penny after every command, and a test audits that.
 - Errors: `std::expected` for rejections, exceptions for the journal failing, `assert` for our own bugs.

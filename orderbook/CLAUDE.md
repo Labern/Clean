@@ -19,6 +19,10 @@ build on. His knowledge of C++ comes before everything else here.
 - **Code is always syntax-highlighted, everywhere it appears, no exceptions**: listings, snippets, terminal
   sessions, code inside a sentence, JSON. The look is his VS Code: GitHub Dark, line numbers, coloured bracket
   pairs (`guide/highlight.py`).
+- **Prices are shown to people in pounds (£10.02), never as bare pence (1002).** The engine counts in integer pence
+  and its wire format is pence; every page converts at its edge.
+- **A change he asks for is made everywhere at once** (web page, guide, both PDFs, drills, handoff, README)
+  without being asked again. His words: "Any change I request should be updated everywhere, without me asking."
 - Before showing him anything visual: screenshot every screen and look at it. He will not accept visual errors.
 - Read `/LESSONS.md` before changing anything and add to it when something breaks.
 
