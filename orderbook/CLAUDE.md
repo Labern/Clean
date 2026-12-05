@@ -69,6 +69,13 @@ republish the two Claude artifacts.
   `again/` passes, the film says he rebuilt it from memory. Aim, his words: someone who knows nothing about markets
   or code should think "this is next level".
 
+## Where it lives
+
+He keeps OrderBook(); in the public `Clean` repository on purpose: "it's kind of the crowning achievement of the /Clean
+series of projects" (5 Dec 2026). He also said that everything from here on might be private and a company asset:
+anything new beyond this course (bots, a platform, a product) goes in a private repository, and nothing of it on
+the public GitHub Pages site, unless he says otherwise.
+
 ## Ideas he raised, to think about (not challenges yet)
 
 - Trading hours: a stock-market day with an opening auction, a close, and pre- and after-hours sessions. Today the
