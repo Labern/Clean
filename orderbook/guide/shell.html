@@ -342,8 +342,9 @@ if (lab){
   const best = (book, side) => [...book.keys()].sort((a, b) => side === "BUY" ? a - b : b - a)[0];
   function submit(account, side, quantity, price){
     const id = nextId++, makers = side === "BUY" ? asks : bids, market = price == null;
-    lines.push(`<span class="in">${side} ${id} ${account} PEN ${quantity} ${market ? "MARKET" : price}</span>`);
-    lines.push(`<span class="ok">ACCEPTED</span> ${id} ${account} PEN ${side} ${quantity} ${market ? "MARKET" : price}`);
+    const wire = pence => (pence / 100).toFixed(2);           // the engine writes money as 10.02
+    lines.push(`<span class="in">${side} ${id} ${account} PEN ${quantity} ${market ? "MARKET" : wire(price)}</span>`);
+    lines.push(`<span class="ok">ACCEPTED</span> ${id} ${account} PEN ${side} ${quantity} ${market ? "MARKET" : wire(price)}`);
     let remaining = quantity, self = false;
     while (remaining > 0 && makers.size){
       const level = best(makers, side), queue = makers.get(level);
@@ -351,7 +352,7 @@ if (lab){
       const maker = queue[0];
       if (maker.account === account){ self = true; break; }
       const traded = Math.min(remaining, maker.remaining);
-      lines.push(`<span class="tr">TRADE PEN ${level} ${traded} ${maker.id} ${id} ${maker.account} ${account} ${side}</span>`);
+      lines.push(`<span class="tr">TRADE PEN ${wire(level)} ${traded} ${maker.id} ${id} ${maker.account} ${account} ${side}</span>`);
       remaining -= traded; maker.remaining -= traded;
       if (!maker.remaining){ queue.shift(); if (!queue.length) makers.delete(level); }
     }
@@ -373,7 +374,7 @@ if (lab){
     const a = [...asks.keys()].sort((x, y) => y - x), b = [...bids.keys()].sort((x, y) => y - x);
     const bid = b[0], ask = a[a.length - 1];
     el("ladder").innerHTML = (a.map(p => rung("ask", p, asks.get(p))).join("") || `<div class="rung"><b></b><span style="color:var(--idle)">no asks</span></div>`)
-      + `<div class="gap">${bid != null && ask != null ? `best bid ${pounds(bid)} · best ask ${pounds(ask)} · spread ${pounds(ask - bid)}` : "one side is empty: there is no spread"}</div>`
+      + `<div class="gap">${bid != null && ask != null ? `bid ${pounds(bid)} · ask ${pounds(ask)} · spread ${pounds(ask - bid)}` : "one side is empty: there is no spread"}</div>`
       + (b.map(p => rung("bid", p, bids.get(p))).join("") || `<div class="rung"><b></b><span style="color:var(--idle)">no bids</span></div>`);
     el("tape").innerHTML = lines.slice(-60).join("\n"); el("tape").scrollTop = 1e6;
   }

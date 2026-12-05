@@ -87,7 +87,7 @@ OrderBook::OrderBook(SymbolId symbol)
 <p>A local variable lives until the closing brace of its block. When it dies, its <b>destructor</b> runs, always, even if the block is left by an exception. C++ builds all its resource handling on that one guarantee.</p>
 <pre class="cpp">{
     ob::Journal journal{"exchange.journal"};   // constructor opens the file
-    journal.append("SYMBOL PEN 1");
+    journal.append("SYMBOL PEN 0.01");
 }                                              // destructor runs here: the file is closed</pre>
 <p>A class that acquires something in its constructor and releases it in its destructor cannot leak it. The idea has an unhelpful name, "resource acquisition is initialisation"; just remember <b>the object owns the resource</b>. <code>std::vector</code> owns its memory, <code>std::ofstream</code> its file, <code>std::string</code> its characters.</p>
 <p>It follows that you almost never write a destructor. If every member already cleans up after itself, the compiler-written destructor is correct. That is the <b>rule of zero</b>, and it is why <code>Journal</code> has no destructor. The engine contains no <code>new</code> and no <code>delete</code> anywhere.</p>
@@ -170,7 +170,7 @@ const Quantity traded = std::min(remaining, maker.remaining);</pre>
   <tr><td><code>std::string_view</code></td><td>A pointer and a length looking at someone else's text. Owns nothing.</td><td></td><td>Cannot.</td><td>It must not outlive the text.</td></tr>
 </table>
 <p>Start with <code>std::vector</code>; it is the right answer more often than everything else together, because side-by-side memory is what processors are fast at. Reach for another when you need a guarantee a vector cannot give. In the book that guarantee is "elements never move", because orders point at levels and levels point at orders.</p>
-<pre class="cpp">std::map&lt;Price, PriceLevel&gt; asks;
+<pre class="cpp">std::map&lt;Price, PriceLevel&gt; asks;     // keys are pence: 1005 is £10.05
 asks[1005];                         // operator[] CREATES the entry if it is missing
 auto it = asks.find(1005);          // find does not; returns asks.end() if absent
 if (it != asks.end()) { it-&gt;first; it-&gt;second; }    // key, value
@@ -213,6 +213,7 @@ catch (const std::exception&amp; error)     // catch by const reference
 <p>A thrown exception leaves each function on the way up, running the destructors of everything local as it goes, until a <code>catch</code> takes it. That is why resources owned by objects are safe. The engine throws in three places, all in <code>journal.cpp</code>, and catches in one, <code>main</code>.</p>
 
 <h3>Headers, namespaces and the one-definition rule</h3>
+<p><b>Why <code>.hpp</code> and not <code>.h</code>?</b> The compiler does not care: an <code>#include</code> pastes in whatever file it names. The ending is for people and tools. <code>.h</code> is shared with C, so a <code>.h</code> file might be C, C++, or written to work as both. <code>.hpp</code> says "C++ only", pairs visibly with <code>.cpp</code>, and tells editors which language to assume. Both are common; Google and LLVM use <code>.h</code>, Boost uses <code>.hpp</code>. What matters is one convention per project. The standard library's own headers have no ending at all: <code>&lt;vector&gt;</code>, <code>&lt;map&gt;</code>.</p>
 <ul>
   <li>A header is pasted into every source file that includes it. So a header holds declarations, and definitions only of things marked <code>inline</code> or <code>constexpr</code>, templates, and functions written inside a class.</li>
   <li>Every function and variable must be defined exactly once across the whole program. Define an ordinary function in a header that two source files include, and the linker reports a duplicate.</li>
@@ -238,6 +239,25 @@ Amount{quantity};                              // brace conversion: refuses to l
 
 assert(order.level == this);                   // checked while developing, removed from release builds
 static_assert(sizeof(Order) == 56);            // checked by the compiler</pre>
+
+<h3>Versions of C++: what this code needs, and what older code looks like</h3>
+<p>C++ is revised every three years. The engine is written in C++23, but almost all of it is older. Here is everything it uses that a given version lacks.</p>
+<table>
+  <tr><th>Feature</th><th>Since</th><th>Used in</th><th>Written before it existed</th></tr>
+  <tr><td><code>std::expected</code>, <code>std::unexpected</code></td><td><b>C++23</b></td><td>exchange, protocol</td><td>Return a <code>bool</code> or an error code, and pass the result out through a reference parameter.</td></tr>
+  <tr><td><code>std::format</code>, <code>std::format_to</code></td><td>C++20</td><td>protocol, engine, main</td><td><code>std::to_string</code> and <code>+=</code>, or <code>&lt;&lt;</code> into a <code>std::ostringstream</code>, or <code>snprintf</code>.</td></tr>
+  <tr><td><code>map.contains(key)</code></td><td>C++20</td><td>two lines</td><td><code>map.find(key) != map.end()</code>, or <code>map.count(key) != 0</code>.</td></tr>
+  <tr><td>Designated initialisers, <code>{.low = 1, .high = 2}</code></td><td>C++20</td><td>one drill</td><td>Positional: <code>{1, 2}</code>.</td></tr>
+  <tr><td><code>std::optional</code>, <code>std::variant</code>, <code>std::string_view</code></td><td>C++17</td><td>throughout</td><td>A pointer that might be null; a <code>union</code> with a tag, or a base class; <code>const std::string&amp;</code> or a <code>const char*</code> and a length.</td></tr>
+  <tr><td><code>std::from_chars</code></td><td>C++17</td><td>protocol</td><td><code>std::strtoull</code> and checking <code>errno</code> and the end pointer by hand.</td></tr>
+  <tr><td>Structured bindings, <code>auto&amp; [price, level]</code></td><td>C++17</td><td>order book, tests</td><td><code>it-&gt;first</code> and <code>it-&gt;second</code>.</td></tr>
+  <tr><td><code>if (init; condition)</code></td><td>C++17</td><td>exchange</td><td>Declare the variable on the line before.</td></tr>
+  <tr><td><code>[[nodiscard]]</code>, <code>inline</code> variables, <code>std::filesystem</code></td><td>C++17</td><td>throughout</td><td>Nothing (the warning did not exist); <code>extern</code> in the header and one definition in a source file; plain strings for paths.</td></tr>
+  <tr><td><code>auto</code>, lambdas, range-for, <code>enum class</code>, <code>nullptr</code>, <code>constexpr</code>, <code>std::unordered_map</code>, <code>std::array</code>, <code>std::move</code>, <code>= delete</code>, <code>static_assert</code>, <code>&lt;cstdint&gt;</code>, <code>noexcept</code></td><td>C++11</td><td>everywhere</td><td>This is the line between old and modern C++. Before it: iterator types written out in full, function objects instead of lambdas, plain <code>enum</code>, <code>NULL</code>, copies where moves now happen.</td></tr>
+  <tr><td>Classes, references, pointers, <code>const</code>, templates, <code>std::vector</code>, <code>std::map</code>, <code>std::list</code>, exceptions, namespaces</td><td>C++98</td><td>everywhere</td><td>The core of the language, unchanged.</td></tr>
+</table>
+<p><b>How big the difference really is.</b> As C++17 the engine would change in about 60 lines across four files, and read almost the same. As C++11 it would be noticeably longer and clumsier: no <code>optional</code>, <code>variant</code> or <code>string_view</code>, so more pointers, more copying, and hand-written parsing. As C++98 it would be a different style of program. Most C++ you will read at work is C++11 to C++17, and every idea in this course carries straight over to it: classes and invariants, ownership and lifetime, <code>const</code>, references and pointers, templates, the containers, error handling. The newer features change how much you type, not how you think.</p>
+<p>Reading older code, the tells are: <code>NULL</code> instead of <code>nullptr</code>; iterator types spelled out (<code>std::map&lt;Price, PriceLevel&gt;::iterator it = …</code>); <code>typedef</code> instead of <code>using</code>; <code>new</code> and <code>delete</code> in ordinary code; and plain <code>enum</code>.</p>
 
 <h3>What the engine does not use, and why</h3>
 <table>
@@ -313,7 +333,7 @@ if (std::ifstream saved{path})     // main.cpp: open it, and enter the block onl
 <p><code>std::istream</code> is what <code>std::cin</code>, a <code>std::ifstream</code> and a <code>std::istringstream</code> all are underneath. A function that takes <code>std::istream&amp;</code> reads from any of them. In production <code>replay</code> is handed a file; a test can hand it a string:</p>
 <pre class="cpp">#include &lt;sstream&gt;
 
-std::istringstream text{"SYMBOL PEN 1\nDEPOSIT 1 GBP 100000\n"};   // a string, read as a stream
+std::istringstream text{"SYMBOL PEN 0.01\nDEPOSIT 1 GBP 1000.00\n"};   // a string, read as a stream
 engine.replay(text);
 
 std::ostringstream line;                     // a stream that writes into a string

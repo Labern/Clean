@@ -43,6 +43,17 @@ BOOK_DEPTH = 14          # price levels shown on each side
 # Candle widths in seconds, and how many of each to keep: 5 s, 1 min, 15 min, 1 h, 1 day.
 INTERVALS = {5: 720, 60: 1500, 900: 1200, 3600: 1200, 86400: 400}
 MAX_QUANTITY = 1_000_000_000
+
+
+def to_wire(pence: int) -> str:
+    """Whole pence as the engine writes money: 1005 -> "10.05"."""
+    return f"{pence // 100}.{pence % 100:02d}"
+
+
+def from_wire(text: str) -> int:
+    """Money as the engine writes it, back to whole pence: "10.05" -> 1005. No floats."""
+    pounds, _, pence = text.partition(".")
+    return int(pounds) * 100 + int((pence + "00")[:2])
 MAX_PRICE = 1_000_000_000
 
 
@@ -264,9 +275,9 @@ class Gateway:
         """First run only: list the stocks and fund the accounts. These commands go
         into the journal like any other, so a replay rebuilds them too."""
         for symbol in self.config["symbols"]:
-            self.send(f"SYMBOL {symbol['name']} {symbol['tick']}")
+            self.send(f"SYMBOL {symbol['name']} {to_wire(symbol['tick'])}")
         for account in self.config["accounts"]:
-            self.send(f"DEPOSIT {account['id']} GBP {account['cash']}")
+            self.send(f"DEPOSIT {account['id']} GBP {to_wire(account['cash'])}")
             for symbol in self.config["symbols"]:
                 self.send(f"DEPOSIT {account['id']} {symbol['name']} {account['shares']}")
 
@@ -341,7 +352,7 @@ class Gateway:
             "type": "MARKET" if price is None else "LIMIT", "price": price,
             "quantity": quantity, "filled": 0, "status": "NEW"}
 
-        priced = "MARKET" if price is None else str(price)
+        priced = "MARKET" if price is None else to_wire(price)
         self.sent_at.append((order_id, time.perf_counter()))
         self.send(f"{side} {order_id} {account} {symbol} {quantity} {priced}{' IOC' if ioc and price is not None else ''}")
         return order_id
@@ -424,7 +435,7 @@ class Gateway:
             log.warning("engine: %s", line)
 
     def on_trade(self, fields: list[str]) -> None:
-        symbol, price, quantity = fields[1], int(fields[2]), int(fields[3])
+        symbol, price, quantity = fields[1], from_wire(fields[2]), int(fields[3])
         maker_order, taker_order = int(fields[4]), int(fields[5])
         maker_account, taker_account, taker_side = int(fields[6]), int(fields[7]), fields[8]
 
@@ -451,28 +462,29 @@ class Gateway:
              taker_side, now))
 
     def on_book(self, fields: list[str]) -> None:
-        # BOOK PEN LAST 1010 VOLUME 150 BIDS 990x100 ... ASKS 1010x50 ...
+        # BOOK PEN LAST 10.10 VOLUME 150 BIDS 9.90x100 ... ASKS 10.10x50 ...
         market = self.markets.get(fields[1])
         if market is None:
             return
         asks_at = fields.index("ASKS")
-        market.bids = [[int(p), int(v)] for p, v in (f.split("x") for f in fields[7:asks_at])]
-        market.asks = [[int(p), int(v)] for p, v in (f.split("x") for f in fields[asks_at + 1:])]
+        market.bids = [[from_wire(p), int(v)] for p, v in (f.split("x") for f in fields[7:asks_at])]
+        market.asks = [[from_wire(p), int(v)] for p, v in (f.split("x") for f in fields[asks_at + 1:])]
         market.book_changed = True
 
     def on_account(self, fields: list[str]) -> None:
-        # ACCOUNT 1 GBP 849500 0 PEN 150 0 ...
+        # ACCOUNT 1 GBP 8495.00 0.00 PEN 150 0 ...   (cash in pounds, shares as counts)
         account = self.accounts.get(int(fields[1]))
         if account is None:
             return
         balances = {}
         for i in range(2, len(fields) - 2, 3):
-            balances[fields[i]] = [int(fields[i + 1]), int(fields[i + 2])]
+            read = from_wire if fields[i] == "GBP" else int
+            balances[fields[i]] = [read(fields[i + 1]), read(fields[i + 2])]
             self.store.write(
                 "insert into balances (account, asset, available, reserved) values (%s, %s, %s, %s) "
                 "on conflict (account, asset) do update set available = excluded.available, "
                 "reserved = excluded.reserved, updated_at = now()",
-                (account["id"], fields[i], int(fields[i + 1]), int(fields[i + 2])))
+                (account["id"], fields[i], *balances[fields[i]]))
         account["balances"] = balances
         account["changed"] = True
 

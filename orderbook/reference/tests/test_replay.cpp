@@ -2,6 +2,7 @@
 
 #include "ob/engine.hpp"
 #include "ob/journal.hpp"
+#include "ob/protocol.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -23,12 +24,12 @@ namespace
 std::vector<std::string> random_session(std::size_t orders)
 {
     std::mt19937 random{20261205}; // fixed seed: every run sees the same session
-    std::vector<std::string> lines{"SYMBOL PEN 1", "SYMBOL MIS 5", "SYMBOL RAN 1"};
+    std::vector<std::string> lines{"SYMBOL PEN 0.01", "SYMBOL MIS 0.05", "SYMBOL RAN 0.01"};
     const std::vector<std::string> names{"PEN", "MIS", "RAN"};
 
     for (int account = 1; account <= 8; ++account)
     {
-        lines.push_back("DEPOSIT " + std::to_string(account) + " GBP 500000000");
+        lines.push_back("DEPOSIT " + std::to_string(account) + " GBP 5000000.00");
         for (const std::string& name : names)
         {
             lines.push_back("DEPOSIT " + std::to_string(account) + " " + name + " 100000");
@@ -58,7 +59,7 @@ std::vector<std::string> random_session(std::size_t orders)
         else
         {
             line << side << ' ' << id << ' ' << account << ' ' << name << ' ' << pick(0, 400) << ' '
-                 << pick(950, 1050) * 5;
+                 << format_money(pick(950, 1050) * 5);
         }
         lines.push_back(line.str());
     }
@@ -146,9 +147,9 @@ TEST_CASE("queries are not journalled; everything else is, including rejected or
         Journal journal{path};
         engine.attach(journal);
         std::string out;
-        engine.handle("SYMBOL PEN 1", out);
+        engine.handle("SYMBOL PEN 0.01", out);
         engine.handle("BOOK PEN", out);
-        engine.handle("BUY 1 99 PEN 10 1000", out); // rejected: no such account
+        engine.handle("BUY 1 99 PEN 10 10.00", out); // rejected: no such account
         engine.handle("ACCOUNT 1", out);
         engine.handle("not a command", out);
         journal.flush();
@@ -157,7 +158,7 @@ TEST_CASE("queries are not journalled; everything else is, including rejected or
     std::ifstream saved{path};
     const std::string contents{std::istreambuf_iterator<char>{saved},
                                std::istreambuf_iterator<char>{}};
-    CHECK(contents == "SYMBOL PEN 1\nBUY 1 99 PEN 10 1000\n");
+    CHECK(contents == "SYMBOL PEN 0.01\nBUY 1 99 PEN 10 10.00\n");
 
     std::filesystem::remove(path);
 }

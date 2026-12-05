@@ -70,7 +70,9 @@ void print_usage()
                  "  SELL    <order_id> <account> <symbol> <quantity> <price | MARKET> [IOC]\n"
                  "  CANCEL  <order_id> <account> <symbol>\n"
                  "  BOOK    <symbol> [depth]\n"
-                 "  ACCOUNT <account>\n";
+                 "  ACCOUNT <account>\n"
+                 "\n"
+                 "Prices and cash are in pounds: 10.05. Quantities are whole shares.\n";
 }
 
 /// Ctrl-C or `kill`: close standard input, so the read loop sees end-of-file and the

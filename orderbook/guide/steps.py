@@ -33,11 +33,14 @@ STEPS = [
              "<b><code>enum class</code> with <code>std::uint8_t</code> underneath</b>. Plain <code>enum</code> leaks its "
              "names into the surrounding scope and converts to <code>int</code> silently. The one-byte base keeps "
              "<code>Order</code> small.",
+             "<b>One <code>Currency</code>, named once</b>, not <code>100</code> and <code>\"GBP\"</code> scattered through the code. "
+             "Everything that turns pence into pounds asks it, so a second currency starts with one change in one place. "
+             "Simplified: one currency for the whole exchange; a real one prices each stock in its own.",
              "<b><code>inline constexpr</code> for constants</b>. <code>#define</code> ignores scope and type; a plain "
              "<code>const</code> in a header gives every source file its own copy.",
          ],
-         learn="type aliases, fixed-width integers, <code>enum class</code>, <code>constexpr</code>, namespaces, "
-               "<code>#pragma once</code>."),
+         learn="type aliases, fixed-width integers, a small struct with a <code>constexpr</code> function, <code>enum class</code>, "
+               "namespaces, <code>#pragma once</code>."),
     dict(session=1, file="include/ob/order.hpp", title="One resting order, 56 bytes",
          why="The smallest real thing in the system. An order in the book is a struct with its queue links built in. "
              "Write the members in this exact order and then look at the two <code>static_assert</code> lines: the "
@@ -220,8 +223,10 @@ STEPS = [
     dict(session=3, file="src/protocol.cpp", title="Text to commands, events to text",
          why="The longest file, and the most repetitive: one small parser per command, one small formatter per event. "
              "The interesting parts are at the top: <code>split</code>, which cuts a line into fields without copying "
-             "a single character, and <code>parse_number</code>, a template that turns text into any integer type "
-             "and refuses anything that is not exactly a number that fits.",
+             "a single character; <code>parse_number</code>, a template that turns text into any integer type and "
+             "refuses anything that is not exactly a number that fits; and <code>parse_money</code>, which reads "
+             "<code>10.05</code> as 1,005 pence with no floating point. This file is the only place pounds and pence "
+             "meet.",
          choices=[
              "<b><code>std::from_chars</code></b>, not <code>std::stoi</code> or <code>&gt;&gt;</code>. It does not "
              "throw, does not skip spaces, does not accept <code>12x</code>, ignores the system's language settings, "
@@ -235,7 +240,7 @@ STEPS = [
          ],
          learn="function templates, <code>std::array</code>, <code>std::from_chars</code>, <code>std::format_to</code>, "
                "<code>std::visit</code>, overloading.",
-         runs="7 tests in <code>test_protocol.cpp</code> should pass."),
+         runs="10 tests in <code>test_protocol.cpp</code> should pass, three of them on reading and writing pounds."),
     dict(session=3, file="include/ob/journal.hpp", title="The exchange's memory",
          why="A class with one member and no destructor. Read the comment about the rule of zero: the file closes "
              "itself because <code>std::ofstream</code> knows how.",

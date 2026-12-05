@@ -20,7 +20,7 @@ import tempfile
 import time
 
 ENGINE = sys.argv[1] if len(sys.argv) > 1 else "reference/build/orderbook"
-SETUP = ["SYMBOL PEN 1", "DEPOSIT 1 GBP 100000000", "DEPOSIT 2 GBP 100000000",
+SETUP = ["SYMBOL PEN 0.01", "DEPOSIT 1 GBP 1000000.00", "DEPOSIT 2 GBP 1000000.00",
          "DEPOSIT 1 PEN 100000", "DEPOSIT 2 PEN 100000"]
 results: list[tuple[str, str, str]] = []
 
@@ -39,15 +39,21 @@ def record(name: str, verdict: str, detail: str) -> None:
     print(f"{verdict:8} {name}: {detail}")
 
 
+def pence(text: str) -> int:
+    """Pounds as the engine writes them, "10.05", as whole pence."""
+    pounds, _, rest = text.partition(".")
+    return int(pounds) * 100 + int((rest + "00")[:2])
+
+
 def totals(out: list[str]) -> tuple[int, int]:
-    """Total cash and total PEN across the ACCOUNT lines in some output."""
+    """Total cash in pence and total PEN across the ACCOUNT lines in some output."""
     cash = shares = 0
     for line in out:
         f = line.split()
         if f and f[0] == "ACCOUNT":
             for i in range(2, len(f) - 2, 3):
                 if f[i] == "GBP":
-                    cash += int(f[i + 1]) + int(f[i + 2])
+                    cash += pence(f[i + 1]) + pence(f[i + 2])
                 elif f[i] == "PEN":
                     shares += int(f[i + 1]) + int(f[i + 2])
     return cash, shares
@@ -97,18 +103,18 @@ if survived("one 200 MB line", code, err, f"refused in {took:.1f} s"):
            f"the engine held the whole line in memory ({peak_mb:,.0f} MB peak); nothing limits line length")
 
 # 4. Integer overflow by deposit ---------------------------------------------------------
-lines = list(SETUP) + ["DEPOSIT 1 GBP 1000000000000000000"] * 12 + ["ACCOUNT 1"]
+lines = list(SETUP) + ["DEPOSIT 1 GBP 10000000000000000.00"] * 12 + ["ACCOUNT 1"]
 code, out, err, _ = run(lines)
 balance = next((l for l in out if l.startswith("ACCOUNT 1")), "")
-if "runtime error" in err or (balance and int(balance.split()[3]) < 0):
+if "runtime error" in err or (balance and balance.split()[3].startswith("-")):
     record("twelve deposits of 10^18 pence", "BROKEN",
            "the balance overflows a 64-bit integer: " + (err.strip().splitlines()[0][:120] if err.strip() else balance))
 else:
     survived("twelve deposits of 10^18 pence", code, err, balance)
 
 # 5. Order id exhaustion -------------------------------------------------------------------
-lines = list(SETUP) + ["BUY 18446744073709551615 1 PEN 1 1000", "BUY 5 2 PEN 1 1000",
-                       "SELL 6 2 PEN 1 1000"]
+lines = list(SETUP) + ["BUY 18446744073709551615 1 PEN 1 10.00", "BUY 5 2 PEN 1 10.00",
+                       "SELL 6 2 PEN 1 10.00"]
 code, out, err, _ = run(lines)
 later = [l for l in out if l.startswith(("REJECTED 5", "REJECTED 6"))]
 record("one order with the largest possible id", "WEAK" if len(later) == 2 else "held",
@@ -116,13 +122,13 @@ record("one order with the largest possible id", "WEAK" if len(later) == 2 else 
        if len(later) == 2 else "later orders accepted")
 
 # 6. A stock called GBP ------------------------------------------------------------------------
-code, out, err, _ = run(["SYMBOL GBP 1", "DEPOSIT 1 GBP 500", "ACCOUNT 1", "BOOK GBP"])
+code, out, err, _ = run(["SYMBOL GBP 0.01", "DEPOSIT 1 GBP 5.00", "ACCOUNT 1", "BOOK GBP"])
 record("listing a stock called GBP", "WEAK" if out and out[0].startswith("SYMBOL GBP") else "held",
        "accepted; its shares can never be deposited, because GBP always means cash"
        if out and out[0].startswith("SYMBOL GBP") else "refused")
 
 # 7. Other people's orders -----------------------------------------------------------------------
-lines = list(SETUP) + ["BUY 1 1 PEN 10 1000", "CANCEL 1 2 PEN", "CANCEL 1 1 XXX", "CANCEL 1 1 PEN",
+lines = list(SETUP) + ["BUY 1 1 PEN 10 10.00", "CANCEL 1 2 PEN", "CANCEL 1 1 XXX", "CANCEL 1 1 PEN",
                        "CANCEL 1 1 PEN", "ACCOUNT 1", "ACCOUNT 2"]
 code, out, err, _ = run(lines)
 ok = out[len(SETUP) + 1].startswith("CANCEL_REJECTED") and out[len(SETUP) + 2].startswith("CANCEL_REJECTED") \
@@ -131,8 +137,8 @@ record("cancelling another account's order, a wrong stock, and twice", "held" if
        "only the owner's first cancel worked")
 
 # 8. Spending the same money twice ----------------------------------------------------------------
-lines = list(SETUP) + [f"BUY {i} 1 PEN 100000 1000" for i in range(1, 2001)] + \
-        [f"SELL {i} 1 PEN 100000 2000" for i in range(2001, 4001)] + ["ACCOUNT 1", "ACCOUNT 2"]
+lines = list(SETUP) + [f"BUY {i} 1 PEN 100000 10.00" for i in range(1, 2001)] + \
+        [f"SELL {i} 1 PEN 100000 20.00" for i in range(2001, 4001)] + ["ACCOUNT 1", "ACCOUNT 2"]
 code, out, err, _ = run(lines)
 accepted = sum(l.startswith("ACCEPTED") for l in out)
 cash, shares = totals(out)
@@ -141,26 +147,26 @@ record("2,000 buys of the whole balance, 2,000 sells of every share",
        f"{accepted} accepted, the rest rejected; totals unchanged at {cash:,} pence and {shares:,} shares")
 
 # 9. Competing bidders: hundreds of accounts race for the same shares -------------------------------
-lines = ["SYMBOL PEN 1", "DEPOSIT 1 PEN 1000"] + [f"DEPOSIT {a} GBP 10000000" for a in range(2, 502)]
-lines.append("SELL 1 1 PEN 1000 1000")
+lines = ["SYMBOL PEN 0.01", "DEPOSIT 1 PEN 1000"] + [f"DEPOSIT {a} GBP 100000.00" for a in range(2, 502)]
+lines.append("SELL 1 1 PEN 1000 10.00")
 rng = random.Random(2)
 bidders = list(range(2, 502)) * 4
 rng.shuffle(bidders)
-lines += [f"BUY {i + 2} {a} PEN 100 {rng.choice((1000, 1001, 1005, 1010))}" for i, a in enumerate(bidders)]
+lines += [f"BUY {i + 2} {a} PEN 100 {rng.choice(('10.00', '10.01', '10.05', '10.10'))}" for i, a in enumerate(bidders)]
 lines += [f"ACCOUNT {a}" for a in range(1, 502)]
 code, out, err, _ = run(lines)
 bought = sum(int(l.split()[3]) for l in out if l.startswith("TRADE"))
 first_ten = [l.split()[5] for l in out if l.startswith("TRADE")][:10]
 cash, shares = totals(out)
 record("500 accounts bidding 2,000 times for 1,000 shares",
-       "held" if bought == 1000 and shares == 1000 and cash == 500 * 10000000 else "BROKEN",
+       "held" if bought == 1000 and shares == 1000 and cash == 500 * 10_000_000 else "BROKEN",
        f"exactly {bought:,} shares sold, to the first ten bidders in arrival order {first_ten}; "
        f"no share sold twice, cash total unchanged")
 
 # 10. A book made of dust: millions of one-share orders -----------------------------------------------
 count = 2_000_000
-lines = ["SYMBOL PEN 1", "DEPOSIT 1 GBP 1000000000000"] + \
-        [f"BUY {i} 1 PEN 1 {1 + i % 5000}" for i in range(1, count + 1)] + ["BOOK PEN 1", "ACCOUNT 1"]
+lines = ["SYMBOL PEN 0.01", "DEPOSIT 1 GBP 10000000000.00"] + \
+        [f"BUY {i} 1 PEN 1 {(1 + i % 5000) / 100:.2f}" for i in range(1, count + 1)] + ["BOOK PEN 1", "ACCOUNT 1"]
 before = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
 code, out, err, took = run(lines, timeout=600)
 peak_mb = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss / 1024
@@ -171,7 +177,7 @@ if survived(f"{count:,} one-share orders from one account", code, err, f"accepte
 # 11. A damaged journal -------------------------------------------------------------------------------
 with tempfile.TemporaryDirectory() as folder:
     path = os.path.join(folder, "j")
-    run(list(SETUP) + ["BUY 1 1 PEN 10 1000", "SELL 2 2 PEN 4 1000"], "--journal", path)
+    run(list(SETUP) + ["BUY 1 1 PEN 10 10.00", "SELL 2 2 PEN 4 10.00"], "--journal", path)
     good = run(["ACCOUNT 1", "ACCOUNT 2"], "--journal", path)[1]
     with open(path, "ab") as journal:
         journal.write(b"\x00\xff garbage line\nBUY 3 1 PEN")          # rubbish, then a torn last line
@@ -190,7 +196,7 @@ def tiny_disk():
 
 with tempfile.TemporaryDirectory() as folder:
     done = subprocess.run([ENGINE, "--quiet", "--journal", os.path.join(folder, "j")],
-                          input=("\n".join(SETUP + ["BUY 1 1 PEN 10 1000", "SELL 2 2 PEN 10 1000"]) + "\n").encode(),
+                          input=("\n".join(SETUP + ["BUY 1 1 PEN 10 10.00", "SELL 2 2 PEN 10 10.00"]) + "\n").encode(),
                           capture_output=True, preexec_fn=tiny_disk)
     told = b"TRADE" in done.stdout
     record("the disk fills up while journalling",

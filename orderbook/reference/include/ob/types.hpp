@@ -1,12 +1,14 @@
 #pragma once
 
 #include <cstdint>
+#include <string_view>
 
 namespace ob
 {
 
-/// A price in pence. Money is never held in floating point: binary fractions cannot
-/// represent 0.10 exactly, and an exchange has to add up to the penny.
+/// A price, in pence. People read and write GBP 10.05; inside it is the whole number
+/// 1005. Money is never held in floating point: binary fractions cannot represent
+/// 0.10 exactly, and an exchange has to add up to the penny.
 /// Signed, so the difference between two prices is an ordinary subtraction.
 using Price = std::int64_t;
 
@@ -38,6 +40,33 @@ inline constexpr Quantity max_quantity = 1'000'000'000;
 /// only moves an asset between accounts, so if the total fits in 63 bits then so does
 /// every balance and every sum of balances, for ever.
 inline constexpr Amount max_supply = 1'000'000'000'000'000'000;
+
+/// A currency: its code as it is written on the wire, and how many digits follow the
+/// decimal point. Money is always held in the currency's smallest unit, so GBP 10.05
+/// is the number 1005, in pence.
+struct Currency
+{
+    std::string_view code;
+    int decimals;
+
+    /// How many of the smallest unit make one whole: 100 pence to the pound.
+    [[nodiscard]] constexpr Money minor_units() const noexcept
+    {
+        Money units = 1;
+        for (int i = 0; i < decimals; ++i)
+        {
+            units *= 10;
+        }
+        return units;
+    }
+};
+
+inline constexpr Currency pound_sterling{"GBP", 2};
+
+/// The currency every stock on this exchange is priced in, and every account holds.
+/// Simplified: one currency for the whole exchange. To trade in several, give each
+/// Symbol its own Currency and each Account a cash balance per currency.
+inline constexpr Currency currency = pound_sterling;
 
 /// What a symbol name that matches no stock is turned into at the boundary.
 inline constexpr SymbolId invalid_symbol = 0xFFFF;

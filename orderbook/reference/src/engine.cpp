@@ -70,7 +70,8 @@ void Engine::apply(const AddSymbol& command, std::string& out)
         format_error(to_string(id.error()), command.name, out);
         return;
     }
-    std::format_to(std::back_inserter(out), "SYMBOL {} {}\n", command.name, command.tick_size);
+    std::format_to(std::back_inserter(out), "SYMBOL {} {}\n", command.name,
+                   format_money(command.tick_size));
 }
 
 void Engine::apply(const Deposit& command, std::string& out)
@@ -82,13 +83,17 @@ void Engine::apply(const Deposit& command, std::string& out)
         return;
     }
 
-    std::string_view asset = "GBP";
+    // Cash is echoed as money; shares as a plain count.
     if (command.symbol.has_value())
     {
-        asset = exchange_.symbol(*command.symbol)->name;
+        std::format_to(std::back_inserter(out), "DEPOSITED {} {} {}\n", command.account,
+                       exchange_.symbol(*command.symbol)->name, command.amount);
     }
-    std::format_to(std::back_inserter(out), "DEPOSITED {} {} {}\n", command.account, asset,
-                   command.amount);
+    else
+    {
+        std::format_to(std::back_inserter(out), "DEPOSITED {} {} {}\n", command.account,
+                       currency.code, format_money(command.amount));
+    }
 }
 
 void Engine::apply(const NewOrder& command, std::string& out)

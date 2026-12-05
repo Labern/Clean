@@ -19,7 +19,7 @@ python3 check.py                       # checks mine/ and says what to write nex
 
 ```bash
 cmake -S reference -B reference/build -G Ninja && cmake --build reference/build
-reference/build/ob_tests               # 75 tests
+reference/build/ob_tests               # 78 tests
 reference/build/ob_bench               # speed
 reference/build/orderbook              # the exchange: type commands, Ctrl-D to stop
 ```

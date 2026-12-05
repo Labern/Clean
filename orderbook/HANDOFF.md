@@ -33,7 +33,7 @@ xcode-select --install
 brew install cmake ninja catch2 clang-format
 cd orderbook
 cmake -S reference -B reference/build -G Ninja && cmake --build reference/build
-reference/build/ob_tests      # 75 tests
+reference/build/ob_tests      # 78 tests
 reference/build/ob_bench      # speed
 reference/build/orderbook     # type commands; Ctrl-D to stop
 
@@ -73,8 +73,9 @@ Order: **code, then the command line, then the web page.**
 ### The engine in one page
 
 - Four layers, each knowing only the ones below: `PriceLevel` (queue at one price, a hand-written doubly linked list through the orders) → `OrderBook` (one stock: `std::map` of levels per side, `std::unordered_map` owning the orders) → `Exchange` (all books, all accounts; check, reserve, settle) → `Engine` (text in, text out, journal).
-- Prices and money are whole pence in `std::int64_t` inside the engine and on its wire (`1002`). Every page shows
-  and accepts pounds (£10.02) and converts at its edge. Quantity is `std::uint32_t`. `Order` is 56 bytes.
+- Money is pounds sterling. People read and write pounds everywhere, the command line included (`BUY 1 1 PEN 100 10.05`);
+  inside, the engine holds whole pence in `std::int64_t` (1005). One `Currency` constant names GBP and its two decimals,
+  so another currency starts with one change. `protocol.cpp` is the only place pounds and pence meet. Quantity is `std::uint32_t`. `Order` is 56 bytes.
 - Matching is price-time priority. Trades happen at the maker's price. Limit, market, immediate-or-cancel, cancel, self-trade prevention.
 - Money is reserved before an order touches the book and released or spent after. The books balance to the penny after every command, and a test audits that.
 - Errors: `std::expected` for rejections, exceptions for the journal failing, `assert` for our own bugs.
@@ -83,9 +84,9 @@ Order: **code, then the command line, then the web page.**
 ### The command line
 
 ```
-SYMBOL  <name> <tick_size>
-DEPOSIT <account> <GBP | symbol> <amount>
-BUY     <order_id> <account> <symbol> <quantity> <price | MARKET> [IOC]
+SYMBOL  <name> <tick>                    e.g. SYMBOL PEN 0.01
+DEPOSIT <account> <GBP | symbol> <amount>    e.g. DEPOSIT 1 GBP 10000.00, DEPOSIT 2 PEN 500
+BUY     <order_id> <account> <symbol> <quantity> <price | MARKET> [IOC]    e.g. BUY 7 1 PEN 100 10.05
 SELL    <order_id> <account> <symbol> <quantity> <price | MARKET> [IOC]
 CANCEL  <order_id> <account> <symbol>
 BOOK    <symbol> [depth]
@@ -120,7 +121,7 @@ Stocks: PEN, MIS, RAN, BIG against GBP. `--history 6` trades six weeks of simula
 
 ## Part 2: how it was built (reference only)
 
-- **Reference engine:** 23 files, 2,078 lines, 1,503 of code. Builds with every warning as an error on GCC 13 and on Clang 18 with libc++; all 75 tests pass, including under address and undefined-behaviour sanitizers. About 9.5 million operations a second in process, 2.5 million as text.
+- **Reference engine:** 23 files, 2,172 lines, 1,568 of code. Builds with every warning as an error on GCC 13 and on Clang 18 with libc++; all 78 tests pass, including under address and undefined-behaviour sanitizers. About 9.5 million operations a second in process, 2.5 million as text.
 - **Tests:** Catch2, written to read as a specification. Storm tests audit the whole exchange after every order of a flash crash, a squeeze and a cancel storm. Replay test journals 5,000 random orders and rebuilds from the file.
 - **Attacks:** `attacks/attack_engine.py` gives 11 held, 5 weak, 0 broken. `attacks/attack_gateway.py` is written but has not been run to completion.
 - **Guide:** built by `python3 guide/build.py` from `guide/content.html`, `language.html`, `steps.py` and `notes.py`. Every listing and line count is read from the source, and the build fails if a note no longer matches the code. `node guide/pdf.js` renders the full PDF and `node guide/pdf.js --short` the short one.

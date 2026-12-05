@@ -14,8 +14,8 @@ NOTES = {
         ("namespace ob", None, "One namespace for the whole engine",
          "Everything lives in <code>ob</code>. Outside it you write <code>ob::Price</code>. A namespace keeps our names "
          "from colliding with anyone else's; it costs nothing at run time."),
-        ("/// A price in pence", "using Price", "Money is whole pence",
-         "A <code>double</code> cannot hold 0.10 exactly, and the error grows as you add. Integers add exactly. "
+        ("/// A price, in pence", "using Price", "Money is whole pence",
+         "People read £10.05; the engine holds 1005. A <code>double</code> cannot hold 0.10 exactly, and the error grows as you add. Integers add exactly. "
          "<code>using</code> gives the type a second name; it is still an <code>std::int64_t</code> to the compiler."),
         ("/// An amount of money", "using Amount", "Two names, one type",
          "<code>Money</code> and <code>Amount</code> are the same 64-bit integer. The names tell the reader which idea "
@@ -33,6 +33,10 @@ NOTES = {
         ("/// The most of any one asset", "max_supply", "A cap on supply",
          "Added after an attack test overflowed a balance with twelve huge deposits. If the total of an asset fits in "
          "the type, every balance and every sum of balances fits too."),
+        ("struct Currency", "inline constexpr Currency currency = pound_sterling;", "The currency, in one place",
+         "A small struct: the code written on the wire, and how many digits follow the point. <code>minor_units()</code> "
+         "is a <code>constexpr</code> function, so the compiler can work out the 100 while compiling. Everything that "
+         "turns pence into pounds asks <code>currency</code>, so adding another currency later starts here and nowhere else."),
         ("enum class Side", "};", "enum class",
          "A type with exactly two values. <code>Side::Buy</code> does not convert to a number unless you ask with "
          "<code>static_cast</code>, and <code>Buy</code> alone is not a name. <code>: std::uint8_t</code> makes it one byte."),
@@ -354,6 +358,10 @@ NOTES = {
          "<code>parse_number&lt;Quantity&gt;</code> and <code>parse_number&lt;Price&gt;</code> are different "
          "functions from this one template. <code>from_chars</code> must consume the whole field and the value must "
          "fit <code>T</code>, or the answer is nothing."),
+        ("std::optional<Money> parse_money", "return amount;\n}", "Pounds in, pence out, no floating point",
+         "<code>10.05</code> is cut at the point into two whole numbers, 10 and 5, and becomes 10 × 100 + 5. A "
+         "<code>double</code> would have made it 1004.9999. <code>10.5</code> means fifty pence, so a short fraction is "
+         "scaled up. Too many digits, a missing part, or a sign, and the answer is nothing: refused, never rounded."),
         ("SymbolId symbol_id", "value_or(invalid_symbol);", "A name that matches nothing",
          "<code>value_or</code> returns what the optional holds, or the fallback. The parser does not reject an "
          "unknown stock; it marks it, and the exchange rejects it with a proper reason."),
@@ -366,6 +374,9 @@ NOTES = {
         ("if (f.count == 7)", "return order;", "An optional seventh field",
          "<code>return order;</code> converts the <code>NewOrder</code> into the variant, and the variant into the "
          "success half of the expected."),
+        ("const bool cash = f.field[2] == currency.code;", "parse_number<Amount>(f.field[3]);", "One field, two meanings",
+         "After <code>GBP</code> the amount is money; after a stock it is a count of shares. The conditional operator "
+         "picks which parser to call; both return an optional, so the check after it is the same."),
         ("std::string_view to_string(CancelReason reason) noexcept", 'return "?";', "A switch with no default",
          "Every enumerator has a case. Leave one out and the compiler warns. The final <code>return</code> is only "
          "reached if the value was never a valid enumerator."),
@@ -376,6 +387,9 @@ NOTES = {
          "Bids and asks are different types, so printing them takes a template too. The compiler writes two versions."),
         ("const std::string_view verb = fields.field[0];", "return std::unexpected(ParseError::UnknownCommand);", "Dispatch on the first word",
          "A plain chain of comparisons. For seven commands this is as fast as anything cleverer and far easier to read."),
+        ("std::string format_money(Money amount)", "currency.decimals);", "Pence back to pounds",
+         "Division gives the pounds, remainder the pence. In <code>{:0{}}</code> the second pair of braces is filled "
+         "in too: the width comes from the currency, so 5 pence is written <code>05</code>."),
         ("std::visit([&](const auto& held) { format(held, exchange, out); }, event);", None, "Calling the right function for what the variant holds",
          "<code>std::visit</code> calls the lambda with the alternative currently in the variant. <code>const auto&amp;</code> "
          "makes the lambda a template, and ordinary overloading picks which <code>format</code>. <code>[&amp;]</code> "

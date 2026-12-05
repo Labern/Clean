@@ -8,6 +8,7 @@
 
 #include "ob/engine.hpp"
 #include "ob/exchange.hpp"
+#include "ob/protocol.hpp"
 
 #include <algorithm>
 #include <charconv>
@@ -149,7 +150,7 @@ int main(int argc, char** argv)
             const ob::NewOrder& o = step.order;
             lines.push_back(std::string{o.side == ob::Side::Buy ? "BUY " : "SELL "} +
                             std::to_string(o.id) + ' ' + std::to_string(o.account) + " PEN " +
-                            std::to_string(o.quantity) + ' ' + std::to_string(o.price));
+                            std::to_string(o.quantity) + ' ' + ob::format_money(o.price));
             if (step.cancel)
             {
                 lines.push_back("CANCEL " + std::to_string(o.id) + ' ' + std::to_string(o.account) +
@@ -159,10 +160,10 @@ int main(int argc, char** argv)
 
         ob::Engine engine;
         std::string out;
-        engine.handle("SYMBOL PEN 1", out);
+        engine.handle("SYMBOL PEN 0.01", out);
         for (ob::AccountId id = 1; id <= accounts; ++id)
         {
-            engine.handle("DEPOSIT " + std::to_string(id) + " GBP 1000000000000000", out);
+            engine.handle("DEPOSIT " + std::to_string(id) + " GBP 10000000000000.00", out);
             engine.handle("DEPOSIT " + std::to_string(id) + " PEN 1000000000000", out);
         }
 

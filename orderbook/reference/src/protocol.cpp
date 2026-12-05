@@ -62,6 +62,44 @@ std::optional<T> parse_number(std::string_view text) noexcept
     return value;
 }
 
+/// Reads money written in the exchange's currency, "10.05", "10.5" or "10", as a
+/// whole number of its smallest unit: 1005, 1050, 1000. No floating point is
+/// involved. The part before the point and the part after it are read as two whole
+/// numbers, so 10.05 cannot become 1004.9999.
+std::optional<Money> parse_money(std::string_view text) noexcept
+{
+    const std::size_t point = text.find('.');
+    const std::string_view whole_part = text.substr(0, point);
+    const std::string_view fraction_part =
+        point == std::string_view::npos ? std::string_view{} : text.substr(point + 1);
+
+    // Unsigned, so "-5" is not a number here, and neither is "+5" or "".
+    const auto whole = parse_number<std::uint64_t>(whole_part);
+    if (!whole || *whole > static_cast<std::uint64_t>(max_supply / currency.minor_units()))
+    {
+        return std::nullopt;
+    }
+    Money amount = static_cast<Money>(*whole) * currency.minor_units();
+
+    if (point != std::string_view::npos)
+    {
+        const auto fraction = parse_number<std::uint32_t>(fraction_part);
+        if (!fraction || fraction_part.size() > static_cast<std::size_t>(currency.decimals))
+        {
+            return std::nullopt; // "10." and "10.005" are refused, not rounded
+        }
+        // "10.5" means fifty pence, not five: scale up for each digit left unwritten.
+        Money minor = *fraction;
+        for (std::size_t digits = fraction_part.size();
+             digits < static_cast<std::size_t>(currency.decimals); ++digits)
+        {
+            minor *= 10;
+        }
+        amount += minor;
+    }
+    return amount;
+}
+
 SymbolId symbol_id(std::string_view name, const Exchange& exchange)
 {
     return exchange.find_symbol(name).value_or(invalid_symbol);
@@ -73,7 +111,7 @@ std::expected<Command, ParseError> parse_symbol(const Fields& f)
     {
         return std::unexpected(ParseError::WrongFieldCount);
     }
-    const auto tick_size = parse_number<Price>(f.field[2]);
+    const auto tick_size = parse_money(f.field[2]);
     if (!tick_size)
     {
         return std::unexpected(ParseError::BadNumber);
@@ -87,15 +125,17 @@ std::expected<Command, ParseError> parse_deposit(const Fields& f, const Exchange
     {
         return std::unexpected(ParseError::WrongFieldCount);
     }
+    // Cash is written as money (10000.00); shares are a plain whole number.
+    const bool cash = f.field[2] == currency.code;
     const auto account = parse_number<AccountId>(f.field[1]);
-    const auto amount = parse_number<Amount>(f.field[3]);
+    const auto amount = cash ? parse_money(f.field[3]) : parse_number<Amount>(f.field[3]);
     if (!account || !amount)
     {
         return std::unexpected(ParseError::BadNumber);
     }
 
     Deposit deposit{*account, std::nullopt, *amount};
-    if (f.field[2] != "GBP")
+    if (!cash)
     {
         deposit.symbol = symbol_id(f.field[2], exchange);
     }
@@ -130,7 +170,7 @@ std::expected<Command, ParseError> parse_order(const Fields& f, Side side, const
     }
     else
     {
-        const auto price = parse_number<Price>(f.field[5]);
+        const auto price = parse_money(f.field[5]);
         if (!price)
         {
             return std::unexpected(ParseError::BadNumber);
@@ -236,14 +276,15 @@ void format(const OrderAccepted& accepted, const Exchange& exchange, std::string
     else
     {
         const bool ioc = order.time_in_force == TimeInForce::ImmediateOrCancel;
-        std::format_to(std::back_inserter(out), "{}{}\n", order.price, ioc ? " IOC" : "");
+        std::format_to(std::back_inserter(out), "{}{}\n", format_money(order.price),
+                       ioc ? " IOC" : "");
     }
 }
 
 void format(const Trade& trade, const Exchange& exchange, std::string& out)
 {
     std::format_to(std::back_inserter(out), "TRADE {} {} {} {} {} {} {} {}\n",
-                   symbol_name(trade.symbol, exchange), trade.price, trade.quantity,
+                   symbol_name(trade.symbol, exchange), format_money(trade.price), trade.quantity,
                    trade.maker_order, trade.taker_order, trade.maker_account, trade.taker_account,
                    to_string(trade.taker_side));
 }
@@ -266,7 +307,7 @@ void format_levels(const Levels& levels, std::size_t depth, std::string& out)
         {
             break;
         }
-        std::format_to(std::back_inserter(out), " {}x{}", price, level.volume());
+        std::format_to(std::back_inserter(out), " {}x{}", format_money(price), level.volume());
         ++shown;
     }
 }
@@ -331,7 +372,7 @@ void format_book(const Symbol& symbol, std::size_t depth, std::string& out)
     std::format_to(std::back_inserter(out), "BOOK {} LAST ", symbol.name);
     if (const auto last = book.last_price())
     {
-        std::format_to(std::back_inserter(out), "{}", *last);
+        out += format_money(*last);
     }
     else
     {
@@ -347,8 +388,9 @@ void format_book(const Symbol& symbol, std::size_t depth, std::string& out)
 void format_account(AccountId id, const Account& account, const Exchange& exchange,
                     std::string& out)
 {
-    std::format_to(std::back_inserter(out), "ACCOUNT {} GBP {} {}", id, account.cash().available(),
-                   account.cash().reserved());
+    std::format_to(std::back_inserter(out), "ACCOUNT {} {} {} {}", id, currency.code,
+                   format_money(account.cash().available()),
+                   format_money(account.cash().reserved()));
 
     const std::vector<Balance>& holdings = account.holdings();
     for (std::size_t i = 0; i < holdings.size(); ++i)
@@ -361,6 +403,17 @@ void format_account(AccountId id, const Account& account, const Exchange& exchan
         }
     }
     out += '\n';
+}
+
+std::string format_money(Money amount)
+{
+    if (currency.decimals == 0)
+    {
+        return std::to_string(amount);
+    }
+    // {:0{}} pads the pence with leading zeros to the currency's width: 5 becomes "05".
+    return std::format("{}.{:0{}}", amount / currency.minor_units(),
+                       amount % currency.minor_units(), currency.decimals);
 }
 
 std::string_view to_string(RejectReason reason) noexcept

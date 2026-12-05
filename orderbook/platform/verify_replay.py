@@ -19,6 +19,8 @@ from pathlib import Path
 
 import psycopg
 
+from gateway import from_wire
+
 HERE = Path(__file__).parent
 
 
@@ -54,14 +56,15 @@ def main() -> int:
         if fields[0] == "BOOK":
             market = live["markets"][fields[1]]
             asks_at = fields.index("ASKS")
-            bids = [[int(p), int(v)] for p, v in (f.split("x") for f in fields[7:asks_at])]
-            asks = [[int(p), int(v)] for p, v in (f.split("x") for f in fields[asks_at + 1:])]
+            bids = [[from_wire(p), int(v)] for p, v in (f.split("x") for f in fields[7:asks_at])]
+            asks = [[from_wire(p), int(v)] for p, v in (f.split("x") for f in fields[asks_at + 1:])]
             if bids != market["bids"] or asks != market["asks"]:
                 mismatches += 1
                 print(f"  book {fields[1]} differs")
         elif fields[0] == "ACCOUNT":
             account = next(a for a in live["accounts"] if a["id"] == int(fields[1]))
-            balances = {fields[i]: [int(fields[i + 1]), int(fields[i + 2])]
+            balances = {fields[i]: [(from_wire if fields[i] == "GBP" else int)(fields[i + 1]),
+                                    (from_wire if fields[i] == "GBP" else int)(fields[i + 2])]
                         for i in range(2, len(fields) - 2, 3)}
             if balances != account["balances"]:
                 mismatches += 1

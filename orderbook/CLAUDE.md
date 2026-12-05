@@ -19,8 +19,9 @@ build on. His knowledge of C++ comes before everything else here.
 - **Code is always syntax-highlighted, everywhere it appears, no exceptions**: listings, snippets, terminal
   sessions, code inside a sentence, JSON. The look is his VS Code: GitHub Dark, line numbers, coloured bracket
   pairs (`guide/highlight.py`).
-- **Prices are shown to people in pounds (£10.02), never as bare pence (1002).** The engine counts in integer pence
-  and its wire format is pence; every page converts at its edge.
+- **Money is GBP, written as pounds (10.05) everywhere a person sees it, the command line included.** Inside, the
+  engine counts integer pence. `Currency` in `types.hpp` names the currency once; `protocol.cpp` converts. He said
+  GBP from the start: a currency is part of an order book, not a display option.
 - **A change he asks for is made everywhere at once** (web page, guide, both PDFs, drills, handoff, README)
   without being asked again. His words: "Any change I request should be updated everywhere, without me asking."
 - Before showing him anything visual: screenshot every screen and look at it. He will not accept visual errors.
@@ -29,7 +30,7 @@ build on. His knowledge of C++ comes before everything else here.
 ## Commands
 
 ```
-cmake -S reference -B reference/build -G Ninja && cmake --build reference/build && reference/build/ob_tests
+cmake -S reference -B reference/build -G Ninja && cmake --build reference/build && reference/build/ob_tests   # 78
 python3 check.py reference       # the progress checker, run against the finished code: 23 of 23
 python3 attacks/attack_engine.py reference/build/orderbook
 python3 guide/build.py && node guide/pdf.js && node guide/pdf.js --short    # guide, drills page, both PDFs
