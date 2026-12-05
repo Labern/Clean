@@ -20,7 +20,10 @@ For GT7 Endgame:
 - Sector Trainer: https://labern.github.io/Clean/gt7/#/ce
 - Code branch: https://github.com/Labern/Clean/tree/master/gt7
 OrderBook(); (C++ exchange course):
-- Start here: https://claude.ai/artifact/1xhhmkrPRtUmPE6YVcoaYU
+- Start here (public, works on the iPad): https://labern.github.io/Clean/orderbook/
+- Guide: https://labern.github.io/Clean/orderbook/guide/
+- Short PDF: https://labern.github.io/Clean/orderbook/guide/OrderBook-Guide-Short.pdf
+- Start here (Claude artifact): https://claude.ai/artifact/1xhhmkrPRtUmPE6YVcoaYU
 - The guide: https://claude.ai/artifact/8YozVS42w8fS4n7YghR5SH
 - Short PDF: https://github.com/Labern/Clean/blob/claude/exciting-archimedes-et5npr/orderbook/guide/OrderBook-Guide-Short.pdf
 - Code: https://github.com/Labern/Clean/tree/claude/exciting-archimedes-et5npr/orderbook

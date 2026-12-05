@@ -51,6 +51,13 @@ counts from the source, and fails if a walkthrough note no longer matches the co
 - `start/`: the start-here page (links, demo video, screenshots, steps), published at
   https://claude.ai/artifact/1xhhmkrPRtUmPE6YVcoaYU. `HANDOFF.md`: summary for a new chat. `docs/COURSE-TEMPLATE.md`: how to make another course this way.
 
+## Publishing
+
+After any change, rebuild (`python3 guide/build.py && node guide/pdf.js && node guide/pdf.js --short`) and copy
+`start/index.html` (links rewritten to `guide/`), `start/media/`, `guide/index.html`, both PDFs and
+`drills/index.html` to `orderbook/` on the `gh-pages` branch: https://labern.github.io/Clean/orderbook/. Also
+republish the two Claude artifacts.
+
 ## Owed to him
 
 - When he finishes the project: a page he can show other people, explaining what OrderBook(); is, what he built
