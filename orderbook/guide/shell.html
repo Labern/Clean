@@ -220,6 +220,8 @@ figure{margin:22px 0}figure svg{display:block;width:100%;height:auto}figcaption{
 }
 /* a phone: one column, the code under its notes */
 @media(max-width:760px){.tour{grid-template-columns:1fr}.pane{position:relative;top:0;max-height:70vh}.notes{padding-bottom:0}}
+/* a phone screen: nothing may be wider than the screen, or the browser zooms out and the header breaks */
+@media screen and (max-width:760px){main p code,main li code,main dd code{white-space:normal;overflow-wrap:anywhere}main p code span,main li code span,main dd code span{white-space:normal}main table{display:block;overflow-x:auto}details.listing summary{flex-wrap:wrap;gap:2px 16px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
 /* the PDF: the same pages on paper. Everything opens; the code follows its notes. */
