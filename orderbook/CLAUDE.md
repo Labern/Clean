@@ -5,34 +5,42 @@ build on. His knowledge of C++ comes before everything else here.
 
 ## Rules
 
-- **Add no code to `engine/` without his permission**, and explain why when asking. It must stay pure, clear,
+- **Add no code to `reference/` without his permission**, and explain why when asking. It must stay pure, clear,
   professional, human C++. General principles over the latest tricks.
-- His own version lives in `mine/` (not committed). Never write it for him. Check what he sends against `engine/`
+- Two folders, each its own VS Code window: `reference/` (finished) and `mine/` (his, made from scratch, not
+  committed). Never write `mine/` for him; `check.py` never writes into it. Check what he sends against `reference/`
   and explain: the choice, the alternatives, what each costs. Plain English, no acronyms, short paragraphs.
 - Order of work is code, then the command line, then the web page. The web side (`platform/`) is parked until he
   asks.
-- The look is the Focus design language: white on black, Graphik then Inter, a white rule under headings, no
+- The look: white on TRUE black (#000, never grey, on screen and in the PDF), a white rule under headings, no
   shadows, colour only for meaning (green bid, red ask). No explaining lines under features.
+- **The brand font (Graphik) is for the wordmark and UI only.** Long reading text (guide, PDF, drills) is DM Sans.
+  His words: "That's for BRANDS and LOGOS: UI. It is NOT for overuse here."
+- **Code is always syntax-highlighted, everywhere it appears, no exceptions**: listings, snippets, terminal
+  sessions, code inside a sentence, JSON. The look is his VS Code: GitHub Dark, line numbers, coloured bracket
+  pairs (`guide/highlight.py`).
+- Before showing him anything visual: screenshot every screen and look at it. He will not accept visual errors.
 - Read `/LESSONS.md` before changing anything and add to it when something breaks.
 
 ## Commands
 
 ```
-cmake -S . -B build -G Ninja && cmake --build build && build/ob_tests     # 75 tests, warnings are errors
-python3 check.py engine          # the progress checker, run against the reference: 23 of 23
-python3 attacks/attack_engine.py build/orderbook
-python3 guide/build.py && node guide/pdf.js     # rebuild the guide, drills page and PDF
+cmake -S reference -B reference/build -G Ninja && cmake --build reference/build && reference/build/ob_tests
+python3 check.py reference       # the progress checker, run against the finished code: 23 of 23
+python3 attacks/attack_engine.py reference/build/orderbook
+python3 guide/build.py && node guide/pdf.js && node guide/pdf.js --short    # guide, drills page, both PDFs
 ```
 
-After any change to `engine/`: run the tests, run `check.py engine`, rebuild the guide (it reads listings and line
+After any change to `reference/`: run the tests, run `check.py reference`, rebuild the guide (it reads listings and line
 counts from the source, and fails if a walkthrough note no longer matches the code).
 
 ## Layout
 
-- `engine/include/ob`, `engine/src`: 23 files in three sessions; the order is in `check.py` and `guide/steps.py`.
-- `engine/tests`: Catch2, one file per checkpoint. `support.hpp` has the audit.
+- `reference/include/ob`, `reference/src`: 23 files in three sessions; the order is in `check.py` and
+  `guide/steps.py`. `reference/CMakeLists.txt` builds it, or his folder with `-DOB_ENGINE_DIR=../mine`.
+- `reference/tests`: Catch2, one file per checkpoint. `support.hpp` has the audit.
 - `guide/`: `content.html` and `language.html` (text), `steps.py` (per-file notes), `notes.py` (walkthrough
-  anchors), `shell.html` and `drills-shell.html` (page and script), `build.py`, `pdf.js`.
+  anchors), `shell.html` and `drills-shell.html` (page and script), `highlight.py`, `build.py`, `pdf.js`.
 - `platform/`: `gateway.py`, `simulator.py`, `history.py`, `stories.json` (real daily closes the histories
   follow), `schema.sql`, `static/index.html`.
 - `HANDOFF.md`: summary for a new chat. `docs/COURSE-TEMPLATE.md`: how to make another course this way.

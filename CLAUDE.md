@@ -20,6 +20,8 @@ For GT7 Endgame:
 - Sector Trainer: https://labern.github.io/Clean/gt7/#/ce
 - Code branch: https://github.com/Labern/Clean/tree/master/gt7
 OrderBook(); (C++ exchange course):
+- The guide: https://claude.ai/artifact/8YozVS42w8fS4n7YghR5SH
+- Short PDF: https://github.com/Labern/Clean/blob/claude/exciting-archimedes-et5npr/orderbook/guide/OrderBook-Guide-Short.pdf
 - Code: https://github.com/Labern/Clean/tree/claude/exciting-archimedes-et5npr/orderbook
 Add any new page to this list the moment it ships.
 
@@ -86,11 +88,12 @@ no build step, no dependencies.
   shop, decorating, friends, bakery, growth, day/night/rain). Single-file PWA,
   live at `labern.github.io/Clean/ribbit/`. See `ribbit/CLAUDE.md`.
 
-- `orderbook/` — OrderBook();: a stock exchange in C++23 that Labern hand-writes as a course. `engine/` is the
-  C++ (matching engine, accounts, text protocol, journal; `cmake -S orderbook -B orderbook/build && cmake --build
-  orderbook/build && orderbook/build/ob_tests`). `platform/` is the Python gateway, PostgreSQL schema, trading page
-  and market simulator around it. `attacks/` tries to break both. Rule from the owner: add no code to the engine
-  without his permission; it must stay pure, human, professional C++.
+- `orderbook/` — OrderBook();: a stock exchange in C++23 that Labern hand-writes as a course. `reference/` is the
+  finished C++ (matching engine, accounts, text protocol, journal; `cmake -S orderbook/reference -B
+  orderbook/reference/build && cmake --build orderbook/reference/build`); `mine/` is his own, from scratch. See
+  `orderbook/CLAUDE.md`. `platform/` is the Python gateway, PostgreSQL schema, trading page
+  and market simulator around it. `attacks/` tries to break both. Rule from the owner: add no code to the
+  reference without his permission; it must stay pure, human, professional C++.
 
 - `iOS/` — the iOS app pipeline (nested **private** repo, `github.com/Labern/iOS`,
   gitignored here). XcodeGen template + `bin/ios-*` scripts: scaffold, run in the

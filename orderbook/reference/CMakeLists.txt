@@ -26,9 +26,9 @@ if(OB_SANITIZE)
   target_link_options(ob_warnings INTERFACE -fsanitize=address,undefined)
 endif()
 
-# Which engine to build: the reference in engine/, or your own in mine/
-# (cmake -S . -B build-mine -DOB_ENGINE_DIR=mine). The tests are the same either way.
-set(OB_ENGINE_DIR engine CACHE PATH "Directory that holds include/ob and src")
+# Which engine to build: this one, or your own, with the same tests either way.
+#   cmake -S reference -B mine/build -G Ninja -DOB_ENGINE_DIR=../mine
+set(OB_ENGINE_DIR . CACHE PATH "Folder that holds include/ob and src, relative to this one")
 
 # The engine as a library, so the program, the tests and the benchmark all link the
 # same code.
@@ -48,7 +48,7 @@ target_link_libraries(ob PRIVATE ob_warnings)
 add_executable(orderbook ${OB_ENGINE_DIR}/src/main.cpp)
 target_link_libraries(orderbook PRIVATE ob ob_warnings)
 
-add_executable(ob_bench engine/bench/bench.cpp)
+add_executable(ob_bench bench/bench.cpp)
 target_link_libraries(ob_bench PRIVATE ob ob_warnings)
 
 # Tests: Catch2 version 3. Use an installed copy if there is one (brew install
@@ -65,23 +65,15 @@ if(BUILD_TESTING)
   endif()
 
   add_executable(ob_tests
-    engine/tests/test_price_level.cpp
-    engine/tests/test_order_book.cpp
-    engine/tests/test_balance.cpp
-    engine/tests/test_account.cpp
-    engine/tests/test_exchange.cpp
-    engine/tests/test_storm.cpp
-    engine/tests/test_protocol.cpp
-    engine/tests/test_engine.cpp
-    engine/tests/test_replay.cpp)
+    tests/test_price_level.cpp
+    tests/test_order_book.cpp
+    tests/test_balance.cpp
+    tests/test_account.cpp
+    tests/test_exchange.cpp
+    tests/test_storm.cpp
+    tests/test_protocol.cpp
+    tests/test_engine.cpp
+    tests/test_replay.cpp)
   target_link_libraries(ob_tests PRIVATE ob ob_warnings Catch2::Catch2WithMain)
   add_test(NAME ob_tests COMMAND ob_tests)
 endif()
-
-# Drills: one small program per file, built with the same warnings.
-file(GLOB DRILLS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/drills/*.cpp)
-foreach(source ${DRILLS})
-  get_filename_component(name ${source} NAME_WE)
-  add_executable(drill_${name} ${source})
-  target_link_libraries(drill_${name} PRIVATE ob_warnings)
-endforeach()

@@ -1,14 +1,19 @@
-// Renders the guide to a PDF.   node guide/pdf.js   (needs Playwright's Chromium)
+// Renders the guide to a PDF.   node guide/pdf.js            the full guide, with every listing
+//                                node guide/pdf.js --short    the lessons only
+// Needs Playwright's Chromium.
 const { chromium } = require('playwright');
 const path = require('path');
+
+const short = process.argv.includes('--short');
 
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage();
   await page.goto('file://' + path.join(__dirname, 'index.html'));
   await page.evaluate(() => document.querySelectorAll('details').forEach(d => { d.open = true; }));
+  if (short) await page.evaluate(() => document.body.classList.add('short'));
   await page.pdf({
-    path: path.join(__dirname, 'OrderBook-Guide.pdf'),
+    path: path.join(__dirname, short ? 'OrderBook-Guide-Short.pdf' : 'OrderBook-Guide.pdf'),
     format: 'A4',
     printBackground: true,
     displayHeaderFooter: true,

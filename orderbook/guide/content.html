@@ -31,7 +31,7 @@
   <li><b>Read the market section.</b> You cannot write an order book well without knowing what the words mean. There is a small live book to try them on.</li>
   <li><b>Do Session 0.</b> Build the finished engine by hand with <code>clang++</code>, one command at a time, so that nothing about compiling and linking is a mystery when you start typing.</li>
   <li><b>Read the design.</b> One page on how the parts fit, so each file has somewhere to go in your head.</li>
-  <li><b>Write the 23 files in order.</b> Each opens into a walkthrough: notes on the left, the code on the right, and each note lights up the lines it is about. Type the code into <code>mine/</code>, replace my comments with your own, and run <code>python3 check.py</code>.</li>
+  <li><b>Write the 23 files in order.</b> Each opens into a walkthrough: notes on the left, the code on the right, and each note lights up the lines it is about. Type the code into your own folder, replace my comments with your own, and run <code>python3 check.py</code>.</li>
   <li><b>Send me each file.</b> I check it against the reference and explain anything you ask.</li>
   <li><b>Rebuild it from memory.</b> Switch on Exam mode (bottom left), which hides every listing, and write it again. The checker is the examiner.</li>
 </ol>
@@ -143,10 +143,39 @@
 <p>"Of code" leaves out blank lines and lines that are only a comment. About a third of those lines are a lone <code>{</code> or <code>}</code>, because the house layout puts braces on their own lines; the code with something to say is about 1,030 lines. You type the code and write your own comments in place of mine.</p>
 <p>The tests ({{test_lines}} lines in {{test_files}} files) are written for you to read. Whether you also type them is up to you.</p>
 
+<h3>Two folders, two windows</h3>
+<p>The finished exchange is in <code>reference/</code>. Yours starts as an empty folder beside it. Open each in its own VS Code window, side by side: read on the left, write on the right.</p>
+<div class="term-out">orderbook/
+├── reference/            <i>the finished code: open this in one VS Code window</i>
+│   ├── CMakeLists.txt
+│   ├── include/ob/       <i>12 headers</i>
+│   ├── src/              <i>11 source files</i>
+│   ├── tests/            <i>the tests, written to be read</i>
+│   └── bench/
+├── mine/                 <i>yours: you make it, and everything in it</i>
+│   ├── include/ob/
+│   └── src/
+├── check.py              <i>checks mine/ against the reference tests</i>
+├── guide/   drills/   attacks/   platform/</div>
+<div class="term-out"><b>$ cd orderbook</b>
+<b>$ code reference</b>                      <i>window one: the finished code</i>
+<b>$ mkdir -p mine/include/ob mine/src</b>   <i>your folder, and the two folders inside it</i>
+<b>$ code mine</b>                           <i>window two: yours</i></div>
+<p>Your folder has the same shape as the reference: headers in <code>include/ob/</code>, source files in <code>src/</code>, the same file names. You make every folder and every file. The checker never writes inside it.</p>
+<p>So that VS Code understands your code as you type (finds <code>ob/order.hpp</code>, uses C++23, lays the code out on save), make one settings file in your folder, <code>mine/.vscode/settings.json</code>:</p>
+<pre class="json">{
+    "C_Cpp.default.cppStandard": "c++23",
+    "C_Cpp.default.includePath": ["${workspaceFolder}/include"],
+    "C_Cpp.clang_format_style": "file:${workspaceFolder}/../reference/.clang-format",
+    "editor.formatOnSave": true,
+    "editor.rulers": [100]
+}</pre>
+<p>It needs Microsoft's C/C++ extension for VS Code. The reference has the same file already.</p>
+
 <h3>How each file goes</h3>
 <ol class="steps-ol">
   <li><b>Open its walkthrough.</b> Read the notes with the code beside them until you could explain each part.</li>
-  <li><b>Type it into <code>mine/</code>.</b> Same file name, same folder as the reference. Your own comments.</li>
+  <li><b>Type it in your window.</b> Same file name, same place as in the reference. Your own comments in place of mine.</li>
   <li><b>Run the checker.</b> <code>python3 check.py</code> compiles your file with every warning switched on, runs the reference tests against your code when there is something to test, and says what to write next.</li>
   <li><b>Send it to me</b> with your comments and questions. I check it for errors and explain the design: the choice made, the alternatives, what each would cost.</li>
 </ol>
@@ -164,11 +193,11 @@
   · order_book.cpp     matching</i>
 
 Next: write mine/include/ob/command.hpp</div>
-<p>When a test fails it shows the first failure, with what your code produced beside what was expected. <code>python3 check.py -v</code> also prints every compiler command it runs. <code>python3 check.py engine</code> checks the reference, if you want to see what finished looks like.</p>
+<p>When a test fails it shows the first failure, with what your code produced beside what was expected. <code>python3 check.py -v</code> also prints every compiler command it runs. <code>python3 check.py reference</code> checks the finished code, if you want to see what done looks like.</p>
 
 <h3>After session 3</h3>
 <div class="cols">
-  <div class="card"><span class="n">THE EXAM</span><h4>Rebuild from memory</h4><p>Exam mode hides every listing. Start again in an empty folder (<code>python3 check.py again</code> checks a folder called <code>again/</code>). You are done when the checker shows 23 of 23.</p></div>
+  <div class="card"><span class="n">THE EXAM</span><h4>Rebuild from memory</h4><p>Exam mode hides every listing. Start again in a new empty folder, <code>again/</code>, and run <code>python3 check.py again</code>. You are done when the checker shows 23 of 23.</p></div>
   <div class="card"><span class="n">SESSION 4</span><h4>Harden it</h4><p>I attacked the finished engine. One bug was fixed; five weaknesses were left in on purpose. You design and write each defence, then I attack your version. See the attack report.</p></div>
   <div class="card"><span class="n">THEN</span><h4>Extend it</h4><p>Bots in C++, an interface other programs can call, threads, a faster book. Each challenge says what it teaches.</p></div>
 </div>
@@ -224,15 +253,15 @@ Next: write mine/include/ob/command.hpp</div>
 </ol>
 
 <h3>Do it by hand</h3>
-<p>In the <code>orderbook</code> folder. First, one file:</p>
+<p>In a terminal, inside the <code>reference</code> folder. First, one file:</p>
 <div class="term-out"><b>$ mkdir by-hand</b>
-<b>$ clang++ -std=c++23 -Wall -Wextra -Werror -Iengine/include -c engine/src/price_level.cpp -o by-hand/price_level.o</b></div>
+<b>$ clang++ -std=c++23 -Wall -Wextra -Werror -Iinclude -c src/price_level.cpp -o by-hand/price_level.o</b></div>
 <table class="term">
   <tr><th>Part</th><th>Meaning</th></tr>
   <tr><td><code>-std=c++23</code></td><td>Which version of the language. We need 23 for <code>std::expected</code>.</td></tr>
   <tr><td><code>-Wall -Wextra</code></td><td>Switch on the warnings: code that is legal but probably a mistake.</td></tr>
   <tr><td><code>-Werror</code></td><td>Treat every warning as an error. The build fails until it is fixed.</td></tr>
-  <tr><td><code>-Iengine/include</code></td><td>Where to look for headers. It is why the code can say <code>#include "ob/order.hpp"</code>.</td></tr>
+  <tr><td><code>-Iinclude</code></td><td>Where to look for headers. It is why the code can say <code>#include "ob/order.hpp"</code>.</td></tr>
   <tr><td><code>-c</code></td><td>Compile only; do not link. Without it the compiler would try to make a whole program from one file.</td></tr>
   <tr><td><code>-o …</code></td><td>Where to write the output.</td></tr>
 </table>
@@ -245,7 +274,7 @@ Next: write mine/include/ob/command.hpp</div>
 <p><b>T</b> means "defined here": the three functions you will write. <b>U</b> means "used here, defined somewhere else". Note the function names carry their parameter types: that is how two functions with the same name and different parameters can exist.</p>
 <p>Now the other nine source files, the same way:</p>
 <div class="term-out"><b>$ for f in order_book balance account exchange protocol journal engine log main; do
-    clang++ -std=c++23 -Wall -Wextra -Werror -Iengine/include -c engine/src/$f.cpp -o by-hand/$f.o
+    clang++ -std=c++23 -Wall -Wextra -Werror -Iinclude -c src/$f.cpp -o by-hand/$f.o
   done</b></div>
 <p>Try to link <code>main.o</code> on its own, and read the error:</p>
 <div class="term-out"><b>$ clang++ by-hand/main.o -o by-hand/orderbook</b>
@@ -281,23 +310,24 @@ BOOK PEN LAST - VOLUME 0 BIDS 1000x10 ASKS
 
 <h3>The same thing, written down once: CMake</h3>
 <p><code>CMakeLists.txt</code> describes those targets. CMake turns the description into the commands you just typed, and Ninja runs only the ones that are out of date.</p>
+<p>Still inside <code>reference</code>:</p>
 <div class="term-out"><b>$ cmake -S . -B build -G Ninja</b>      <i>read CMakeLists.txt, write the build into build/</i>
 <b>$ cmake --build build</b>               <i>compile and link whatever has changed</i>
 <b>$ build/ob_tests</b>                    <i>run the tests</i>
 All tests passed (117453 assertions in 75 test cases)
 <b>$ build/ob_bench</b>                    <i>time it</i></div>
-{{code CMakeLists.txt}}
+{{code reference/CMakeLists.txt}}
 <p>Read it once with these in mind:</p>
 <ul>
   <li><code>add_library(ob STATIC …)</code> is <code>libob.a</code>. <code>target_include_directories(ob PUBLIC …)</code> is the <code>-I</code> flag, and <code>PUBLIC</code> means anything that links <code>ob</code> gets the flag too.</li>
   <li><code>ob_warnings</code> is a library with no code in it, only flags. Linking a target to it is how the target gets the warnings.</li>
-  <li><code>OB_ENGINE_DIR</code> chooses which engine to build. When your 23 files are done: <code>cmake -S . -B build-mine -G Ninja -DOB_ENGINE_DIR=mine</code>.</li>
+  <li><code>OB_ENGINE_DIR</code> chooses which engine to build. When your 23 files are done, from the <code>orderbook</code> folder: <code>cmake -S reference -B mine/build -G Ninja -DOB_ENGINE_DIR=../mine</code>. Same build file, same tests, your code.</li>
   <li><code>OB_SANITIZE</code> builds with two checkers that watch the running program for memory misuse and for arithmetic the language does not define. Slow, and worth running before you call anything finished.</li>
 </ul>
 
 <h3>Layout is not a decision</h3>
-<p><code>.clang-format</code> holds the layout rules: braces on their own lines, four spaces, lines up to 100 characters. Run <code>clang-format -i mine/src/price_level.cpp</code> and the file is laid out. The checker tells you when a file differs. In CLion, set it to format on save and never think about it again.</p>
-<p><b>In CLion:</b> open the <code>orderbook</code> folder. It reads <code>CMakeLists.txt</code> and offers <code>orderbook</code>, <code>ob_tests</code> and <code>ob_bench</code> as things to run. It is doing exactly what you did by hand.</p>
+<p><code>.clang-format</code> holds the layout rules: braces on their own lines, four spaces, lines up to 100 characters. Run <code>clang-format -i src/price_level.cpp</code> and the file is laid out. The checker tells you when a file differs. With the settings file above, VS Code does it every time you save.</p>
+<p><b>In VS Code:</b> with the CMake Tools extension, the <code>reference</code> window reads <code>CMakeLists.txt</code> and offers <code>orderbook</code>, <code>ob_tests</code> and <code>ob_bench</code> to build and run from the status bar. It is doing exactly what you did by hand.</p>
 </section>
 
 <section id="design"><h2>How it is put together</h2>
@@ -385,8 +415,8 @@ TRADE PEN 1010 50 2 3 2 1 BUY</div>
 </section>
 
 <section id="write"><h2>Write it: 23 files, in order</h2>
-<p class="lede">Each file needs only the files above it. Click a file to open its walkthrough.</p>
-<p>In a walkthrough, the notes are on the left and the code is on the right. Click a note, or just scroll, and the lines it describes light up. Click a lit-up line to jump to its note. The arrow keys step through. Tick a file when the checker passes it.</p>
+<p class="lede">Each file needs only the files above it.<span class="screen"> Click a file to open its walkthrough.</span></p>
+<p class="screen">In a walkthrough, the notes are on the left and the code is on the right. Click a note, or just scroll, and the lines it describes light up. Click a lit-up line to jump to its note. The arrow keys step through. Tick a file when the checker passes it.</p>
 {{steps}}
 </section>
 
@@ -438,20 +468,20 @@ TRADE PEN 1010 50 2 3 2 1 BUY</div>
   <li>No book is crossed: the best bid is below the best ask.</li>
 </ul>
 <p>The storm tests run this after every one of 46,000 orders.</p>
-{{code engine/tests/support.hpp}}
-{{code engine/tests/test_price_level.cpp}}
-{{code engine/tests/test_order_book.cpp}}
-{{code engine/tests/test_balance.cpp}}
-{{code engine/tests/test_account.cpp}}
-{{code engine/tests/test_exchange.cpp}}
-{{code engine/tests/test_storm.cpp}}
-{{code engine/tests/test_protocol.cpp}}
-{{code engine/tests/test_engine.cpp}}
-{{code engine/tests/test_replay.cpp}}
+{{code reference/tests/support.hpp}}
+{{code reference/tests/test_price_level.cpp}}
+{{code reference/tests/test_order_book.cpp}}
+{{code reference/tests/test_balance.cpp}}
+{{code reference/tests/test_account.cpp}}
+{{code reference/tests/test_exchange.cpp}}
+{{code reference/tests/test_storm.cpp}}
+{{code reference/tests/test_protocol.cpp}}
+{{code reference/tests/test_engine.cpp}}
+{{code reference/tests/test_replay.cpp}}
 </section>
 
 <section id="speed"><h2>Speed</h2>
-<p class="lede">Measured, not claimed. <code>build/ob_bench</code> prints these numbers on your machine.</p>
+<p class="lede">Measured, not claimed. <code>reference/build/ob_bench</code> prints these numbers on your machine.</p>
 <table>
   <tr><th>What was timed</th><th class="num">Per second</th><th class="num">Each</th></tr>
   <tr><td>The exchange called directly: check, reserve, match, settle, cancel</td><td class="num"><b>9.5 million</b></td><td class="num">about 105 nanoseconds</td></tr>
@@ -530,7 +560,7 @@ TRADE PEN 1010 50 2 3 2 1 BUY</div>
 
 <section id="cli"><h2>The command line</h2>
 <p class="lede">The engine reads one command per line and writes one event per line. Prices and cash are whole pence.</p>
-<div class="term-out"><b>$ build/orderbook --journal exchange.journal</b></div>
+<div class="term-out"><b>$ reference/build/orderbook --journal exchange.journal</b></div>
 <table class="term">
   <tr><th>Command</th><th>Meaning</th></tr>
   <tr><td><code>SYMBOL PEN 1</code></td><td>List a stock called PEN with a tick of 1 penny.</td></tr>
@@ -560,8 +590,9 @@ TRADE PEN 1010 50 2 3 2 1 BUY</div>
 <p class="lede">When your 23 files pass, your engine is the exchange. Everything else is built around it and does not change it.</p>
 <h3>The web page</h3>
 <p>Already built and waiting in <code>platform/</code>: a gateway that runs the engine as a child process and talks to it over the same lines of text, a PostgreSQL database written to after the fact, and a trading page with a simple view and a full one. Point it at your build:</p>
-<div class="term-out"><b>$ cmake -S . -B build-mine -G Ninja -DOB_ENGINE_DIR=mine &amp;&amp; cmake --build build-mine</b>
-<b>$ python3 platform/gateway.py --engine build-mine/orderbook --history 6</b></div>
+<div class="term-out"><b>$ cmake -S reference -B mine/build -G Ninja -DOB_ENGINE_DIR=../mine</b>
+<b>$ cmake --build mine/build</b>
+<b>$ python3 platform/gateway.py --engine mine/build/orderbook --history 6</b></div>
 <p>The six weeks of history it shows are not drawn in. They are real trades from your engine, made by simulated traders following four real episodes:</p>
 <table>
   <tr><th>Stock</th><th>Follows</th><th>What happens</th></tr>

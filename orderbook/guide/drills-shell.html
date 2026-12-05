@@ -6,14 +6,15 @@
 <title>OrderBook(); drills</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23161616'/%3E%3Cg fill='%23fff'%3E%3Crect x='30' y='21' width='46' height='9' rx='4.5'/%3E%3Crect x='48' y='36' width='28' height='9' rx='4.5'/%3E%3Crect x='24' y='55' width='28' height='9' rx='4.5'/%3E%3Crect x='24' y='70' width='46' height='9' rx='4.5'/%3E%3C/g%3E%3C/svg%3E">
 <style>
+/*FONT*/
 :root{--bg:#000;--surface:#111;--surface2:#1A1A1A;--line:#2A2A2A;--line2:#3A3A3A;--ink:#fff;--low:#D0D1D2;--muted:#8E8E8E;--idle:#4A4A4A;--buy:#5FD7AF;--sell:#ED4E3B;
-  --font:"Graphik","Inter","Helvetica Neue",Helvetica,Arial,sans-serif;--mono:"SF Mono","JetBrains Mono","Menlo","DejaVu Sans Mono",Consolas,monospace;color-scheme:dark}
+  --font:"DM Sans",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;--brand:"Graphik","Inter","Helvetica Neue",Helvetica,Arial,sans-serif;--mono:Menlo,Monaco,"SF Mono","DejaVu Sans Mono",Consolas,monospace;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--low);font:400 15.5px/1.55 var(--font);-webkit-font-smoothing:antialiased;display:grid;grid-template-columns:270px minmax(0,1fr);min-height:100vh}
 a{color:var(--ink)}button{font:inherit;color:inherit;cursor:pointer}
 aside{border-right:1px solid var(--line);padding:26px 14px 24px 24px;position:sticky;top:0;height:100vh;overflow-y:auto;scrollbar-width:none}
 .brand{display:flex;align-items:center;gap:11px;color:var(--ink);text-decoration:none;margin-bottom:6px}
-.brand svg{width:32px;height:32px}.brand b{font-weight:500;font-size:19px}.brand b i{font-style:normal;color:var(--muted)}
+.brand svg{width:32px;height:32px}.brand b{font-family:var(--brand);font-weight:500;font-size:19px}.brand b i{font-style:normal;color:var(--muted)}
 aside p{font-size:13px;color:var(--muted);margin:0 0 16px}
 #list{display:flex;flex-direction:column;gap:1px}
 #list button{all:unset;cursor:pointer;display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:7px;font-size:14px;color:var(--muted)}
@@ -33,19 +34,18 @@ h1 span{font:500 13px var(--mono);color:var(--muted)}
 .bar b{color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
 .bar .right{margin-left:auto;display:flex;gap:16px}
 .plain{all:unset;cursor:pointer;font-size:13px;color:var(--muted);padding:3px 10px;border:1px solid var(--line2);border-radius:6px}.plain:hover{color:var(--ink);border-color:var(--ink)}
-#code{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 22px;font:400 14.5px/1.7 var(--mono);white-space:pre;overflow:auto;tab-size:4;outline:none;font-variant-ligatures:none;min-height:300px}
+#code{background:#0D1117;border:1px solid #30363D;color:#E6EDF3;border-radius:14px;padding:18px 22px;font:400 14.5px/1.7 var(--mono);white-space:pre;overflow:auto;tab-size:4;outline:none;font-variant-ligatures:none;min-height:300px}
 #code:focus{border-color:var(--ink)}
-#code.read{color:var(--low)}
-.comment{color:var(--muted)}.kw{color:var(--ink);font-weight:600}.ty{color:var(--ink)}.string,.number{color:var(--buy)}.pre{color:var(--muted)}
-#code.type{color:var(--idle);cursor:text}
-#code.type .done{color:var(--ink)}
+.comment{color:#8B949E}.string{color:#A5D6FF}.number{color:#79C0FF}.kw,.op{color:#FF7B72}.ty{color:#FFA657}.fn{color:#D2A8FF}.b0{color:#FFD700}.b1{color:#DA70D6}.b2{color:#179FFF}
+#code.type{cursor:text}
+#code.type .todo,#code.type .todo span{color:#484F58}
 #code.type .at{background:var(--ink);color:#000;border-radius:2px}
 #code.type .at.miss{background:var(--sell);color:#fff}
 #code.type .ret{color:var(--idle)}
 .hint{font-size:13px;color:var(--muted);margin-top:10px}
 .finish{margin-top:16px;border:1px solid var(--ink);border-radius:12px;padding:14px 18px;display:none}.finish b{color:var(--ink)}
 .run{margin-top:26px}.run h2{font-size:12px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
-.run pre{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 16px;font:400 13px/1.6 var(--mono);margin:0;overflow:auto;color:var(--low)}
+.run pre{background:#0D1117;border:1px solid #30363D;border-radius:12px;padding:12px 16px;font:400 13px/1.6 var(--mono);margin:0;overflow:auto;color:#E6EDF3}
 @media(max-width:860px){body{grid-template-columns:1fr}aside{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line)}}
 </style>
 </head>
@@ -72,20 +72,22 @@ h1 span{font:500 13px var(--mono);color:var(--muted)}
 "use strict";
 const DRILLS = /*DRILLS*/[];
 const KEY = "orderbook.drills.done";
-const done = new Set(JSON.parse(localStorage.getItem(KEY) || "[]"));
+let done = new Set();
+try { done = new Set(JSON.parse(localStorage.getItem(KEY) || "[]")); } catch (error) { /* no storage here */ }
 const $ = id => document.getElementById(id);
 const escape = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const KEYWORDS = new Set("alignof auto bool break case catch char class const constexpr continue default delete do double else enum explicit false float for friend if inline int long namespace new noexcept nullptr operator private protected public return short signed sizeof static static_assert static_cast struct switch template this throw true try typename union unsigned using virtual void while".split(" "));
 let current = 0, mode = "read", at = 0, misses = 0, started = 0, missed = false;
 
-function highlight(source){
-  return source.replace(/(\/\/[^\n]*)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(^[ \t]*#[^\n]*)|(\b\d[\d']*(?:\.\d+)?\b)|([A-Za-z_]\w*)|([&<>])/gm,
-    (m, comment, string, pre, number, word, mark) => {
-      if (mark) return escape(mark);
-      const kind = comment ? "comment" : string ? "string" : pre ? "pre" : number ? "number" : KEYWORDS.has(word) ? "kw" : /^[A-Z]/.test(word) || word === "std" ? "ty" : null;
-      return kind ? `<span class="${kind}">${escape(m)}</span>` : escape(m);
-    });
-}
+// Each drill arrives already cut into coloured pieces by the same highlighter the guide uses.
+const paint = (pieces, from = 0, to = Infinity) => {
+  let at = 0, out = "";
+  for (const [kind, text] of pieces){
+    const start = Math.max(from, at), end = Math.min(to, at + text.length);
+    if (start < end){ const part = escape(text.slice(start - at, end - at)); out += kind ? `<span class="${kind}">${part}</span>` : part; }
+    at += text.length;
+  }
+  return out;
+};
 
 function list(){
   $("list").innerHTML = DRILLS.map((d, i) => `<button data-i="${i}" aria-current="${i === current}"><i>${String(i + 1).padStart(2, "0")}</i>${escape(d.title.replace(/^DRILL \d+:\s*/, ""))}${done.has(d.file) ? "<u>✓</u>" : ""}</button>`).join("");
@@ -95,7 +97,7 @@ function show(){
   const d = DRILLS[current], name = d.file.replace(".cpp", "");
   $("title").textContent = d.title.replace(/^DRILL \d+:\s*/, ""); $("file").textContent = "drills/" + d.file;
   $("notes").innerHTML = d.notes.map(n => `<p>${escape(n).replace(/^(Notice|Q):/, "<b>$1:</b>")}</p>`).join("");
-  $("run").textContent = `clang++ -std=c++23 -Wall -Wextra -Werror drills/${d.file} -o ${name} && ./${name}`;
+  $("run").innerHTML = `<span class="fn">clang++</span> <span class="number">-std=c++23 -Wall -Wextra -Werror</span> ${d.file} <span class="number">-o</span> ${name} <span class="op">&amp;&amp;</span> ./${name}`;
   for (const b of $("mode").children) b.setAttribute("aria-pressed", b.dataset.v === mode);
   $("finish").style.display = "none";
   at = 0; misses = 0; started = 0; missed = false;
@@ -106,13 +108,14 @@ function draw(){
   const code = DRILLS[current].code, box = $("code");
   box.className = mode;
   if (mode === "read"){
-    box.innerHTML = highlight(code); $("stats").textContent = `${code.split("\n").length} lines`;
+    box.innerHTML = paint(DRILLS[current].tokens); $("stats").textContent = `${code.split("\n").length} lines`;
     $("hint").textContent = "Read it until you could explain every line. Then switch to Type."; return;
   }
   const next = code[at] ?? "";
-  box.innerHTML = `<span class="done">${escape(code.slice(0, at))}</span>`
+  const pieces = DRILLS[current].tokens;
+  box.innerHTML = paint(pieces, 0, at)
     + (at < code.length ? `<span class="at${missed ? " miss" : ""}">${next === "\n" ? "↵" : escape(next)}</span>${next === "\n" ? "\n" : ""}` : "")
-    + escape(code.slice(at + 1));
+    + `<span class="todo">${paint(pieces, at + 1)}</span>`;
   const seconds = started ? (Date.now() - started) / 1000 : 0;
   $("stats").innerHTML = `<b>${Math.round(at / code.length * 100)}%</b> typed · <b>${misses}</b> wrong keys` + (seconds > 5 ? ` · <b>${Math.round(at / 5 / (seconds / 60))}</b> words a minute` : "");
   $("hint").textContent = "Click the code and type. Enter ends a line and the indentation is filled in for you. The cursor will not move past a wrong key.";
@@ -131,9 +134,11 @@ $("code").addEventListener("keydown", e => {
   if (key === code[at]){
     at++; missed = false;
     if (key === "\n") while (code[at] === " ") at++;          // the editor would indent for you
+  } else if (key === " " && /\s/.test(code[at - 1] ?? "\n") && code.slice(code.lastIndexOf("\n", at - 1) + 1, at).trim() === ""){
+    /* typing the indentation yourself is not a mistake: it is already there */
   } else { misses++; missed = true; }
   if (at >= code.length){
-    done.add(DRILLS[current].file); localStorage.setItem(KEY, JSON.stringify([...done]));
+    done.add(DRILLS[current].file); try { localStorage.setItem(KEY, JSON.stringify([...done])); } catch (error) { /* as above */ }
     const minutes = (Date.now() - started) / 60000;
     $("finish").style.display = "block";
     $("finish").innerHTML = `<b>Typed.</b> ${code.length} characters in ${minutes < 1 ? Math.round(minutes * 60) + " seconds" : minutes.toFixed(1) + " minutes"}, ${misses} wrong keys. Now build it, run it, and change one thing to see what happens.`;
@@ -144,7 +149,7 @@ $("code").addEventListener("keydown", e => {
 $("list").onclick = e => { const b = e.target.closest("button"); if (b){ current = +b.dataset.i; location.hash = DRILLS[current].file.replace(".cpp", ""); show(); } };
 $("mode").onclick = e => { if (e.target.dataset.v){ mode = e.target.dataset.v; show(); if (mode === "type") $("code").focus(); } };
 $("restart").onclick = () => { show(); if (mode === "type") $("code").focus(); };
-$("copy").onclick = () => { navigator.clipboard.writeText(DRILLS[current].code + "\n"); $("copy").textContent = "Copied"; setTimeout(() => $("copy").textContent = "Copy", 1200); };
+$("copy").onclick = () => { navigator.clipboard.writeText(DRILLS[current].code + "\n").catch(() => {}); $("copy").textContent = "Copied"; setTimeout(() => $("copy").textContent = "Copy", 1200); };
 const wanted = DRILLS.findIndex(d => "#" + d.file.replace(".cpp", "") === location.hash);
 if (wanted >= 0) current = wanted;
 if (DRILLS.length) show();

@@ -15,6 +15,7 @@ the guide can never quote code that is not the code.
 
 from __future__ import annotations
 
+import base64
 import html
 import json
 import re
@@ -26,32 +27,7 @@ ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 from steps import STEPS, SESSIONS   # noqa: E402
 from notes import NOTES             # noqa: E402
-
-KEYWORDS = set("""alignof auto bool break case catch char class const constexpr continue default delete do double
-else enum explicit extern false float for friend if inline int long namespace new noexcept nullptr operator private
-protected public return short signed sizeof static static_assert static_cast struct switch template this throw true
-try typedef typename union unsigned using virtual void volatile while""".split())
-TOKEN = re.compile(r"""(?P<comment>//[^\n]*|/\*.*?\*/)|(?P<string>"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')
-|(?P<pre>^[ \t]*\#[^\n]*)|(?P<number>\b\d[\d']*(?:\.\d+)?\b)|(?P<word>[A-Za-z_]\w*)""", re.S | re.M | re.X)
-
-
-def highlight(source: str) -> str:
-    out, at = [], 0
-    for match in TOKEN.finditer(source):
-        out.append(html.escape(source[at:match.start()]))
-        text, kind = html.escape(match.group()), match.lastgroup
-        if kind == "word":
-            if match.group() in KEYWORDS:
-                kind = "kw"
-            elif match.group()[0].isupper() or match.group() in ("std", "ob"):
-                kind = "ty"
-            else:
-                kind = None
-        out.append(f'<span class="{kind}">{text}</span>' if kind else text)
-        at = match.end()
-    out.append(html.escape(source[at:]))
-    return "".join(out)
-
+import highlight                    # noqa: E402
 
 def count(path: Path) -> tuple[int, int]:
     """(all lines, lines of code: not blank, not only a comment)."""
@@ -65,18 +41,19 @@ def listing(relative: str, open_: bool = False, title: str | None = None) -> str
     total, code = count(path)
     numbers = "\n".join(str(i) for i in range(1, total + 1))
     name = title or relative
+    painted = highlight.cmake(source) if path.name == 'CMakeLists.txt' else highlight.cpp(source)
     return (f'<details class="listing"{" open" if open_ else ""}><summary><b>{name}</b>'
             f'<span>{total} lines · {code} of code</span></summary>'
             f'<div class="code"><button class="copy" type="button">Copy</button>'
-            f'<pre class="nums">{numbers}</pre><pre class="src"><code>{highlight(source)}</code></pre></div></details>')
+            f'<pre class="nums">{numbers}</pre><pre class="src"><code>{painted}</code></pre></div></details>')
 
 
 def snippet(text: str) -> str:
-    return f'<div class="code small"><pre class="src"><code>{highlight(text.strip(chr(10)))}</code></pre></div>'
+    return f'<div class="code small"><pre class="src"><code>{highlight.cpp(text.strip(chr(10)))}</code></pre></div>'
 
 
 def path_of(step_file: str) -> str:
-    return "engine/" + step_file
+    return "reference/" + step_file
 
 
 def session_counts() -> dict:
@@ -112,7 +89,7 @@ def pane(relative: str, shown_as: str, ranges: list[tuple[int, int]]) -> str:
         for line in range(first, last + 1):
             owner.setdefault(line, index)
     rows = []
-    for number, line in enumerate(highlight(path.read_text().rstrip("\n")).split("\n"), 1):
+    for number, line in enumerate(highlight.cpp(path.read_text().rstrip("\n")).split("\n"), 1):
         note = f' data-n="{owner[number]}"' if number in owner else ""
         rows.append(f'<div class="l" data-l="{number}"{note}><i>{number}</i><code>{line or " "}</code></div>')
     return (f'<div class="pane"><header><b>{shown_as}</b><span>{total} lines · {code} of code</span>'
@@ -148,8 +125,8 @@ def steps_html() -> str:
                 + (f'<h5>Choices made here, and what the others cost</h5><ul>{choices}</ul>' if choices else "")
                 + (f'<p class="learn"><b>You practise</b> {step["learn"]}</p>' if step.get("learn") else "")
                 + (f'<p class="runs"><b>Then run</b> <code>python3 check.py</code>. {step["runs"]}</p>' if step.get("runs") else "")
-                + '</div>' + pane(relative, "mine/" + step["file"], ranges) + '</div></article>')
-    return "\n".join(parts)
+                + '</div>' + pane(relative, step["file"], ranges) + '</div></article>')
+    return inline_code("\n".join(parts))
 
 
 def layout_html() -> str:
@@ -175,7 +152,7 @@ def layout_html() -> str:
 
 def fill(text: str) -> str:
     counts = session_counts()
-    tests = sorted((ROOT / "engine" / "tests").glob("*"))
+    tests = sorted((ROOT / "reference" / "tests").glob("*"))
     test_lines = sum(count(t)[0] for t in tests)
     replacements = {
         "steps": steps_html, "layout": layout_html,
@@ -197,8 +174,24 @@ def fill(text: str) -> str:
 
     text = re.sub(r"\{\{include ([^}]+)\}\}", lambda m: (HERE / m.group(1).strip()).read_text(), text)
     text = re.sub(r"\{\{([^}]+)\}\}", one, text)
-    # <pre class="cpp">...</pre> in the content is highlighted too
-    return re.sub(r'<pre class="cpp">(.*?)</pre>', lambda m: snippet(html.unescape(m.group(1))), text, flags=re.S)
+    # every piece of code is highlighted: blocks, terminal sessions, and code in a sentence
+    text = re.sub(r'<pre class="cpp">(.*?)</pre>', lambda m: snippet(html.unescape(m.group(1))), text, flags=re.S)
+    text = re.sub(r'<pre class="json">(.*?)</pre>', lambda m: '<div class="code small"><pre class="src"><code>'
+                  + highlight.json(html.unescape(m.group(1)).strip(chr(10))) + '</code></pre></div>', text, flags=re.S)
+    text = re.sub(r'(<div class="term-out">)(.*?)(</div>)',
+                  lambda m: m.group(1) + highlight.shell_fragment(m.group(2)) + m.group(3), text, flags=re.S)
+    return inline_code(text)
+
+
+def inline_code(text: str) -> str:
+    """<code>std::map</code> inside a sentence gets the same colours as a listing."""
+    def one(match: re.Match) -> str:
+        inner = match.group(1)
+        if "<" in inner:
+            return match.group(0)
+        painted = highlight.inline(html.unescape(inner))
+        return f"<code>{painted}</code>"
+    return re.sub(r"<code>([^<]*(?:<(?!/code>)[^<]*)*)</code>", one, text)
 
 
 def drills() -> list[dict]:
@@ -208,19 +201,23 @@ def drills() -> list[dict]:
         head = [line[2:].strip() for line in lines if line.startswith("//")][: next(
             (i for i, line in enumerate(lines) if not line.startswith("//")), 0)]
         body = "\n".join(lines[len(head):]).strip("\n")
-        found.append({"file": path.name, "title": head[0] if head else path.stem, "notes": head[1:], "code": body})
+        found.append({"file": path.name, "title": head[0] if head else path.stem, "notes": head[1:],
+                      "code": body, "tokens": highlight.tokens(body)})
     return found
 
 
 def main() -> None:
-    shell = (HERE / "shell.html").read_text()
+    font = base64.b64encode((HERE / "fonts" / "dm-sans.woff2").read_bytes()).decode()
+    face = ('@font-face{font-family:"DM Sans";font-weight:100 1000;font-display:block;'
+            f'src:url(data:font/woff2;base64,{font}) format("woff2")}}')
+    shell = (HERE / "shell.html").read_text().replace("/*FONT*/", face)
     content = fill((HERE / "content.html").read_text())
     nav = "".join(f'<a href="#{i}">{html.escape(re.sub("<[^>]+>", "", t))}</a>'
                   for i, t in re.findall(r'<section id="([^"]+)"[^>]*>\s*<h2>(.*?)</h2>', content, re.S))
     page = shell.replace("<!--NAV-->", nav).replace("<!--CONTENT-->", content)
     (HERE / "index.html").write_text(page)
 
-    drill_shell = (HERE / "drills-shell.html").read_text()
+    drill_shell = (HERE / "drills-shell.html").read_text().replace("/*FONT*/", face)
     (ROOT / "drills" / "index.html").write_text(
         drill_shell.replace("/*DRILLS*/[]", json.dumps(drills()).replace("</", "<\\/")))
     counts = session_counts()

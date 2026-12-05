@@ -137,3 +137,25 @@ moment something breaks. Each entry: what we saw, why, and the rule that prevent
 - **Why:** Clang 18 with GCC 13's standard library: that library hides `std::expected` from Clang. With Clang's own
   library (`-stdlib=libc++`, the default on a Mac) it compiles.
 - **Rule:** when checking a Mac build from Linux, use Clang with libc++, not Clang with the GCC library.
+
+### 5 Dec 2026 · OrderBook · The PDF was grey, not black
+- **Saw:** a "black" PDF whose pages were dark grey; the owner: "the thing is grey not black".
+- **Why:** the browser paints the paper's margins in its own dark colour (#121212) whatever the page's background
+  is. Instead of finding the cause I matched the whole page to that grey.
+- **Fix:** `@page { background: #000 }` paints the margins. The build now measures the margin pixels of the PDF.
+- **Rule:** when the output differs from what was asked for, find why. Never move the target to meet the fault. And
+  measure a colour; do not judge it by eye.
+
+### 5 Dec 2026 · OrderBook · Shown before it had been looked at
+- **Saw:** "clear visual errors": a page taller than the screen with its footer cut off, charts hugging the left
+  edge, a label drawn over bars, code in near-monochrome, the brand font used for 144 pages of reading text.
+- **Why:** I checked a few screens and called it done.
+- **Fix:** an audit script screenshots every screen top to bottom and reports overflow; every sheet was read.
+- **Rules:** before showing visual work, look at all of it, not a sample. The brand font is for the wordmark and UI
+  only. Code is highlighted everywhere, in the owner's editor theme (GitHub Dark, line numbers, bracket colours).
+
+### 5 Dec 2026 · OrderBook · "I can't even see the files"
+- **Saw:** files were "delivered" and the owner could not open them.
+- **Why:** I trusted the send. Nothing confirmed he could see anything.
+- **Rule:** 10 (check the delivery, not the send). Give a link that opens in a browser, and say plainly where each
+  thing is.

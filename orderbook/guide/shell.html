@@ -6,6 +6,7 @@
 <title>OrderBook(); the guide</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23161616'/%3E%3Cg fill='%23fff'%3E%3Crect x='30' y='21' width='46' height='9' rx='4.5'/%3E%3Crect x='48' y='36' width='28' height='9' rx='4.5'/%3E%3Crect x='24' y='55' width='28' height='9' rx='4.5'/%3E%3Crect x='24' y='70' width='46' height='9' rx='4.5'/%3E%3C/g%3E%3C/svg%3E">
 <style>
+/*FONT*/
 /* The Focus look: white on black, one face, a white rule under every heading, no
    shadows. Colour appears only where it means something: green for a bid or a
    pass, red for an ask or a failure. */
@@ -13,8 +14,12 @@
   --bg:#000; --surface:#111; --surface2:#1A1A1A; --line:#2A2A2A; --line2:#3A3A3A;
   --ink:#fff; --low:#D0D1D2; --muted:#8E8E8E; --idle:#4A4A4A;
   --buy:#5FD7AF; --sell:#ED4E3B;
-  --font:"Graphik","Inter","Helvetica Neue",Helvetica,Arial,sans-serif;
-  --mono:"SF Mono","JetBrains Mono","Menlo","DejaVu Sans Mono",Consolas,monospace;
+  /* Reading text is DM Sans. The brand face is kept for the wordmark alone. */
+  --font:"DM Sans",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+  --brand:"Graphik","Inter","Helvetica Neue",Helvetica,Arial,sans-serif;
+  /* Code as in VS Code with GitHub Dark: its colours, its panel, its line numbers. */
+  --mono:Menlo,Monaco,"SF Mono","DejaVu Sans Mono",Consolas,monospace;
+  --code:#E6EDF3; --codebg:#0D1117; --codeline:#30363D; --gutter:#6E7681;
   --nav:232px;
   color-scheme:dark;
 }
@@ -24,14 +29,14 @@ body{margin:0;background:var(--bg);color:var(--low);font:400 16px/1.6 var(--font
 a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--idle);text-underline-offset:3px}
 a:hover{text-decoration-color:var(--ink)}
 b,strong{color:var(--ink);font-weight:600}
-code{font:500 .88em var(--mono);color:var(--ink);background:var(--surface2);padding:.1em .38em;border-radius:5px;white-space:nowrap}
+code{font:400 .86em var(--mono);color:var(--code);background:#161B22;box-shadow:inset 0 0 0 1px var(--codeline);padding:.12em .4em;border-radius:5px;white-space:nowrap;font-variant-ligatures:none}
 button{font:inherit;color:inherit;cursor:pointer}
 
 /* side navigation */
 .nav{position:fixed;inset:0 auto 0 0;width:var(--nav);padding:26px 18px 20px 24px;display:flex;flex-direction:column;gap:18px;border-right:1px solid var(--line);overflow-y:auto;scrollbar-width:none}
 .brand{display:flex;align-items:center;gap:11px;color:var(--ink);text-decoration:none}
 .brand svg{width:32px;height:32px;flex:none}
-.brand b{font-weight:500;font-size:19px;letter-spacing:-.01em}.brand b i{font-style:normal;color:var(--muted)}
+.brand b{font-family:var(--brand);font-weight:500;font-size:19px;letter-spacing:-.01em}.brand b i{font-style:normal;color:var(--muted)}
 .nav nav{display:flex;flex-direction:column;gap:1px;counter-reset:n}
 .nav nav a{counter-increment:n;display:flex;gap:10px;padding:5px 8px;border-radius:7px;color:var(--muted);text-decoration:none;font-size:13.5px;line-height:1.35;transition:color .12s,background .12s}
 .nav nav a::before{content:counter(n,decimal-leading-zero);font:500 11px var(--mono);color:var(--idle);padding-top:2px}
@@ -47,13 +52,14 @@ button{font:inherit;color:inherit;cursor:pointer}
 .toggles button[aria-pressed=true]::before{background:radial-gradient(circle at 18px 50%,#000 4.5px,var(--ink) 5px);border-color:var(--ink)}
 
 main{margin-left:var(--nav);padding:0 clamp(24px,4vw,64px) 120px}
-section{max-width:1480px;margin:0 auto;padding-top:88px}
+section{max-width:1080px;padding-top:88px}
+section#write{max-width:1480px}
 section>h2{font-size:34px;line-height:1.1;font-weight:500;letter-spacing:-.02em;color:var(--ink);margin:0 0 26px;padding-bottom:14px;border-bottom:1px solid var(--ink);display:flex;align-items:baseline;gap:16px;text-wrap:balance}
 section>h2::before{content:attr(data-n);font:500 13px var(--mono);color:var(--muted);letter-spacing:.04em}
 h3{font-size:22px;font-weight:500;letter-spacing:-.01em;color:var(--ink);margin:44px 0 12px;text-wrap:balance}
 h4{font-size:17px;font-weight:600;color:var(--ink);margin:28px 0 8px}
 h5{font-size:12px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:22px 0 8px}
-p,li{max-width:72ch}p{margin:0 0 14px}
+p,li{max-width:76ch}p{margin:0 0 14px}
 ul,ol{margin:0 0 16px;padding-left:22px}li{margin-bottom:6px}
 .lede{font-size:20px;line-height:1.5;color:var(--low);max-width:64ch}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin:18px 0 8px}
@@ -72,23 +78,23 @@ dl.terms dt{color:var(--ink);font-weight:600;font-size:16.5px}dl.terms dd{margin
 .up{color:var(--buy)}.down{color:var(--sell)}
 
 /* hero */
-.hero{padding-top:14vh;min-height:92vh;display:flex;flex-direction:column}
+.hero{padding-top:12vh;display:flex;flex-direction:column}
 .hero .mark{width:112px;height:112px;margin-bottom:34px}
-.hero h1{font-size:clamp(54px,8vw,104px);line-height:.98;font-weight:500;letter-spacing:-.035em;color:var(--ink);margin:0 0 26px}
+.hero h1{font-family:var(--brand);font-size:clamp(54px,8vw,104px);line-height:.98;font-weight:500;letter-spacing:-.035em;color:var(--ink);margin:0 0 26px}
 .hero h1 i{font-style:normal;color:var(--idle)}
 .hero .lede{font-size:clamp(20px,2vw,25px);max-width:30em}
-.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--ink);margin-top:auto;max-width:1100px}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--ink);margin-top:72px}
 .facts div{padding:16px 16px 0 0}.facts b{display:block;font-size:clamp(26px,3vw,40px);font-weight:500;letter-spacing:-.02em;line-height:1.1}
 .facts span{font-size:13.5px;color:var(--muted)}
 
 /* code */
-.code{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:12px;display:flex;overflow:auto;margin:10px 0 18px}
+.code{position:relative;background:var(--codebg);border:1px solid var(--codeline);border-radius:12px;display:flex;overflow:auto;margin:10px 0 18px}
 .code pre{margin:0;padding:14px 16px;font:400 13px/1.62 var(--mono);font-variant-ligatures:none;tab-size:4}
-.code .src{flex:1;color:var(--low)}.code code{all:unset;font:inherit}
+.code .src{flex:1;color:var(--code)}.code code{all:unset;font:inherit}
 .code.small pre{font-size:13.5px}
-.comment{color:var(--muted)}.kw{color:var(--ink);font-weight:600}.ty{color:var(--ink)}.string,.number{color:var(--buy)}.pre{color:var(--muted)}
-.term-out{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;font:400 13px/1.62 var(--mono);color:var(--low);overflow:auto;margin:10px 0 18px;white-space:pre}
-.term-out b{color:var(--ink);font-weight:500}.term-out i{font-style:normal;color:var(--muted)}
+.comment{color:#8B949E}.string{color:#A5D6FF}.number{color:#79C0FF}.kw,.op{color:#FF7B72}.ty{color:#FFA657}.fn{color:#D2A8FF}.b0{color:#FFD700}.b1{color:#DA70D6}.b2{color:#179FFF}
+.term-out{background:var(--codebg);border:1px solid var(--codeline);border-radius:12px;padding:14px 16px;font:400 13px/1.62 var(--mono);font-variant-ligatures:none;color:var(--code);overflow:auto;margin:10px 0 18px;white-space:pre}
+.term-out b{color:#fff;font-weight:600}.term-out i{font-style:normal;color:#8B949E}
 .copy{all:unset;cursor:pointer;position:absolute;top:8px;right:10px;font:500 11.5px var(--font);color:var(--muted);padding:3px 9px;border:1px solid var(--line2);border-radius:6px;background:var(--surface)}
 .copy:hover{color:var(--ink);border-color:var(--ink)}
 
@@ -121,18 +127,18 @@ h3.session span{font:400 13.5px var(--font);color:var(--muted)}
 .note .at{display:block;margin-top:5px;font:500 11px var(--mono);color:var(--muted)}
 .notes ul{padding-left:18px}.notes li{font-size:14.5px;line-height:1.55;margin-bottom:9px}
 .notes .learn,.notes .runs{font-size:14.5px;border-top:1px solid var(--line);padding-top:12px;margin-top:16px}
-.pane{position:sticky;top:16px;max-height:calc(100vh - 32px);display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
-.pane header{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line);font-size:13px}
+.pane{position:sticky;top:16px;max-height:calc(100vh - 32px);display:flex;flex-direction:column;background:var(--codebg);border:1px solid var(--codeline);border-radius:14px;overflow:hidden}
+.pane header{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--codeline);font-size:13px}
 .pane header b{font:600 13px var(--mono)}.pane header span{color:var(--muted);margin-right:auto}
 .pane header button{all:unset;cursor:pointer;font-size:12px;color:var(--muted);padding:2px 9px;border:1px solid var(--line2);border-radius:6px}
 .pane header button:hover{color:var(--ink);border-color:var(--ink)}
 .lines{overflow:auto;padding:10px 0 40px;font:400 13px/1.62 var(--mono);font-variant-ligatures:none;tab-size:4;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
 .l{display:flex;padding-right:18px;border-left:2px solid transparent;transition:opacity .2s,background .2s}
-.l i{flex:none;width:46px;text-align:right;padding-right:14px;color:var(--idle);font-style:normal;user-select:none}
-.l code{all:unset;font:inherit;white-space:pre;color:var(--low)}
+.l i{flex:none;width:46px;text-align:right;padding-right:14px;color:var(--gutter);font-style:normal;user-select:none}
+.l code{all:unset;font:inherit;white-space:pre;color:var(--code)}
 .pane.focus .l{opacity:.42}
-.pane.focus .l.on{opacity:1;background:#1c1c1c;border-left-color:var(--ink)}
-.pane.focus .l.on i{color:var(--muted)}
+.pane.focus .l.on{opacity:1;background:#161B22;border-left-color:var(--ink)}
+.pane.focus .l.on i{color:#C9D1D9}
 .l[data-n]{cursor:pointer}
 body.exam .lines{filter:blur(7px);pointer-events:none;user-select:none}
 body.exam .pane::after{content:"Exam mode: the code is hidden. Write it from memory, then run check.py.";position:absolute;inset:44px 0 0;display:grid;place-items:center;text-align:center;padding:30px;color:var(--ink);font-size:15px}
@@ -141,7 +147,7 @@ details.listing summary{cursor:pointer;display:flex;justify-content:space-betwee
 details.listing summary::-webkit-details-marker{display:none}
 details.listing summary b{font:600 14px var(--mono)}details.listing summary span{color:var(--muted);font-size:13px}
 details.listing summary:hover b{text-decoration:underline;text-underline-offset:4px}
-.code .nums{color:var(--idle);text-align:right;user-select:none;padding-right:0}
+.code .nums{color:var(--gutter);text-align:right;user-select:none;padding-right:0}
 
 /* struct layout */
 .bytes{margin:14px 0}.bytes>span{display:flex;justify-content:space-between;font-size:13.5px;color:var(--muted);margin-bottom:5px}
@@ -173,8 +179,8 @@ details.listing summary:hover b{text-decoration:underline;text-underline-offset:
 .queue span:first-child{border-color:var(--ink);color:var(--ink)}
 .queue span small{color:var(--muted);font-size:11px;margin-left:3px}
 .gap{border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:6px 0;padding:6px 0;color:var(--muted);font-size:12px;text-align:center}
-.tape{font:400 12.5px/1.7 var(--mono);max-height:300px;overflow:auto;white-space:pre-wrap;color:var(--low)}
-.tape .in{color:var(--muted)}.tape .tr{color:var(--ink)}
+.tape{font:400 12.5px/1.7 var(--mono);font-variant-ligatures:none;max-height:300px;overflow:auto;white-space:pre-wrap;color:var(--code)}
+.tape .in{color:#8B949E}.tape .tr{color:#FF7B72}.tape .ok{color:#D2A8FF}
 
 .steps-ol{counter-reset:s;list-style:none;padding:0}
 .steps-ol>li{counter-increment:s;position:relative;padding:0 0 18px 44px;max-width:none}
@@ -190,14 +196,14 @@ figure{margin:22px 0}figure svg{display:block;width:100%;height:auto}figcaption{
 
 /* the PDF: the same pages on paper. Everything opens; the code follows its notes. */
 @media print{
-  @page{size:A4;margin:14mm 13mm 16mm}
+  @page{size:A4;margin:14mm 13mm 16mm;background:#000}
   :root{--nav:0px}
-  :root{--bg:#121212;--surface:#1b1b1b;--surface2:#262626}
-  html,body{background:#121212!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  html,body{background:#000!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body{font-size:10.5pt}
-  .nav,.copy,.open,.tick,.toggles,.lab,.noprint,.pane header button{display:none!important}
+  .nav,.copy,.open,.tick,.toggles,.lab,.screen,.pane header button{display:none!important}
   main{margin:0;padding:0}
-  section{padding-top:0;break-before:page;max-width:none}section.hero{break-before:auto;min-height:250mm}
+  section,section#write{padding-top:0;break-before:page;max-width:none}section.hero{break-before:auto;padding-top:50mm}
+  .hero .facts{margin-top:60mm}
   section>h2{font-size:22pt}h3{font-size:14pt;break-after:avoid}h4,h5{break-after:avoid}
   .lede{font-size:13pt}
   .card,.note,tr,dl.terms div,.bytes,figure{break-inside:avoid}
@@ -208,6 +214,14 @@ figure{margin:22px 0}figure svg{display:block;width:100%;height:auto}figcaption{
   .pane.focus .l{opacity:1;background:none;border-color:transparent}
   .code pre{font-size:8pt;white-space:pre-wrap}.code{overflow:visible}.term-out{font-size:8pt;white-space:pre-wrap}
   details.listing>.code{display:flex}
+  /* the short edition: the lessons without the listings and line-by-line notes */
+  body.short .pane,body.short .note,body.short details.listing,body.short .notes>h5,body.short .notes>ul,
+  body.short #language,body.short #streams,body.short #tests,body.short #speed,body.short .notes .learn{display:none!important}
+  body.short section{break-before:auto;padding-top:12mm}body.short section.hero{padding-top:50mm;break-after:page}
+  body.short .step{break-inside:avoid}body.short .tour{padding:0 0 4px}body.short h3.session{margin-top:10mm}
+  body.short .step>header{border-top:1px solid var(--line);margin-top:0;padding:7px 0 2px}body.short .notes .why{font-size:10pt;margin:0 0 4px}
+  body.short .notes .runs{border:0;padding:0;margin:0 0 6px;font-size:9.5pt}
+  body.short .step>header{margin-top:6px}
   code{white-space:normal}
 }
 </style>
@@ -250,7 +264,8 @@ function markSection(){
 
 // ---- progress: one tick per file, kept in this browser -----------------------
 const KEY = "orderbook.guide.done";
-let done = new Set(JSON.parse(localStorage.getItem(KEY) || "[]"));
+let done = new Set();
+try { done = new Set(JSON.parse(localStorage.getItem(KEY) || "[]")); } catch (error) { /* no storage here: ticks last until the page closes */ }
 function showProgress(){
   $$(".tick input").forEach(box => box.checked = done.has(box.dataset.step));
   document.getElementById("done").textContent = done.size;
@@ -259,7 +274,8 @@ function showProgress(){
 document.addEventListener("change", e => {
   if (!e.target.matches(".tick input")) return;
   e.target.checked ? done.add(e.target.dataset.step) : done.delete(e.target.dataset.step);
-  localStorage.setItem(KEY, JSON.stringify([...done])); showProgress();
+  try { localStorage.setItem(KEY, JSON.stringify([...done])); } catch (error) { /* as above */ }
+  showProgress();
 });
 const exam = document.getElementById("exam");
 exam.onclick = () => { const on = exam.getAttribute("aria-pressed") !== "true"; exam.setAttribute("aria-pressed", on); document.body.classList.toggle("exam", on); };
@@ -289,7 +305,7 @@ document.addEventListener("click", e => {
   const copy = e.target.closest(".copy, .pane header button");
   if (copy){
     const box = copy.closest(".code, .pane"), text = box.classList.contains("pane") ? $$(".l code", box).map(c => c.textContent).join("\n") : box.querySelector(".src").textContent;
-    navigator.clipboard.writeText(text + "\n"); copy.textContent = "Copied"; setTimeout(() => copy.textContent = "Copy", 1200); return;
+    navigator.clipboard.writeText(text + "\n").catch(() => {}); copy.textContent = "Copied"; setTimeout(() => copy.textContent = "Copy", 1200); return;
   }
   if (e.target.closest(".tick")) return;
   const header = e.target.closest(".step>header"); if (header) return toggle(header.parentElement);
@@ -325,7 +341,7 @@ if (lab){
   function submit(account, side, quantity, price){
     const id = nextId++, makers = side === "BUY" ? asks : bids, market = price == null;
     lines.push(`<span class="in">${side} ${id} ${account} PEN ${quantity} ${market ? "MARKET" : price}</span>`);
-    lines.push(`ACCEPTED ${id} ${account} PEN ${side} ${quantity} ${market ? "MARKET" : price}`);
+    lines.push(`<span class="ok">ACCEPTED</span> ${id} ${account} PEN ${side} ${quantity} ${market ? "MARKET" : price}`);
     let remaining = quantity, self = false;
     while (remaining > 0 && makers.size){
       const level = best(makers, side), queue = makers.get(level);

@@ -18,7 +18,7 @@
 *{box-sizing:border-box;margin:0}
 html,body{height:100%}
 body{background:var(--bg);color:var(--ink);font:400 14px/1.4 var(--font);-webkit-font-smoothing:antialiased;
-  font-variant-numeric:tabular-nums;display:flex;flex-direction:column;min-height:100vh}
+  font-variant-numeric:tabular-nums;display:flex;flex-direction:column;height:100vh;overflow:hidden}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
 
@@ -45,8 +45,11 @@ button{cursor:pointer}
 .stat b{display:block;font-weight:500;font-size:17px;margin-top:2px;white-space:nowrap}
 .stat b small{font-size:12px;color:var(--muted);font-weight:400;margin-left:2px}
 
-.grid{flex:1;display:grid;grid-template-columns:290px minmax(0,1fr) 330px;gap:28px;padding:20px 24px 16px;align-items:start}
-.col{display:flex;flex-direction:column;gap:22px;min-width:0}
+/* the page is exactly one screen tall: the chart and the tape take whatever height is left */
+.grid{flex:1;min-height:0;display:grid;grid-template-columns:290px minmax(0,1fr) 330px;gap:28px;padding:20px 24px 16px}
+.col{display:flex;flex-direction:column;gap:22px;min-width:0;min-height:0}
+.col>section{flex:none}.col>section.fill{flex:1;min-height:0;display:flex;flex-direction:column}
+.col:first-child{overflow-y:auto;scrollbar-width:none}
 h2{font-size:15px;font-weight:500;padding-bottom:7px;border-bottom:1px solid var(--ink);display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 h2 span{font-size:12px;color:var(--muted);font-weight:400}
 
@@ -98,7 +101,7 @@ h2 span{font-size:12px;color:var(--muted);font-weight:400}
 @keyframes flash{from{background:var(--surface2)}to{background:transparent}}
 
 /* chart */
-.chartbox{position:relative;height:clamp(280px,calc(100vh - 500px),560px);margin-top:10px}
+.chartbox{position:relative;flex:1;min-height:200px;margin-top:10px}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .read{font-size:12px;color:var(--muted);font-weight:400}
 .read b{color:var(--low);font-weight:400;margin-right:10px}
@@ -125,7 +128,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 body.simple .stats,body.simple .mid,body.simple .sim{display:none}
 body.simple .grid{grid-template-columns:300px 340px 340px;justify-content:center;gap:44px;padding-top:36px}
 body.simple .right{display:contents}
-body.simple #tape{max-height:calc(100vh - 260px)!important}
+@media(max-width:1100px),(max-height:700px){body{height:auto;min-height:100vh;overflow:auto}.chartbox{flex:none;height:340px}#tape{max-height:300px}.col:first-child{overflow:visible}}
 @media(max-width:1100px){.grid{grid-template-columns:270px minmax(0,1fr)}.grid .right{grid-column:1/-1;flex-direction:row}.grid .right>*{flex:1}.stats{grid-template-columns:repeat(5,1fr)}}
 @media(max-width:1100px){body.simple .grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}}
 @media(max-width:720px){body.simple .grid,.grid{grid-template-columns:1fr}.grid .right{flex-direction:column}.top{flex-wrap:wrap;gap:14px}.stats{grid-template-columns:repeat(2,1fr)}}
@@ -166,7 +169,7 @@ body.simple #tape{max-height:calc(100vh - 260px)!important}
   </div>
 
   <div class="col mid">
-    <section>
+    <section class="fill">
       <h2><em style="font-style:normal" id="charttitle">Price</em><span class="read" id="read"></span><span class="mini" id="interval"><button data-v="5">Live</button><button data-v="60">1m</button><button data-v="900">15m</button><button data-v="3600">1h</button><button data-v="86400">1D</button></span></h2>
       <div class="chartbox"><canvas id="chart"></canvas></div>
     </section>
@@ -181,9 +184,9 @@ body.simple #tape{max-height:calc(100vh - 260px)!important}
       <h2>Order book <span>click a price to use it</span></h2>
       <div class="book" id="book"></div>
     </section>
-    <section>
+    <section class="fill">
       <h2>Trades</h2>
-      <div class="rows tape scroll" id="tape" style="max-height:clamp(104px,calc(100vh - 744px),420px)"></div>
+      <div class="rows tape scroll" id="tape" style="flex:1;min-height:60px"></div>
     </section>
   </div>
 </main>
@@ -387,7 +390,9 @@ function drawChart(market){
   g.font = "11.5px " + getComputedStyle(document.body).fontFamily; g.textBaseline = "middle";
   if (!live.length){ g.fillStyle = "#4A4A4A"; g.textAlign = "center"; g.fillText("Waiting for the first trade", (W - axis) / 2, H / 2); $("read").innerHTML = ""; return; }
   let hi = Math.max(...live.map(b => b.h)), lo = Math.min(...live.map(b => b.l)); const pad = Math.max((hi - lo) * 0.08, market.tick * 2); hi += pad; lo = Math.max(0, lo - pad);
-  const maxV = Math.max(...live.map(b => b.v), 1), y = p => 6 + (hi - p) / (hi - lo) * (priceH - 6), x = i => i * slot + slot / 2;
+  const maxV = Math.max(...live.map(b => b.v), 1), y = p => 6 + (hi - p) / (hi - lo) * (priceH - 6);
+  // when there are fewer candles than would fill the chart, they sit against the right-hand edge, newest last
+  const left = Math.max(0, (W - axis) - data.length * slot), x = i => left + i * slot + slot / 2;
   // price grid and axis
   g.strokeStyle = "#1E1E1E"; g.fillStyle = "#8E8E8E"; g.textAlign = "left"; g.lineWidth = 1;
   for (let k = 0; k <= 4; k++){ const p = lo + (hi - lo) * k / 4, yy = Math.round(y(p)) + .5; g.beginPath(); g.moveTo(0, yy); g.lineTo(W - axis, yy); g.stroke(); g.fillText(pence(Math.round(p)), W - axis + 8, yy); }
@@ -397,7 +402,7 @@ function drawChart(market){
     g.strokeStyle = g.fillStyle = b.v ? colour : "#4A4A4A";
     g.beginPath(); g.moveTo(cx, y(b.h)); g.lineTo(cx, y(b.l)); g.stroke();
     const top = y(Math.max(b.o, b.c)), body = Math.max(1, Math.abs(y(b.o) - y(b.c))); g.fillRect(cx - w / 2, top, w, body);
-    if (b.v){ g.globalAlpha = .45; const vh = b.v / maxV * (volH - 6); g.fillRect(cx - w / 2, H - 20 - vh, w, vh); g.globalAlpha = 1; }
+    if (b.v){ g.globalAlpha = .45; const vh = b.v / maxV * (volH - 22); g.fillRect(cx - w / 2, H - 20 - vh, w, vh); g.globalAlpha = 1; }
   });
   // last price line and tag
   const last = live[live.length - 1].c, ly = Math.round(y(last)) + .5;
@@ -407,11 +412,11 @@ function drawChart(market){
   g.fillStyle = "#8E8E8E"; g.textAlign = "center";
   const every = Math.ceil(84 / slot); let labelled = null;
   data.forEach((b, i) => { if (b && i % every === every - 1 && x(i) > 30){ g.fillText(timeLabel(b.t, labelled), x(i), H - 8); labelled = b.t; } });
-  g.fillStyle = "#4A4A4A"; g.textAlign = "left"; g.fillText("Volume", 2, H - volH - 12);
+  g.fillStyle = "#4A4A4A"; g.textAlign = "left"; g.fillText("Volume", 2, H - volH - 10);
   // crosshair and the numbers for the candle under it
   let shown = live[live.length - 1];
   if (state.hover && state.hover.x < W - axis){
-    const i = Math.min(data.length - 1, Math.floor(state.hover.x / slot)); if (data[i]) shown = data[i];
+    const i = Math.max(0, Math.min(data.length - 1, Math.floor((state.hover.x - left) / slot))); if (data[i]) shown = data[i];
     g.strokeStyle = "#4A4A4A"; g.beginPath(); g.moveTo(Math.round(x(i)) + .5, 0); g.lineTo(Math.round(x(i)) + .5, H - 20); g.stroke();
   }
   $("read").innerHTML = `<b>${timeLabel(shown.t)}</b><b>O ${pence(shown.o)}</b><b>H ${pence(shown.h)}</b><b>L ${pence(shown.l)}</b><b>C ${pence(shown.c)}</b><b>V ${short(shown.v)}</b>`;

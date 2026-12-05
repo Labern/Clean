@@ -4,8 +4,9 @@ Each attack feeds the engine hostile input and checks two things: that the proce
 survives (or stops cleanly with a message), and that the books still balance.
 Run against a sanitizer build to catch memory errors and integer overflow:
 
-    cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Debug -DOB_SANITIZE=ON && cmake --build build-asan
-    python attacks/attack_engine.py build-asan/orderbook
+    cmake -S reference -B reference/build-asan -DCMAKE_BUILD_TYPE=Debug -DOB_SANITIZE=ON
+    cmake --build reference/build-asan
+    python3 attacks/attack_engine.py reference/build-asan/orderbook
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ import sys
 import tempfile
 import time
 
-ENGINE = sys.argv[1] if len(sys.argv) > 1 else "build/orderbook"
+ENGINE = sys.argv[1] if len(sys.argv) > 1 else "reference/build/orderbook"
 SETUP = ["SYMBOL PEN 1", "DEPOSIT 1 GBP 100000000", "DEPOSIT 2 GBP 100000000",
          "DEPOSIT 1 PEN 100000", "DEPOSIT 2 PEN 100000"]
 results: list[tuple[str, str, str]] = []

@@ -25,7 +25,7 @@ HERE = Path(__file__).parent
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--database", required=True)
-    parser.add_argument("--engine", default=str(HERE.parent / "build" / "orderbook"))
+    parser.add_argument("--engine", default=str(HERE.parent / "reference" / "build" / "orderbook"))
     parser.add_argument("--journal", default=str(HERE / "data" / "orderbook.journal"))
     parser.add_argument("--gateway", default="http://127.0.0.1:8000")
     arguments = parser.parse_args()

@@ -44,6 +44,11 @@ Notes from building OrderBook();, kept so the next course (a game engine, say) s
 - Order of work: code, then the command line, then the web page.
 - Use the real terms of the domain and explain them.
 - Show a to-do list while working, and give an estimate when the work is long.
+- Two folders, each its own editor window: the finished code, and his own from scratch, "dir by dir, line by
+  line, file by file".
+- Syntax highlighting wherever code appears, in his own editor's theme. No exceptions.
+- The brand font is for the wordmark and UI, not for pages of reading text.
+- Black means #000. A full PDF of 144 pages is too long to be the only one: make a short edition too.
 
 ## What went wrong, so it does not again
 

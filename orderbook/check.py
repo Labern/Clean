@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Checks your hand-written engine, file by file, in the order you write it.
 
-    python3 check.py            checks the engine in mine/
-    python3 check.py engine     checks the reference, to see what "done" looks like
-    python3 check.py -v         also prints every compiler command it runs
+    python3 check.py              checks your engine in mine/
+    python3 check.py reference    checks the finished one, to see what "done" looks like
+    python3 check.py again        checks a folder called again/ (the rebuild from memory)
+    python3 check.py -v           also prints every compiler command it runs
 
-Your files go in mine/include/ob/ and mine/src/, with the same names as the
-reference. For each file, in order, this:
+Your folder has the same shape as reference/: include/ob/ for headers, src/ for
+source files, the same file names. You make the folders and the files; this script
+never writes inside your folder. For each file, in order, it:
 
   1. compiles it on its own, with every warning switched on and treated as an error;
   2. once enough files exist to test something, builds the reference tests against
@@ -30,10 +32,10 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-TESTS = ROOT / "engine" / "tests"
+TESTS = ROOT / "reference" / "tests"
 VERBOSE = "-v" in sys.argv
 WORK = ROOT / next((a for a in sys.argv[1:] if not a.startswith("-")), "mine")
-OUT = WORK / ".check"
+OUT = ROOT / ".check" / WORK.name      # compiler output is kept out of your folder
 
 CXX = os.environ.get("CXX") or ("clang++" if platform.system() == "Darwin" else "g++")
 WARNINGS = ["-Wall", "-Wextra", "-Wpedantic", "-Wconversion", "-Wsign-conversion", "-Wshadow",
@@ -230,11 +232,12 @@ def lines_in(file: Path) -> int:
 
 
 def main() -> int:
-    if not (WORK / "include" / "ob").exists() or not (WORK / "src").exists():
-        (WORK / "include" / "ob").mkdir(parents=True, exist_ok=True)
-        (WORK / "src").mkdir(parents=True, exist_ok=True)
-        print(f"Made {WORK.relative_to(ROOT)}/include/ob and {WORK.relative_to(ROOT)}/src. Your files go there.\n")
-    OUT.mkdir(exist_ok=True)
+    name = WORK.relative_to(ROOT)
+    for folder in (WORK, WORK / "include" / "ob", WORK / "src"):
+        if not folder.is_dir():
+            print(f"There is no {folder.relative_to(ROOT)}/ yet. Make it:\n\n    mkdir -p {folder.relative_to(ROOT)}\n")
+            return 1
+    OUT.mkdir(parents=True, exist_ok=True)
     library = catch2()
     formatter = shutil.which("clang-format")
 
@@ -261,7 +264,7 @@ def main() -> int:
             continue
 
         note = f"{lines_in(path)} lines"
-        if formatter and run([formatter, "--dry-run", "--Werror", f"--style=file:{ROOT / '.clang-format'}", path]).returncode != 0:
+        if formatter and run([formatter, "--dry-run", "--Werror", f"--style=file:{ROOT / 'reference' / '.clang-format'}", path]).returncode != 0:
             note += DIM(f" · layout differs: clang-format -i {path.relative_to(ROOT)}")
         failed = ""
         if tests == "program":
@@ -299,8 +302,8 @@ def main() -> int:
 
     print()
     if not stopped:
-        print(OK("All of it works.") + " Build it properly and plug it into the web page:")
-        print(f"  cmake -S . -B build-mine -DOB_ENGINE_DIR={WORK.relative_to(ROOT)} && cmake --build build-mine")
+        print(OK("All of it works.") + " Build it with CMake, and it is the exchange the web page runs:")
+        print(f"  cmake -S reference -B {name}/build -G Ninja -DOB_ENGINE_DIR=../{name} && cmake --build {name}/build")
         return 0
     where = f"{WORK.relative_to(ROOT)}/{next_file}"
     print({"missing": f"Next: write {where}", "broken": f"Fix {where} so it compiles, then run this again.",

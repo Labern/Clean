@@ -14,7 +14,7 @@ The platform around the C++ engine. It:
 
 Nothing here decides a trade. The engine is the only authority; this is plumbing.
 
-    python gateway.py --engine ../build/orderbook --database postgresql://localhost/orderbook
+    python gateway.py --engine ../reference/build/orderbook --database postgresql://localhost/orderbook
 """
 
 from __future__ import annotations
@@ -650,7 +650,7 @@ def build_app(arguments: argparse.Namespace) -> FastAPI:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="OrderBook(); gateway")
-    parser.add_argument("--engine", default=str(HERE.parent / "build" / "orderbook"),
+    parser.add_argument("--engine", default=str(HERE.parent / "reference" / "build" / "orderbook"),
                         help="path to the C++ engine you built")
     parser.add_argument("--journal", default=str(HERE / "data" / "orderbook.journal"))
     parser.add_argument("--database", default=None,

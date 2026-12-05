@@ -17,10 +17,11 @@ A stock exchange in C++23 that I (Labern) am writing by hand as a course. In ord
 | Path | What |
 |---|---|
 | `orderbook/guide/index.html` | The guide. Read first. Open in a browser. |
-| `orderbook/guide/OrderBook-Guide.pdf` | The same guide on paper, 144 pages. |
+| `orderbook/guide/OrderBook-Guide-Short.pdf` | The short guide, 28 pages: the lessons without the listings. |
+| `orderbook/guide/OrderBook-Guide.pdf` | The full guide, 144 pages, every listing and note. |
 | `orderbook/drills/index.html` | 20 short drills to read and type. |
-| `orderbook/engine/` | The reference C++: `include/ob/*.hpp`, `src/*.cpp`, `tests/`, `bench/`. |
-| `orderbook/mine/` | My version goes here, same file names. Not committed. |
+| `orderbook/reference/` | The finished C++, a complete project: `CMakeLists.txt`, `include/ob/`, `src/`, `tests/`, `bench/`. Open in one VS Code window. |
+| `orderbook/mine/` | My version: a folder I make from scratch, same shape, open in a second VS Code window. Not committed. |
 | `orderbook/check.py` | Checks my version, file by file. |
 | `orderbook/attacks/` | Scripts that try to break the engine and the gateway. |
 | `orderbook/platform/` | The web side: Python gateway, PostgreSQL schema, trading page, simulator. Parked until the C++ is done. |
@@ -31,10 +32,14 @@ A stock exchange in C++23 that I (Labern) am writing by hand as a course. In ord
 xcode-select --install
 brew install cmake ninja catch2 clang-format
 cd orderbook
-cmake -S . -B build -G Ninja && cmake --build build
-build/ob_tests            # 75 tests
-build/ob_bench            # speed
-build/orderbook           # type commands; Ctrl-D to stop
+cmake -S reference -B reference/build -G Ninja && cmake --build reference/build
+reference/build/ob_tests      # 75 tests
+reference/build/ob_bench      # speed
+reference/build/orderbook     # type commands; Ctrl-D to stop
+
+code reference                        # VS Code window one: the finished code
+mkdir -p mine/include/ob mine/src
+code mine                             # VS Code window two: mine, from scratch
 ```
 
 ### The course
@@ -43,7 +48,7 @@ Order: **code, then the command line, then the web page.**
 
 1. Read the guide's market section (bid, ask, spread, depth, volume, maker, taker).
 2. Session 0: build the reference by hand with `clang++`, one command at a time.
-3. Write 23 files in this order, into `mine/`:
+3. Write 23 files in this order, in my own folder (`mine/include/ob/` for `.hpp`, `mine/src/` for `.cpp`):
    - **Session 1, the order book:** `types.hpp`, `order.hpp`, `price_level.hpp`, `price_level.cpp`, `command.hpp`, `event.hpp`, `order_book.hpp`, `order_book.cpp`
    - **Session 2, accounts and risk:** `balance.hpp`, `balance.cpp`, `account.hpp`, `account.cpp`, `exchange.hpp`, `exchange.cpp`
    - **Session 3, the command line:** `protocol.hpp`, `protocol.cpp`, `journal.hpp`, `journal.cpp`, `engine.hpp`, `engine.cpp`, `log.hpp`, `log.cpp`, `main.cpp`
@@ -86,7 +91,7 @@ BOOK    <symbol> [depth]
 ACCOUNT <account>
 ```
 
-Events out: `ACCEPTED`, `REJECTED`, `TRADE`, `CANCELLED`, `BOOK`, `ACCOUNT`, `ERROR`. Order ids must go up. `build/orderbook --journal file` remembers everything and replays it on the next start.
+Events out: `ACCEPTED`, `REJECTED`, `TRADE`, `CANCELLED`, `BOOK`, `ACCOUNT`, `ERROR`. Order ids must go up. `reference/build/orderbook --journal file` remembers everything and replays it on the next start.
 
 ### Session 4: the weaknesses left for me
 
@@ -103,9 +108,9 @@ One real bug was found and fixed with my permission: repeated huge deposits over
 It runs, and uses whatever engine binary it is pointed at, so my own build becomes the real backend:
 
 ```
-cmake -S . -B build-mine -G Ninja -DOB_ENGINE_DIR=mine && cmake --build build-mine
+cmake -S reference -B mine/build -G Ninja -DOB_ENGINE_DIR=../mine && cmake --build mine/build
 pip install -r platform/requirements.txt
-python3 platform/gateway.py --engine build-mine/orderbook --history 6 --database postgresql://localhost/orderbook
+python3 platform/gateway.py --engine mine/build/orderbook --history 6 --database postgresql://localhost/orderbook
 ```
 
 Stocks: PEN, MIS, RAN, BIG against GBP. `--history 6` trades six weeks of simulated history through the engine first, each stock following a real episode (Nvidia May 2023, GameStop January 2021, the 2010 Flash Crash, SVB March 2023). Simple and full views; chart views from live to daily. Still to come when I ask: polish, users and logins, an interface for other programs.
@@ -117,6 +122,6 @@ Stocks: PEN, MIS, RAN, BIG against GBP. `--history 6` trades six weeks of simula
 - **Reference engine:** 23 files, 2,078 lines, 1,503 of code. Builds with every warning as an error on GCC 13 and on Clang 18 with libc++; all 75 tests pass, including under address and undefined-behaviour sanitizers. About 9.5 million operations a second in process, 2.5 million as text.
 - **Tests:** Catch2, written to read as a specification. Storm tests audit the whole exchange after every order of a flash crash, a squeeze and a cancel storm. Replay test journals 5,000 random orders and rebuilds from the file.
 - **Attacks:** `attacks/attack_engine.py` gives 11 held, 5 weak, 0 broken. `attacks/attack_gateway.py` is written but has not been run to completion.
-- **Guide:** built by `python3 guide/build.py` from `guide/content.html`, `language.html`, `steps.py` and `notes.py`. Every listing and line count is read from the source, and the build fails if a note no longer matches the code. `node guide/pdf.js` renders the PDF.
-- **Look:** the Focus design language: white on black, Graphik then Inter, white rule under headings, no shadows; green for bids, red for asks.
+- **Guide:** built by `python3 guide/build.py` from `guide/content.html`, `language.html`, `steps.py` and `notes.py`. Every listing and line count is read from the source, and the build fails if a note no longer matches the code. `node guide/pdf.js` renders the full PDF and `node guide/pdf.js --short` the short one.
+- **Look:** white on true black, a white rule under headings, no shadows; green for bids, red for asks. Reading text is DM Sans; the brand face is used for the wordmark only. Code is shown as in VS Code with GitHub Dark, line numbers and coloured bracket pairs, and is highlighted everywhere it appears.
 - **Lessons recorded:** `LESSONS.md` at the repository root, and `orderbook/docs/COURSE-TEMPLATE.md` for building another course this way.
