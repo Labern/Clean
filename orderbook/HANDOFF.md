@@ -2,7 +2,11 @@
 
 Paste this into a new chat to carry on. Part 1 is all you need to use it. Part 2 is how it was built, for reference.
 
+Start here: https://claude.ai/artifact/1xhhmkrPRtUmPE6YVcoaYU
+Guide: https://claude.ai/artifact/8YozVS42w8fS4n7YghR5SH
 Repository: https://github.com/Labern/Clean/tree/claude/exciting-archimedes-et5npr/orderbook
+
+Owed: when I finish, a page I can show others: what it is, what I built, why it is impressive.
 
 ---
 

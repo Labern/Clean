@@ -48,7 +48,13 @@ counts from the source, and fails if a walkthrough note no longer matches the co
   anchors), `shell.html` and `drills-shell.html` (page and script), `highlight.py`, `build.py`, `pdf.js`.
 - `platform/`: `gateway.py`, `simulator.py`, `history.py`, `stories.json` (real daily closes the histories
   follow), `schema.sql`, `static/index.html`.
-- `HANDOFF.md`: summary for a new chat. `docs/COURSE-TEMPLATE.md`: how to make another course this way.
+- `start/`: the start-here page (links, demo video, screenshots, steps), published at
+  https://claude.ai/artifact/1xhhmkrPRtUmPE6YVcoaYU. `HANDOFF.md`: summary for a new chat. `docs/COURSE-TEMPLATE.md`: how to make another course this way.
+
+## Owed to him
+
+- When he finishes the project: a page he can show other people, explaining what OrderBook(); is, what he built
+  and why it is impressive. His request, 5 Dec 2026. Build it from his own `mine/` code, his numbers, his tests.
 
 ## State (5 Dec 2026)
 
