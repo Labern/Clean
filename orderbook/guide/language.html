@@ -1,0 +1,341 @@
+<section id="language"><h2>C++: the language</h2>
+<p class="lede">The parts of C++ that matter, each in a few lines, each pointing at where the engine uses it.</p>
+<p>You know twenty languages, so this skips what a loop is and spends its time where C++ is different. Four ideas explain most of it.</p>
+<div class="cols">
+  <div class="card"><h4>Objects are values</h4><p>A variable is the object itself, not a handle to one. <code>Order b = a;</code> makes a second order. Sharing is something you ask for, with a reference or a pointer.</p></div>
+  <div class="card"><h4>You decide lifetimes</h4><p>There is no garbage collector. An object dies at a moment you can point to in the code, and its destructor runs then. That is a tool, not a burden.</p></div>
+  <div class="card"><h4>Types are checked before it runs</h4><p>Most mistakes are compile errors. The build is strict on purpose; a program that compiles with every warning on has had many bugs removed already.</p></div>
+  <div class="card"><h4>Some mistakes have no defined result</h4><p>Reading through a dead pointer, overflowing a signed integer, going past the end of an array: the language makes no promise at all. Designing so these cannot happen is half the craft.</p></div>
+</div>
+
+<h3>Numbers</h3>
+<p>The built-in <code>int</code> and <code>long</code> have sizes that vary by machine. Professional code says the size it means, from <code>&lt;cstdint&gt;</code>.</p>
+<pre class="cpp">std::int64_t  price    = 1'005;          // exactly 64 bits, signed; ' separates digits
+std::uint32_t quantity = 100;            // exactly 32 bits, never negative
+std::size_t   count    = orders.size();  // the unsigned type every container uses for sizes
+
+std::uint32_t small = 5;
+small -= 10;                             // unsigned arithmetic wraps: 4'294'967'291. Defined, and rarely wanted.
+
+std::int64_t big = 9'223'372'036'854'775'807;
+big += 1;                                // signed overflow: undefined behaviour. Never let it happen.</pre>
+<p>Mixing signed and unsigned in one expression converts silently and is a classic source of bugs; <code>-Wsign-conversion</code> makes the compiler object. <code>double</code> is for measurements, never for money: <code>0.1 + 0.2 == 0.3</code> is false. <i>In the engine: <a href="#step1">types.hpp</a>.</i></p>
+
+<h3>Values, references and pointers</h3>
+<table>
+  <tr><th>Written</th><th>What it is</th><th>Can be empty?</th><th>Use it when</th></tr>
+  <tr><td><code>Order o</code></td><td>The object itself. Passing it copies it.</td><td>No</td><td>The thing is small, or you want your own copy.</td></tr>
+  <tr><td><code>Order&amp; o</code></td><td>Another name for someone else's object.</td><td>No</td><td>You will change the caller's object.</td></tr>
+  <tr><td><code>const Order&amp; o</code></td><td>The same, read-only.</td><td>No</td><td>You only need to look. The default for parameters bigger than a number.</td></tr>
+  <tr><td><code>Order* o</code></td><td>The address of an object, or <code>nullptr</code>.</td><td>Yes</td><td>"Maybe there is one", or a link that will be re-pointed, like <code>next</code>.</td></tr>
+</table>
+<pre class="cpp">void fill(Order&amp; order, Quantity traded);        // changes the caller's order
+bool crosses(const NewOrder&amp; taker, Price p);   // only reads it; no copy made
+const Order* find(OrderId id) const;            // may return nullptr: check before using
+
+Order* found = book.find(7);
+if (found != nullptr)
+{
+    found-&gt;remaining;       // -&gt; reaches a member through a pointer
+    (*found).remaining;     // the same thing: * gives the object, then .
+}
+Order&amp; same = *found;       // a reference made from a pointer
+Order* back = &amp;same;        // &amp; takes an address</pre>
+<p>A reference or pointer does not keep its object alive. If the object dies first, using the reference is undefined behaviour. The engine has two places where this matters, both commented: after <code>erase(maker)</code> in <a href="#step8">order_book.cpp</a>, and before <code>book.cancel</code> in <a href="#step14">exchange.cpp</a>.</p>
+
+<h3>const</h3>
+<p><code>const</code> is a promise the compiler holds you to. Use it everywhere it is true; it documents and it catches mistakes.</p>
+<pre class="cpp">const Quantity traded = std::min(remaining, maker.remaining);   // will not change after this line
+
+Volume volume() const noexcept { return volume_; }   // this function does not modify the object
+
+const Bids&amp; bids() const;       // hands out the map, read-only
+
+inline constexpr Price max_price = 1'000'000'000;    // constexpr: known when compiling, not just unchanging</pre>
+<p>On a <code>const</code> object only <code>const</code> member functions can be called. That is how <code>const Exchange&amp;</code> in the parser guarantees the parser cannot change the exchange.</p>
+
+<h3>Struct and class</h3>
+<p>The same thing to the compiler, except that a struct's members start public and a class's start private. The convention carries the meaning.</p>
+<div class="cols">
+  <div class="card"><h4>struct</h4><p>Plain data with no rule to protect. Anyone may read and write the members. <code>Order</code>, <code>Trade</code>, <code>NewOrder</code>, <code>Options</code>.</p></div>
+  <div class="card"><h4>class</h4><p>There is a rule that must always hold (an <b>invariant</b>), so the data is private and only the member functions touch it. <code>PriceLevel</code>, <code>Balance</code>, <code>OrderBook</code>.</p></div>
+</div>
+<pre class="cpp">class Balance
+{
+public:                                   // what users of the class may call
+    [[nodiscard]] bool reserve(Amount amount) noexcept;
+    [[nodiscard]] Amount available() const noexcept { return available_; }
+
+private:                                  // only Balance's own functions may touch these
+    Amount available_ = 0;                // a default value: no constructor needed
+    Amount reserved_ = 0;
+};
+
+bool Balance::reserve(Amount amount) noexcept   // the body, in the .cpp file
+{
+    ...
+}</pre>
+<p>A <b>constructor</b> has the class's name and no return type. Its initialiser list, after the colon, gives members their values. Mark a one-argument constructor <code>explicit</code>.</p>
+<pre class="cpp">explicit OrderBook(SymbolId symbol);
+
+OrderBook::OrderBook(SymbolId symbol)
+    : symbol_(symbol)        // members are initialised here, before the body runs
+{
+}</pre>
+
+<h3>Lifetime, and resources that clean up after themselves</h3>
+<p>A local variable lives until the closing brace of its block. When it dies, its <b>destructor</b> runs, always, even if the block is left by an exception. C++ builds all its resource handling on that one guarantee.</p>
+<pre class="cpp">{
+    ob::Journal journal{"exchange.journal"};   // constructor opens the file
+    journal.append("SYMBOL PEN 1");
+}                                              // destructor runs here: the file is closed</pre>
+<p>A class that acquires something in its constructor and releases it in its destructor cannot leak it. The idea has an unhelpful name, "resource acquisition is initialisation"; just remember <b>the object owns the resource</b>. <code>std::vector</code> owns its memory, <code>std::ofstream</code> its file, <code>std::string</code> its characters.</p>
+<p>It follows that you almost never write a destructor. If every member already cleans up after itself, the compiler-written destructor is correct. That is the <b>rule of zero</b>, and it is why <code>Journal</code> has no destructor. The engine contains no <code>new</code> and no <code>delete</code> anywhere.</p>
+<p>When you do need an object on the heap with one clear owner, the owner is <code>std::unique_ptr</code>:</p>
+<pre class="cpp">std::unique_ptr&lt;Strategy&gt; strategy = std::make_unique&lt;MarketMaker&gt;();   // freed when strategy dies</pre>
+
+<h3>Copying and moving</h3>
+<p>Copying duplicates. Moving hands over the insides and leaves the source empty but valid. Moving a string or a vector is a few pointer assignments, whatever its length.</p>
+<pre class="cpp">std::string name = "PEN";
+std::string copy = name;                 // two strings, two buffers
+std::string moved = std::move(name);     // one buffer, now owned by `moved`; `name` is empty-ish
+
+symbols_.push_back(Symbol{std::move(name), tick_size, OrderBook{id}});   // exchange.cpp: no characters copied</pre>
+<p><code>std::move</code> does not move anything by itself; it marks the object as one you are finished with. After moving from an object, only assign to it or let it die. Returning a local by value is free: the compiler builds it straight in the caller.</p>
+<p>The compiler writes the copy and move functions for you from the members' own. You can remove them: <code>PriceLevel(const PriceLevel&amp;) = delete;</code>.</p>
+
+<h3>enum class</h3>
+<pre class="cpp">enum class Side : std::uint8_t { Buy, Sell };
+
+Side side = Side::Buy;          // the name must be qualified
+// int n = side;                // does not compile: no silent conversion
+auto n = static_cast&lt;int&gt;(side);
+
+switch (side)                   // no default: the compiler warns if a case is missing
+{
+case Side::Buy:  return "BUY";
+case Side::Sell: return "SELL";
+}</pre>
+
+<h3>Functions</h3>
+<pre class="cpp">void format(const Trade&amp; trade, std::string&amp; out);           // overloading: same name,
+void format(const OrderCancelled&amp; cancelled, std::string&amp; out); // chosen by the argument's type
+
+[[nodiscard]] bool reserve(Amount amount) noexcept;
+//  ^ warn if the result is ignored              ^ promises never to throw</pre>
+<p>Pass small things (numbers, enums, <code>std::string_view</code>) by value. Pass everything else by <code>const</code> reference unless you mean to change it or keep it.</p>
+
+<h3>Templates</h3>
+<p>A template is a pattern the compiler fills in with types. You write the code once; the compiler writes a separate, fully typed version for each type you use it with. There is no cost at run time.</p>
+<pre class="cpp">template &lt;typename T&gt;
+std::optional&lt;T&gt; parse_number(std::string_view text) noexcept;
+
+auto id       = parse_number&lt;OrderId&gt;("42");      // the compiler writes a version for uint64_t
+auto quantity = parse_number&lt;Quantity&gt;("100");    // and another for uint32_t</pre>
+<p>The whole standard library is templates: <code>std::vector&lt;Event&gt;</code>, <code>std::map&lt;Price, PriceLevel&gt;</code>, <code>std::optional&lt;Price&gt;</code>. The engine writes four of its own, each where the alternative was writing the same code twice:</p>
+<table>
+  <tr><th>Template</th><th>The one body serves</th></tr>
+  <tr><td><code>OrderBook::match&lt;Levels&gt;</code></td><td>Both sides of the book: <code>Bids</code> and <code>Asks</code> are different types.</td></tr>
+  <tr><td><code>parse_number&lt;T&gt;</code></td><td>Every integer type a field can be.</td></tr>
+  <tr><td><code>format_levels&lt;Levels&gt;</code></td><td>Printing bids and printing asks.</td></tr>
+  <tr><td><code>only&lt;T&gt;</code> in the tests</td><td>Picking out trades, or cancels, or accepts from a list of events.</td></tr>
+</table>
+<p>A template's body must be visible wherever it is used. So templates normally live in headers. <code>match</code> lives in <code>order_book.cpp</code> because it is private and only ever called from that file.</p>
+
+<h3>Lambdas and algorithms</h3>
+<p>A lambda is a function written where it is needed. The square brackets say which nearby variables it may use.</p>
+<pre class="cpp">[name](const Symbol&amp; symbol) { return symbol.name == name; }
+// ^ copies `name` in     ^ parameters         ^ body
+
+[&amp;](const auto&amp; held) { format(held, exchange, out); }
+// ^ may use anything nearby, by reference;  auto: works for any argument type</pre>
+<p>They are mostly handed to the algorithms in <code>&lt;algorithm&gt;</code>, which do the looping for you:</p>
+<pre class="cpp">auto found = std::find_if(symbols_.begin(), symbols_.end(),
+                          [name](const Symbol&amp; symbol) { return symbol.name == name; });
+std::sort(latency.begin(), latency.end());
+const Quantity traded = std::min(remaining, maker.remaining);</pre>
+<p>A pair of iterators, <code>begin()</code> and <code>end()</code>, describes a range. <code>end()</code> is one past the last element and means "not found" when an algorithm returns it.</p>
+
+<h3>The containers, by what they promise</h3>
+<p>Choosing a container is choosing a set of guarantees. The last column is the one people forget, and the order book depends on it.</p>
+<table>
+  <tr><th>Container</th><th>What it is</th><th>Find</th><th>Insert or erase</th><th>Do elements ever move?</th></tr>
+  <tr><td><code>std::vector&lt;T&gt;</code></td><td>A growable array; elements side by side.</td><td>By index: instant. By value: a walk.</td><td>At the end: fast. Elsewhere: shifts everything after.</td><td><b>Yes</b>, when it grows. Pointers into it go stale.</td></tr>
+  <tr><td><code>std::array&lt;T, N&gt;</code></td><td>A fixed-size array that knows its size. Lives wherever you put it; no heap.</td><td>By index.</td><td>Cannot.</td><td>No.</td></tr>
+  <tr><td><code>std::map&lt;K, V&gt;</code></td><td>Sorted by key. A balanced tree.</td><td>About log<sub>2</sub> of the size steps.</td><td>The same.</td><td><b>Never.</b> Each entry is its own node.</td></tr>
+  <tr><td><code>std::unordered_map&lt;K, V&gt;</code></td><td>A hash table. No order.</td><td>One step, on average.</td><td>One step, on average.</td><td><b>Never</b>, though iterators can be invalidated when it grows.</td></tr>
+  <tr><td><code>std::list&lt;T&gt;</code></td><td>A doubly linked list.</td><td>A walk.</td><td>Anywhere, instantly, if you hold an iterator to the place.</td><td>Never.</td></tr>
+  <tr><td><code>std::deque&lt;T&gt;</code></td><td>A queue open at both ends.</td><td>By index.</td><td>Fast at both ends, slow in the middle.</td><td>Not when adding at the ends.</td></tr>
+  <tr><td><code>std::string</code></td><td>Text that owns its characters.</td><td></td><td></td><td>Yes, when it grows.</td></tr>
+  <tr><td><code>std::string_view</code></td><td>A pointer and a length looking at someone else's text. Owns nothing.</td><td></td><td>Cannot.</td><td>It must not outlive the text.</td></tr>
+</table>
+<p>Start with <code>std::vector</code>; it is the right answer more often than everything else together, because side-by-side memory is what processors are fast at. Reach for another when you need a guarantee a vector cannot give. In the book that guarantee is "elements never move", because orders point at levels and levels point at orders.</p>
+<pre class="cpp">std::map&lt;Price, PriceLevel&gt; asks;
+asks[1005];                         // operator[] CREATES the entry if it is missing
+auto it = asks.find(1005);          // find does not; returns asks.end() if absent
+if (it != asks.end()) { it-&gt;first; it-&gt;second; }    // key, value
+asks.begin()-&gt;first;                // the smallest key: the best ask
+asks.erase(1005);
+asks.contains(1005);                // true or false
+
+for (const auto&amp; [price, level] : asks)   // in price order; names for key and value
+{
+}</pre>
+<p><b>std::list or your own?</b> A <code>std::list&lt;Order&gt;</code> per level, with each order's iterator kept in the hash map, is a sound order book and many are written that way. Ours links the orders through their own <code>prev</code> and <code>next</code> instead: one allocation per order where <code>std::list</code> needs two, and you learn what a linked list is. Drills 10 and 11 put the two side by side.</p>
+
+<h3>Maybe, one-of, and either-or</h3>
+<pre class="cpp">std::optional&lt;Price&gt; last = book.last_price();    // a Price, or nothing
+if (last) { use(*last); }                         // true when it holds a value; * reads it
+Price shown = last.value_or(0);
+
+std::variant&lt;OrderAccepted, Trade, OrderCancelled&gt; event = Trade{...};   // exactly one of these
+if (const Trade* trade = std::get_if&lt;Trade&gt;(&amp;event)) { ... }            // a pointer, or null
+std::visit([](const auto&amp; held) { handle(held); }, event);               // call with whatever it holds
+
+std::expected&lt;OrderStatus, RejectReason&gt; result = exchange.submit(order, events);   // a result, or why not
+if (!result) { report(result.error()); }
+else         { use(*result); }
+return std::unexpected(RejectReason::InsufficientFunds);                 // how a function returns the failure</pre>
+<p>All three are ordinary values. None allocates, and each makes a possibility visible in the type, where the compiler can hold you to handling it.</p>
+
+<h3>Exceptions</h3>
+<pre class="cpp">throw std::runtime_error("cannot open journal: " + path.string());   // leave now; unwind
+
+try
+{
+    run(options);
+}
+catch (const std::exception&amp; error)     // catch by const reference
+{
+    ob::log(ob::LogLevel::Error, error.what());
+    return EXIT_FAILURE;
+}</pre>
+<p>A thrown exception leaves each function on the way up, running the destructors of everything local as it goes, until a <code>catch</code> takes it. That is why resources owned by objects are safe. The engine throws in three places, all in <code>journal.cpp</code>, and catches in one, <code>main</code>.</p>
+
+<h3>Headers, namespaces and the one-definition rule</h3>
+<ul>
+  <li>A header is pasted into every source file that includes it. So a header holds declarations, and definitions only of things marked <code>inline</code> or <code>constexpr</code>, templates, and functions written inside a class.</li>
+  <li>Every function and variable must be defined exactly once across the whole program. Define an ordinary function in a header that two source files include, and the linker reports a duplicate.</li>
+  <li><code>#pragma once</code> at the top stops a header being pasted twice into the same file.</li>
+  <li><code>namespace ob { … }</code> puts names inside <code>ob::</code>. An unnamed <code>namespace { … }</code> in a source file makes what is inside it invisible to every other file: the way to write a private helper.</li>
+  <li>Include what you use, in every file, and do not rely on some other header having included it for you.</li>
+</ul>
+
+<h3>Small things that appear everywhere</h3>
+<pre class="cpp">auto best = makers.begin();                    // auto: let the compiler write the type
+const auto&amp; [price, level] = *best;            // structured binding: name the parts
+
+if (const auto checked = check(order); !checked)   // declare, then test; `checked` lives only in the if
+{
+}
+
+for (const Event&amp; event : events_)             // range-for: every element, by const reference
+{
+}
+
+static_cast&lt;SymbolId&gt;(symbols_.size());        // the one cast you need: explicit and searchable
+Amount{quantity};                              // brace conversion: refuses to lose information
+
+assert(order.level == this);                   // checked while developing, removed from release builds
+static_assert(sizeof(Order) == 56);            // checked by the compiler</pre>
+
+<h3>What the engine does not use, and why</h3>
+<table>
+  <tr><th>Feature</th><th>Why it is absent</th><th>Where you meet it</th></tr>
+  <tr><td>Inheritance and <code>virtual</code></td><td>Nothing here is "one interface, several kinds" chosen while running. <code>std::variant</code> covers the fixed sets.</td><td>The bots: one <code>Strategy</code>, three strategies.</td></tr>
+  <tr><td><code>new</code> and <code>delete</code></td><td>Containers own all the memory.</td><td>The order pool challenge.</td></tr>
+  <tr><td>Threads</td><td>The design depends on doing one thing at a time.</td><td>The journal thread challenge.</td></tr>
+  <tr><td>Macros (<code>#define</code>)</td><td><code>constexpr</code>, <code>inline</code> and templates do the same jobs with types and scope.</td><td>Only inside Catch2's <code>TEST_CASE</code> and <code>CHECK</code>.</td></tr>
+  <tr><td>Shared ownership (<code>std::shared_ptr</code>)</td><td>Every object here has exactly one owner.</td><td>Rarely, and suspect it when you do.</td></tr>
+</table>
+</section>
+
+<section id="streams"><h2>Streams: reading and writing</h2>
+<p class="lede">A stream is a flow of characters with a position. C++ reads the keyboard, writes the screen, and reads and writes files, all through the same few operations.</p>
+
+<h3>The three you are given</h3>
+<table class="term">
+  <tr><th>Stream</th><th>Is</th><th>The engine uses it for</th></tr>
+  <tr><td><code>std::cin</code></td><td>Standard input. The keyboard, or whatever is piped in.</td><td>Commands.</td></tr>
+  <tr><td><code>std::cout</code></td><td>Standard output. The screen, or whatever it is piped to. Buffered.</td><td>Events, and nothing else.</td></tr>
+  <tr><td><code>std::cerr</code></td><td>Standard error. A second output, not buffered.</td><td>Log lines.</td></tr>
+</table>
+<p>Two outputs exist so that a program's results and its remarks about itself can be sent to different places. The gateway reads the engine's standard output as a stream of events; one stray log line in there would be read as a malformed event.</p>
+
+<h3>Writing</h3>
+<pre class="cpp">#include &lt;iostream&gt;
+
+std::cout &lt;&lt; "TRADE " &lt;&lt; price &lt;&lt; ' ' &lt;&lt; quantity &lt;&lt; '\n';</pre>
+<p><code>&lt;&lt;</code> sends the thing on its right to the stream on its left and gives the stream back, which is why it chains. It knows how to print numbers, text and characters.</p>
+<p>Output goes into a <b>buffer</b> in memory first and reaches the screen or file when the buffer fills, when the program ends, or when you <b>flush</b> it. <code>'\n'</code> ends a line. <code>std::endl</code> ends a line <i>and</i> flushes, which is a system call each time and can make a loop a hundred times slower. Write <code>'\n'</code>; flush when you mean it:</p>
+<pre class="cpp">std::cout &lt;&lt; out &lt;&lt; std::flush;      // main.cpp: push everything out now</pre>
+
+<h3>Reading a line</h3>
+<pre class="cpp">std::string line;
+while (std::getline(std::cin, line))
+{
+    // one line, without its newline
+}</pre>
+<p>This loop is the heart of <code>main.cpp</code>. <code>std::getline</code> reads up to the next newline into <code>line</code> and returns the stream. A stream used as a condition is true while it is in a good state and false once a read has failed, which at the end of input it does. So the loop runs once per line and stops by itself when input ends: Ctrl-D at a keyboard, or the other program closing the pipe.</p>
+<p>There is also <code>&gt;&gt;</code>, which reads one whitespace-separated item and converts it:</p>
+<pre class="cpp">int quantity = 0;
+std::cin &gt;&gt; quantity;         // skips spaces, reads digits, stops at the first non-digit</pre>
+<p>It is convenient and too forgiving for untrusted input: given <code>12x</code> it reads 12 and leaves <code>x</code> for the next read; given <code>x</code> it fails and leaves the stream in a failed state until you clear it. The engine reads whole lines and parses them itself with <code>std::from_chars</code>, which accepts exactly a number or nothing.</p>
+
+<h3>The state of a stream</h3>
+<p>Streams do not throw when something goes wrong. They set a flag and quietly do nothing from then on. You must look.</p>
+<pre class="cpp">std::ofstream file{"exchange.journal", std::ios::out | std::ios::app};
+if (!file)                       // could not open
+{
+    throw std::runtime_error("cannot open journal");
+}
+file &lt;&lt; line &lt;&lt; '\n';
+if (!file)                       // the write failed: disk full, file removed
+{
+    throw std::runtime_error("cannot write to journal");
+}</pre>
+<p><code>if (!stream)</code> asks "has anything failed?". Every use of a file in the engine is followed by that question.</p>
+
+<h3>Files</h3>
+<pre class="cpp">#include &lt;fstream&gt;
+
+std::ifstream in{"exchange.journal"};                             // open for reading
+std::ofstream out{"exchange.journal", std::ios::out | std::ios::app};   // for writing, adding to the end
+
+if (std::ifstream saved{path})     // main.cpp: open it, and enter the block only if that worked
+{
+    engine.replay(saved);
+}                                  // closed here, by its destructor</pre>
+<p>A file stream is used exactly like <code>std::cin</code> and <code>std::cout</code>. <code>std::ios::app</code> means every write goes to the end, which is what "append-only" means for the journal. Without it, opening a file for writing empties it. There is no <code>close()</code> to remember: the stream closes its file when it goes out of scope.</p>
+
+<h3>One function for every source</h3>
+<pre class="cpp">std::size_t Engine::replay(std::istream&amp; journal);</pre>
+<p><code>std::istream</code> is what <code>std::cin</code>, a <code>std::ifstream</code> and a <code>std::istringstream</code> all are underneath. A function that takes <code>std::istream&amp;</code> reads from any of them. In production <code>replay</code> is handed a file; a test can hand it a string:</p>
+<pre class="cpp">#include &lt;sstream&gt;
+
+std::istringstream text{"SYMBOL PEN 1\nDEPOSIT 1 GBP 100000\n"};   // a string, read as a stream
+engine.replay(text);
+
+std::ostringstream line;                     // a stream that writes into a string
+line &lt;&lt; "BUY " &lt;&lt; id &lt;&lt; ' ' &lt;&lt; account;
+std::string built = line.str();</pre>
+
+<h3>Building text without a stream</h3>
+<p>The engine formats its output with <code>std::format</code>, which is clearer and faster than chaining <code>&lt;&lt;</code>:</p>
+<pre class="cpp">std::string s = std::format("TRADE {} {} {}", symbol, price, quantity);     // {} takes the next argument
+std::format_to(std::back_inserter(out), "REJECTED {} {}\n", id, reason);    // append to an existing string</pre>
+
+<h3>Pipes: how the engine is driven</h3>
+<p>The shell can connect a program's standard input and output to files or to other programs. The engine cannot tell the difference, and does not need to.</p>
+<div class="term-out"><b>$ build/orderbook</b>                          <i>you type, it prints</i>
+<b>$ build/orderbook &lt; commands.txt</b>           <i>read commands from a file</i>
+<b>$ build/orderbook &lt; commands.txt &gt; events.txt</b>   <i>and write events to another</i>
+<b>$ echo "BOOK PEN" | build/orderbook</b>        <i>the output of echo becomes the input of the engine</i>
+<b>$ build/orderbook 2&gt; engine.log</b>            <i>send standard error (stream 2) to a file</i></div>
+<p>The gateway does the same thing from Python: it starts the engine and holds both ends of the pipe. That is the entire connection between the web page and your C++.</p>
+
+<h3>Two lines that make it fast</h3>
+<pre class="cpp">std::ios::sync_with_stdio(false);   // do not keep in step with C's printf and scanf
+std::cin.tie(nullptr);              // do not flush std::cout before every read from std::cin</pre>
+<p>Both defaults exist for programs that mix C and C++ input and output, or that prompt and then read. The engine does neither. With them off, reading a million lines takes a fraction of the time.</p>
+</section>

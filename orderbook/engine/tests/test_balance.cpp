@@ -1,6 +1,5 @@
-// Balance and Account: available and reserved, and the only ways to move between them.
+// Balance: available and reserved, and the only ways to move between them.
 
-#include "ob/account.hpp"
 #include "ob/balance.hpp"
 
 #include <catch2/catch_test_macros.hpp>
@@ -71,16 +70,4 @@ TEST_CASE("spending removes reserved money for good")
 
     CHECK(balance.reserved() == 0);
     CHECK(balance.total() == 700);
-}
-
-TEST_CASE("an account holds cash and a separate balance for each stock")
-{
-    Account account;
-    account.cash().deposit(5000);
-    account.holding(2).deposit(40);
-
-    CHECK(account.cash().available() == 5000);
-    CHECK(account.holding(2).available() == 40);
-    CHECK(account.holding(0).available() == 0); // never touched: zero
-    CHECK(account.holdings().size() == 3);
 }

@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OrderBook(); drills</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23161616'/%3E%3Cg fill='%23fff'%3E%3Crect x='30' y='21' width='46' height='9' rx='4.5'/%3E%3Crect x='48' y='36' width='28' height='9' rx='4.5'/%3E%3Crect x='24' y='55' width='28' height='9' rx='4.5'/%3E%3Crect x='24' y='70' width='46' height='9' rx='4.5'/%3E%3C/g%3E%3C/svg%3E">
+<style>
+:root{--bg:#000;--surface:#111;--surface2:#1A1A1A;--line:#2A2A2A;--line2:#3A3A3A;--ink:#fff;--low:#D0D1D2;--muted:#8E8E8E;--idle:#4A4A4A;--buy:#5FD7AF;--sell:#ED4E3B;
+  --font:"Graphik","Inter","Helvetica Neue",Helvetica,Arial,sans-serif;--mono:"SF Mono","JetBrains Mono","Menlo","DejaVu Sans Mono",Consolas,monospace;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--low);font:400 15.5px/1.55 var(--font);-webkit-font-smoothing:antialiased;display:grid;grid-template-columns:270px minmax(0,1fr);min-height:100vh}
+a{color:var(--ink)}button{font:inherit;color:inherit;cursor:pointer}
+aside{border-right:1px solid var(--line);padding:26px 14px 24px 24px;position:sticky;top:0;height:100vh;overflow-y:auto;scrollbar-width:none}
+.brand{display:flex;align-items:center;gap:11px;color:var(--ink);text-decoration:none;margin-bottom:6px}
+.brand svg{width:32px;height:32px}.brand b{font-weight:500;font-size:19px}.brand b i{font-style:normal;color:var(--muted)}
+aside p{font-size:13px;color:var(--muted);margin:0 0 16px}
+#list{display:flex;flex-direction:column;gap:1px}
+#list button{all:unset;cursor:pointer;display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:7px;font-size:14px;color:var(--muted)}
+#list button:hover{background:var(--surface);color:var(--ink)}
+#list button[aria-current=true]{background:var(--surface2);color:var(--ink)}
+#list i{font:500 11px var(--mono);font-style:normal;color:var(--idle);width:18px}
+#list u{margin-left:auto;text-decoration:none;color:var(--buy);font-size:12px}
+main{padding:34px clamp(24px,4vw,64px) 80px;max-width:1180px}
+h1{font-size:34px;font-weight:500;letter-spacing:-.02em;color:var(--ink);margin:0 0 14px;padding-bottom:14px;border-bottom:1px solid var(--ink);display:flex;align-items:baseline;gap:14px}
+h1 span{font:500 13px var(--mono);color:var(--muted)}
+#notes p{margin:0 0 6px;max-width:74ch}#notes p b{color:var(--ink);font-weight:600}
+.bar{display:flex;align-items:center;gap:14px;margin:22px 0 10px;font-size:13.5px;color:var(--muted)}
+.seg{display:grid;grid-auto-flow:column;border:1px solid var(--line2);border-radius:9px;overflow:hidden}
+.seg button{all:unset;cursor:pointer;padding:6px 16px;font-size:13.5px;color:var(--low)}
+.seg button+button{border-left:1px solid var(--line2)}
+.seg button[aria-pressed=true]{background:var(--ink);color:#000;font-weight:500}
+.bar b{color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
+.bar .right{margin-left:auto;display:flex;gap:16px}
+.plain{all:unset;cursor:pointer;font-size:13px;color:var(--muted);padding:3px 10px;border:1px solid var(--line2);border-radius:6px}.plain:hover{color:var(--ink);border-color:var(--ink)}
+#code{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 22px;font:400 14.5px/1.7 var(--mono);white-space:pre;overflow:auto;tab-size:4;outline:none;font-variant-ligatures:none;min-height:300px}
+#code:focus{border-color:var(--ink)}
+#code.read{color:var(--low)}
+.comment{color:var(--muted)}.kw{color:var(--ink);font-weight:600}.ty{color:var(--ink)}.string,.number{color:var(--buy)}.pre{color:var(--muted)}
+#code.type{color:var(--idle);cursor:text}
+#code.type .done{color:var(--ink)}
+#code.type .at{background:var(--ink);color:#000;border-radius:2px}
+#code.type .at.miss{background:var(--sell);color:#fff}
+#code.type .ret{color:var(--idle)}
+.hint{font-size:13px;color:var(--muted);margin-top:10px}
+.finish{margin-top:16px;border:1px solid var(--ink);border-radius:12px;padding:14px 18px;display:none}.finish b{color:var(--ink)}
+.run{margin-top:26px}.run h2{font-size:12px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+.run pre{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 16px;font:400 13px/1.6 var(--mono);margin:0;overflow:auto;color:var(--low)}
+@media(max-width:860px){body{grid-template-columns:1fr}aside{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<aside>
+  <a class="brand" href="../guide/index.html"><svg viewBox="0 0 100 100"><defs><linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2b2b"/><stop offset="1" stop-color="#101010"/></linearGradient></defs><rect x=".5" y=".5" width="99" height="99" rx="22" fill="url(#tile)" stroke="rgba(255,255,255,.1)"/><g fill="#fff"><rect x="30" y="21" width="46" height="9" rx="4.5"/><rect x="48" y="36" width="28" height="9" rx="4.5"/><rect x="24" y="55" width="28" height="9" rx="4.5"/><rect x="24" y="70" width="46" height="9" rx="4.5"/></g></svg><b>OrderBook<i>();</i></b></a>
+  <p>Drills. One idea each. Read it, then type it.</p>
+  <nav id="list"></nav>
+</aside>
+<main>
+  <h1><em style="font-style:normal" id="title"></em><span id="file"></span></h1>
+  <div id="notes"></div>
+  <div class="bar">
+    <div class="seg" id="mode"><button data-v="read" aria-pressed="true">Read</button><button data-v="type">Type</button></div>
+    <span id="stats"></span>
+    <span class="right"><button class="plain" id="restart">Start again</button><button class="plain" id="copy">Copy</button></span>
+  </div>
+  <div id="code" class="read" tabindex="0" spellcheck="false"></div>
+  <p class="hint" id="hint"></p>
+  <div class="finish" id="finish"></div>
+  <div class="run"><h2>Build and run it</h2><pre id="run"></pre></div>
+</main>
+<script>
+"use strict";
+const DRILLS = /*DRILLS*/[];
+const KEY = "orderbook.drills.done";
+const done = new Set(JSON.parse(localStorage.getItem(KEY) || "[]"));
+const $ = id => document.getElementById(id);
+const escape = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const KEYWORDS = new Set("alignof auto bool break case catch char class const constexpr continue default delete do double else enum explicit false float for friend if inline int long namespace new noexcept nullptr operator private protected public return short signed sizeof static static_assert static_cast struct switch template this throw true try typename union unsigned using virtual void while".split(" "));
+let current = 0, mode = "read", at = 0, misses = 0, started = 0, missed = false;
+
+function highlight(source){
+  return source.replace(/(\/\/[^\n]*)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(^[ \t]*#[^\n]*)|(\b\d[\d']*(?:\.\d+)?\b)|([A-Za-z_]\w*)|([&<>])/gm,
+    (m, comment, string, pre, number, word, mark) => {
+      if (mark) return escape(mark);
+      const kind = comment ? "comment" : string ? "string" : pre ? "pre" : number ? "number" : KEYWORDS.has(word) ? "kw" : /^[A-Z]/.test(word) || word === "std" ? "ty" : null;
+      return kind ? `<span class="${kind}">${escape(m)}</span>` : escape(m);
+    });
+}
+
+function list(){
+  $("list").innerHTML = DRILLS.map((d, i) => `<button data-i="${i}" aria-current="${i === current}"><i>${String(i + 1).padStart(2, "0")}</i>${escape(d.title.replace(/^DRILL \d+:\s*/, ""))}${done.has(d.file) ? "<u>✓</u>" : ""}</button>`).join("");
+}
+
+function show(){
+  const d = DRILLS[current], name = d.file.replace(".cpp", "");
+  $("title").textContent = d.title.replace(/^DRILL \d+:\s*/, ""); $("file").textContent = "drills/" + d.file;
+  $("notes").innerHTML = d.notes.map(n => `<p>${escape(n).replace(/^(Notice|Q):/, "<b>$1:</b>")}</p>`).join("");
+  $("run").textContent = `clang++ -std=c++23 -Wall -Wextra -Werror drills/${d.file} -o ${name} && ./${name}`;
+  for (const b of $("mode").children) b.setAttribute("aria-pressed", b.dataset.v === mode);
+  $("finish").style.display = "none";
+  at = 0; misses = 0; started = 0; missed = false;
+  list(); draw();
+}
+
+function draw(){
+  const code = DRILLS[current].code, box = $("code");
+  box.className = mode;
+  if (mode === "read"){
+    box.innerHTML = highlight(code); $("stats").textContent = `${code.split("\n").length} lines`;
+    $("hint").textContent = "Read it until you could explain every line. Then switch to Type."; return;
+  }
+  const next = code[at] ?? "";
+  box.innerHTML = `<span class="done">${escape(code.slice(0, at))}</span>`
+    + (at < code.length ? `<span class="at${missed ? " miss" : ""}">${next === "\n" ? "↵" : escape(next)}</span>${next === "\n" ? "\n" : ""}` : "")
+    + escape(code.slice(at + 1));
+  const seconds = started ? (Date.now() - started) / 1000 : 0;
+  $("stats").innerHTML = `<b>${Math.round(at / code.length * 100)}%</b> typed · <b>${misses}</b> wrong keys` + (seconds > 5 ? ` · <b>${Math.round(at / 5 / (seconds / 60))}</b> words a minute` : "");
+  $("hint").textContent = "Click the code and type. Enter ends a line and the indentation is filled in for you. The cursor will not move past a wrong key.";
+  const cursor = box.querySelector(".at"); if (cursor) cursor.scrollIntoView({block: "nearest"});
+}
+
+$("code").addEventListener("keydown", e => {
+  if (mode !== "type" || e.metaKey || e.ctrlKey || e.altKey) return;
+  const code = DRILLS[current].code;
+  if (at >= code.length) return;
+  let key = e.key === "Enter" ? "\n" : e.key === "Tab" ? "\t" : e.key;
+  if (e.key === "Backspace"){ e.preventDefault(); if (at > 0){ at--; while (at > 0 && code[at] === " " && code.slice(code.lastIndexOf("\n", at - 1) + 1, at).trim() === "") at--; } missed = false; return draw(); }
+  if (key.length !== 1) return;
+  e.preventDefault();
+  if (!started) started = Date.now();
+  if (key === code[at]){
+    at++; missed = false;
+    if (key === "\n") while (code[at] === " ") at++;          // the editor would indent for you
+  } else { misses++; missed = true; }
+  if (at >= code.length){
+    done.add(DRILLS[current].file); localStorage.setItem(KEY, JSON.stringify([...done]));
+    const minutes = (Date.now() - started) / 60000;
+    $("finish").style.display = "block";
+    $("finish").innerHTML = `<b>Typed.</b> ${code.length} characters in ${minutes < 1 ? Math.round(minutes * 60) + " seconds" : minutes.toFixed(1) + " minutes"}, ${misses} wrong keys. Now build it, run it, and change one thing to see what happens.`;
+    list();
+  }
+  draw();
+});
+$("list").onclick = e => { const b = e.target.closest("button"); if (b){ current = +b.dataset.i; location.hash = DRILLS[current].file.replace(".cpp", ""); show(); } };
+$("mode").onclick = e => { if (e.target.dataset.v){ mode = e.target.dataset.v; show(); if (mode === "type") $("code").focus(); } };
+$("restart").onclick = () => { show(); if (mode === "type") $("code").focus(); };
+$("copy").onclick = () => { navigator.clipboard.writeText(DRILLS[current].code + "\n"); $("copy").textContent = "Copied"; setTimeout(() => $("copy").textContent = "Copy", 1200); };
+const wanted = DRILLS.findIndex(d => "#" + d.file.replace(".cpp", "") === location.hash);
+if (wanted >= 0) current = wanted;
+if (DRILLS.length) show();
+</script>
+</body>
+</html>

@@ -34,6 +34,11 @@ using SymbolId = std::uint16_t;  ///< Index into the exchange's list of stocks.
 inline constexpr Price max_price = 1'000'000'000;
 inline constexpr Quantity max_quantity = 1'000'000'000;
 
+/// The most of any one asset that may ever be deposited, across all accounts. Trading
+/// only moves an asset between accounts, so if the total fits in 63 bits then so does
+/// every balance and every sum of balances, for ever.
+inline constexpr Amount max_supply = 1'000'000'000'000'000'000;
+
 /// What a symbol name that matches no stock is turned into at the boundary.
 inline constexpr SymbolId invalid_symbol = 0xFFFF;
 

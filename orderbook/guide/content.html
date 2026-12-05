@@ -1,0 +1,577 @@
+<section class="hero" id="start"><h2 style="display:none">Start here</h2>
+<svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><use href="#mark"/></svg>
+<h1>OrderBook<i>();</i></h1>
+<p class="lede">A stock exchange in C++. You write every line of it, and by the end you can write it again from memory.</p>
+<div class="facts">
+  <div><b>{{files total}}</b><span>files to write, in order</span></div>
+  <div><b>{{code_lines total}}</b><span>lines of code ({{lines total}} with comments)</span></div>
+  <div><b>75</b><span>tests that examine your version</span></div>
+  <div><b>9 million</b><span>orders and cancels a second</span></div>
+</div>
+</section>
+
+<section id="goals"><h2>What this is</h2>
+<p class="lede">Three things, in this order: a lesson, an app, and something to build on.</p>
+<div class="cols">
+  <div class="card key"><span class="n">FIRST</span><h4>A lesson</h4><p>Every file exists to teach a part of C++ in the place it is really used: integer types where money is counted, pointers where a queue is linked, templates where one function must serve two containers. Nothing is there for show.</p></div>
+  <div class="card"><span class="n">SECOND</span><h4>An app</h4><p>A working exchange for PEN, MIS, RAN and BIG against the pound. It matches orders, keeps every account balanced to the penny, remembers everything, and runs from the command line and behind a web page.</p></div>
+  <div class="card"><span class="n">THIRD</span><h4>Something to build on</h4><p>The engine is a small, clean core with one way in and one way out. Bots, an interface for other programs, threads, a faster book: each is a challenge at the end, and none needs the core rewritten.</p></div>
+</div>
+<h3>What you will be able to do</h3>
+<ul>
+  <li>Build a C++ program by hand, from source files to a linked program, and say what each step and each flag is for.</li>
+  <li>Choose between a struct and a class, a value and a reference, a pointer and an optional, and give the reason.</li>
+  <li>Choose a container from the standard library by what it guarantees: <code>std::vector</code>, <code>std::map</code>, <code>std::unordered_map</code>, <code>std::array</code>, and say when you would write your own list.</li>
+  <li>Handle errors three ways and know which belongs where: a returned value, an exception, an assert.</li>
+  <li>Read tests as a specification, and read a market: bid, ask, spread, depth, volume.</li>
+  <li>Explain how a real exchange matches orders, and where this one is simpler.</li>
+</ul>
+<h3>How to use this guide</h3>
+<ol class="steps-ol">
+  <li><b>Read the market section.</b> You cannot write an order book well without knowing what the words mean. There is a small live book to try them on.</li>
+  <li><b>Do Session 0.</b> Build the finished engine by hand with <code>clang++</code>, one command at a time, so that nothing about compiling and linking is a mystery when you start typing.</li>
+  <li><b>Read the design.</b> One page on how the parts fit, so each file has somewhere to go in your head.</li>
+  <li><b>Write the 23 files in order.</b> Each opens into a walkthrough: notes on the left, the code on the right, and each note lights up the lines it is about. Type the code into <code>mine/</code>, replace my comments with your own, and run <code>python3 check.py</code>.</li>
+  <li><b>Send me each file.</b> I check it against the reference and explain anything you ask.</li>
+  <li><b>Rebuild it from memory.</b> Switch on Exam mode (bottom left), which hides every listing, and write it again. The checker is the examiner.</li>
+</ol>
+</section>
+
+<section id="market"><h2>The market, in plain words</h2>
+<p class="lede">An exchange is a place where people who want to buy meet people who want to sell, and a rule decides who trades with whom, at what price.</p>
+<p>Everything below uses PEN as the stock and pence as the unit. A price of <b>1,002</b> means £10.02 a share.</p>
+
+<h3>The order book</h3>
+<p>Someone who wants to buy says how many shares and the most they will pay. That is a <b>bid</b>. Someone who wants to sell says how many and the least they will accept. That is an <b>ask</b> (also called an offer). If nobody on the other side agrees yet, the order waits. The list of everyone waiting is the <b>order book</b>.</p>
+<p>The book is always drawn the same way: asks on top in red, highest price at the very top; bids underneath in green, highest price first. The two best prices face each other across the middle.</p>
+
+<div class="lab" id="lab">
+  <div>
+    <h5>Place an order</h5>
+    <div class="field"><label for="la">Account</label><select id="la"><option value="1">1 (you)</option><option value="2">2</option><option value="3">3</option></select></div>
+    <div class="field"><label for="lq">Quantity</label><input id="lq" value="50" inputmode="numeric"></div>
+    <div class="field"><label for="lp">Price</label><input id="lp" value="1001" title="A price in pence, or the word MARKET"></div>
+    <div class="sides"><button class="buy" id="lbuy">Buy</button><button class="sell" id="lsell">Sell</button></div>
+    <h5 style="margin-top:18px">Or watch one happen</h5>
+    <div class="presets">
+      <button data-do="fill">Fill the book</button><button data-do="cross">Buy 70 at 1,002</button><button data-do="sweep">Sell 200 at market</button><button data-do="self">Trade with yourself</button><button data-do="clear">Empty it</button>
+    </div>
+    <p style="font-size:13px;color:var(--muted);margin-top:14px">Type <code>MARKET</code> as the price for a market order. Click an order in the book to cancel it.</p>
+  </div>
+  <div>
+    <h5>The book: each box is one order, oldest on the left</h5>
+    <div class="ladder" id="ladder"></div>
+  </div>
+  <div>
+    <h5>What the engine says</h5>
+    <div class="tape" id="tape"></div>
+  </div>
+</div>
+<p style="font-size:13.5px;color:var(--muted)">This small book follows the same rules as the engine and prints the same lines the engine prints. It is a few lines of JavaScript for you to poke at; the real one is the C++.</p>
+
+<h3>The words</h3>
+<dl class="terms">
+  <div><dt>Bid</dt><dd>An order to buy that is waiting in the book. The <b>best bid</b> is the highest: the most anyone will pay right now.</dd></div>
+  <div><dt>Ask</dt><dd>An order to sell that is waiting. The <b>best ask</b> is the lowest: the least anyone will accept right now.</dd></div>
+  <div><dt>Spread</dt><dd>Best ask minus best bid. The gap nobody has yet agreed to cross. Tight in a busy stock, wide in a quiet or frightened one.</dd></div>
+  <div><dt>Tick</dt><dd>The smallest step a price may move in. PEN's tick is 1 penny; BIG's is 5, so 5,603 is not a price BIG can trade at.</dd></div>
+  <div><dt>Price level</dt><dd>All the orders waiting at one price. A level is a queue: first to arrive is first to trade.</dd></div>
+  <div><dt>Depth</dt><dd>How many shares are waiting at each level. A deep book absorbs a big order with little change in price; a thin one does not.</dd></div>
+  <div><dt>Limit order</dt><dd>"Buy 100 at 1,000 or better." It trades at once if it can, and the rest waits in the book at its limit.</dd></div>
+  <div><dt>Market order</dt><dd>"Buy 100 now, at whatever is being asked." It never waits. If the book runs out, what is left is cancelled.</dd></div>
+  <div><dt>Crossing</dt><dd>An arriving order crosses when its price reaches the other side: a buy at or above the best ask, a sell at or below the best bid. Crossing is what causes a trade.</dd></div>
+  <div><dt>Maker and taker</dt><dd>The <b>maker</b> was waiting in the book. The <b>taker</b> arrived and crossed. The trade happens at the maker's price, because the maker named it first.</dd></div>
+  <div><dt>Fill</dt><dd>A trade, seen from one order. A <b>partial fill</b> trades part of an order; the rest keeps its place in the queue.</dd></div>
+  <div><dt>Price-time priority</dt><dd>The matching rule. Best price first; at the same price, whoever arrived first. Nothing else counts, not size and not who you are.</dd></div>
+  <div><dt>Liquidity</dt><dd>How easily you can trade without moving the price. Makers provide it by waiting; takers use it up.</dd></div>
+  <div><dt>Last</dt><dd>The price of the most recent trade. What people mean by "the price", though the next trade may be elsewhere.</dd></div>
+  <div><dt>Volume</dt><dd>Shares traded over some period. High volume on a move means many people took part in it.</dd></div>
+  <div><dt>Volume-weighted average price</dt><dd>Total money traded divided by total shares traded: the average price actually paid, counting big trades more.</dd></div>
+  <div><dt>Candle</dt><dd>One period of trading as four prices: where it opened, the high, the low, where it closed. Green if it closed above its open, red if below.</dd></div>
+  <div><dt>Immediate-or-cancel</dt><dd>A limit order that may not wait: trade what you can at my price now, cancel the rest.</dd></div>
+  <div><dt>Good-till-cancel</dt><dd>The ordinary kind: the unfilled part waits until it trades or its owner cancels it.</dd></div>
+  <div><dt>Self-trade</dt><dd>An order meeting another order from the same account. Exchanges prevent it: it would be a trade with no change of owner, which can be used to fake volume.</dd></div>
+  <div><dt>Slippage</dt><dd>The difference between the price you saw and the average price you got, because your order ate through several levels.</dd></div>
+  <div><dt>Reserved</dt><dd>Money or shares set aside for an order that is waiting, so they cannot be promised twice.</dd></div>
+</dl>
+
+<h3>The matching rule, once, slowly</h3>
+<p>Press <b>Fill the book</b> above, then <b>Buy 70 at 1,002</b>. The best ask is 1,002, and two orders wait there: 40 shares, then 60. The buyer's limit reaches 1,002, so it crosses.</p>
+<ol>
+  <li>The oldest order at 1,002 has 40. The buyer takes all 40. That order is finished and leaves the book.</li>
+  <li>The buyer still wants 30. The next order at 1,002 has 60. The buyer takes 30; that order shrinks to 30 and stays at the front of its queue.</li>
+  <li>The buyer has all 70. Nothing waits. Two <code>TRADE</code> lines were printed, both at 1,002, the makers' price.</li>
+</ol>
+<p>Had the buyer bid 1,010, the trades would still be at 1,002: a taker never pays more than the maker asked. The 8 pence saved per share is <b>price improvement</b>, and the exchange hands it back.</p>
+<p>Now press <b>Sell 200 at market</b>. It walks down the bids, best price first, until it is filled or the book is empty. That is a sweep, and in a thin book it is how a price collapses.</p>
+
+<h3>What this exchange leaves out</h3>
+<p>Each of these is real, and each is noted in the code where it would go.</p>
+<table>
+  <tr><th>A real exchange also has</th><th>Here</th></tr>
+  <tr><td>Opening and closing auctions, and trading hours</td><td>One continuous session that never closes.</td></tr>
+  <tr><td>Circuit breakers that pause a stock after a violent move</td><td>None. The crash test shows what happens without them. A challenge.</td></tr>
+  <tr><td>Many more order types: stop, fill-or-kill, iceberg, pegged</td><td>Limit, market, immediate-or-cancel.</td></tr>
+  <tr><td>Changing an order in place</td><td>Cancel it and send a new one.</td></tr>
+  <tr><td>Fees, and settlement two days after the trade</td><td>No fees. Cash and shares move the instant orders match.</td></tr>
+  <tr><td>Binary messages over the network, and a second machine holding a copy of everything</td><td>Text over a pipe, and a journal file.</td></tr>
+  <tr><td>Members, logins, permissions</td><td>Account numbers. Users come later, on the web side.</td></tr>
+</table>
+</section>
+
+<section id="plan"><h2>The plan</h2>
+<p class="lede">Code, then the command line, then the web page. The same order the software itself grows in: the engine first, the interface last.</p>
+<figure>
+<svg viewBox="0 0 1100 150" role="img" aria-label="Three stages: the engine, the command line, the web page">
+  <g font-family="Graphik,Inter,Helvetica Neue,sans-serif" fill="#fff">
+    <rect x="1" y="20" width="330" height="110" rx="14" fill="none" stroke="#fff"/><text x="24" y="54" font-size="13" fill="#8E8E8E">1 · YOU WRITE</text><text x="24" y="84" font-size="22" font-weight="500">The engine</text><text x="24" y="110" font-size="14" fill="#D0D1D2">C++. Sessions 1, 2 and 3.</text>
+    <rect x="385" y="20" width="330" height="110" rx="14" fill="none" stroke="#3A3A3A"/><text x="408" y="54" font-size="13" fill="#8E8E8E">2 · YOU USE</text><text x="408" y="84" font-size="22" font-weight="500">The command line</text><text x="408" y="110" font-size="14" fill="#D0D1D2">Type orders, read events.</text>
+    <rect x="769" y="20" width="330" height="110" rx="14" fill="none" stroke="#3A3A3A"/><text x="792" y="54" font-size="13" fill="#8E8E8E">3 · I BUILD AROUND IT</text><text x="792" y="84" font-size="22" font-weight="500">The web page</text><text x="792" y="110" font-size="14" fill="#D0D1D2">Runs your engine, unchanged.</text>
+    <path d="M335 75h44m-8-6 8 6-8 6M719 75h44m-8-6 8 6-8 6" stroke="#8E8E8E" fill="none" stroke-width="1.5"/>
+  </g>
+</svg>
+</figure>
+
+<h3>The three sessions</h3>
+<table>
+  <tr><th>Session</th><th>What you write</th><th class="num">Files</th><th class="num">Lines</th><th class="num">Of code</th><th>What runs at the end</th></tr>
+  <tr><td><b>1</b></td><td>Types, the order, the price level, the order book, matching</td><td class="num">{{files 1}}</td><td class="num">{{lines 1}}</td><td class="num">{{code_lines 1}}</td><td>25 tests: a matching engine for one stock</td></tr>
+  <tr><td><b>2</b></td><td>Balances, accounts, the pre-trade checks, settlement</td><td class="num">{{files 2}}</td><td class="num">{{lines 2}}</td><td class="num">{{code_lines 2}}</td><td>62 tests: an exchange whose books always balance</td></tr>
+  <tr><td><b>3</b></td><td>The text protocol, the journal, replay, logging, <code>main</code></td><td class="num">{{files 3}}</td><td class="num">{{lines 3}}</td><td class="num">{{code_lines 3}}</td><td>75 tests and a program you can type into</td></tr>
+  <tr><td></td><td><b>Total</b></td><td class="num"><b>{{files total}}</b></td><td class="num"><b>{{lines total}}</b></td><td class="num"><b>{{code_lines total}}</b></td><td></td></tr>
+</table>
+<p>"Of code" leaves out blank lines and lines that are only a comment. About a third of those lines are a lone <code>{</code> or <code>}</code>, because the house layout puts braces on their own lines; the code with something to say is about 1,030 lines. You type the code and write your own comments in place of mine.</p>
+<p>The tests ({{test_lines}} lines in {{test_files}} files) are written for you to read. Whether you also type them is up to you.</p>
+
+<h3>How each file goes</h3>
+<ol class="steps-ol">
+  <li><b>Open its walkthrough.</b> Read the notes with the code beside them until you could explain each part.</li>
+  <li><b>Type it into <code>mine/</code>.</b> Same file name, same folder as the reference. Your own comments.</li>
+  <li><b>Run the checker.</b> <code>python3 check.py</code> compiles your file with every warning switched on, runs the reference tests against your code when there is something to test, and says what to write next.</li>
+  <li><b>Send it to me</b> with your comments and questions. I check it for errors and explain the design: the choice made, the alternatives, what each would cost.</li>
+</ol>
+<div class="term-out"><b>$ python3 check.py</b>
+<b>OrderBook();</b>  4 of 23 files  ▰▰▰▰▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱  6 checks passing
+
+<b>Session 1 · the order book</b>
+  <span class="up">✓</span> types.hpp          95 lines
+  <span class="up">✓</span> order.hpp          41 lines
+  <span class="up">✓</span> price_level.hpp    47 lines
+  <span class="up">✓</span> price_level.cpp    6 of 6 tests pass (test_price_level.cpp) · 68 lines
+  <b>→ command.hpp        write this next: what the outside world can ask</b>
+<i>  · event.hpp          what the exchange reports back
+  · order_book.hpp     three containers and their jobs
+  · order_book.cpp     matching</i>
+
+Next: write mine/include/ob/command.hpp</div>
+<p>When a test fails it shows the first failure, with what your code produced beside what was expected. <code>python3 check.py -v</code> also prints every compiler command it runs. <code>python3 check.py engine</code> checks the reference, if you want to see what finished looks like.</p>
+
+<h3>After session 3</h3>
+<div class="cols">
+  <div class="card"><span class="n">THE EXAM</span><h4>Rebuild from memory</h4><p>Exam mode hides every listing. Start again in an empty folder (<code>python3 check.py again</code> checks a folder called <code>again/</code>). You are done when the checker shows 23 of 23.</p></div>
+  <div class="card"><span class="n">SESSION 4</span><h4>Harden it</h4><p>I attacked the finished engine. One bug was fixed; five weaknesses were left in on purpose. You design and write each defence, then I attack your version. See the attack report.</p></div>
+  <div class="card"><span class="n">THEN</span><h4>Extend it</h4><p>Bots in C++, an interface other programs can call, threads, a faster book. Each challenge says what it teaches.</p></div>
+</div>
+</section>
+
+<section id="tools"><h2>Session 0: from text to a running program</h2>
+<p class="lede">Before writing any C++, build the finished engine by hand, one command at a time. Nothing after this will be magic.</p>
+
+<h3>What you need</h3>
+<p>Your Mac's compiler is Apple Clang, which comes with the Xcode command line tools. Check it, and install three more things with Homebrew:</p>
+<div class="term-out"><b>$ clang++ --version</b>
+<i>Apple clang version 16 or newer is what you want. If the command is missing or older:</i>
+<b>$ xcode-select --install</b>
+
+<b>$ brew install cmake ninja catch2 clang-format</b></div>
+<table class="term">
+  <tr><th>Tool</th><th>What it is for</th></tr>
+  <tr><td><b>clang++</b></td><td>The compiler. Turns C++ into machine code, and calls the linker.</td></tr>
+  <tr><td><b>cmake</b></td><td>Reads a description of the project and writes out the compiler commands, so you do not type them every time.</td></tr>
+  <tr><td><b>ninja</b></td><td>Runs those commands, only the ones whose files changed, several at once.</td></tr>
+  <tr><td><b>catch2</b></td><td>The test framework: a library the tests link against.</td></tr>
+  <tr><td><b>clang-format</b></td><td>Lays code out by a fixed set of rules, so layout is never a matter of opinion.</td></tr>
+</table>
+
+<h3>Two kinds of file</h3>
+<p>C++ splits each piece of a program in two.</p>
+<div class="cols">
+  <div class="card"><h4>A header: <code>price_level.hpp</code></h4><p>Says <b>what exists</b>: the class, its functions' names and types. Other files <code>#include</code> it to learn how to use the class. It is never compiled on its own.</p></div>
+  <div class="card"><h4>A source file: <code>price_level.cpp</code></h4><p>Says <b>how it works</b>: the bodies of those functions. It is compiled once, by itself, into machine code.</p></div>
+</div>
+<p>The split exists because the compiler handles one source file at a time and knows nothing about the others. A header is how one file tells the compiler about things that live in another.</p>
+
+<h3>The four steps</h3>
+<figure>
+<svg viewBox="0 0 1100 170" role="img" aria-label="Source files are preprocessed and compiled to object files, which are linked into a program">
+  <g font-family="Graphik,Inter,Helvetica Neue,sans-serif" fill="#fff" font-size="14">
+    <g fill="none" stroke="#3A3A3A"><rect x="1" y="10" width="190" height="40" rx="9"/><rect x="1" y="62" width="190" height="40" rx="9"/><rect x="1" y="114" width="190" height="40" rx="9"/>
+    <rect x="300" y="10" width="190" height="40" rx="9"/><rect x="300" y="62" width="190" height="40" rx="9"/><rect x="300" y="114" width="190" height="40" rx="9"/>
+    <rect x="600" y="62" width="190" height="40" rx="9" stroke="#fff"/><rect x="909" y="62" width="190" height="40" rx="9" stroke="#fff"/></g>
+    <g font-family="SF Mono,Menlo,monospace" font-size="13"><text x="16" y="35">price_level.cpp</text><text x="16" y="87">order_book.cpp</text><text x="16" y="139">main.cpp …</text>
+    <text x="315" y="35">price_level.o</text><text x="315" y="87">order_book.o</text><text x="315" y="139">main.o …</text><text x="615" y="87">the linker</text><text x="924" y="87">orderbook</text></g>
+    <g stroke="#8E8E8E" fill="none" stroke-width="1.5"><path d="M195 30h100m-8-6 8 6-8 6M195 82h100m-8-6 8 6-8 6M195 134h100m-8-6 8 6-8 6M494 30c60 0 50 44 102 48M494 82h100m-8-6 8 6-8 6M494 134c60 0 50-44 102-48M794 82h110m-8-6 8 6-8 6"/></g>
+    <g fill="#8E8E8E" font-size="12"><text x="210" y="22">compile</text><text x="210" y="74">compile</text><text x="210" y="126">compile</text><text x="822" y="74">link</text></g>
+  </g>
+</svg>
+<figcaption>Each source file is compiled alone. The linker joins the results.</figcaption>
+</figure>
+<ol class="steps-ol">
+  <li><b>Preprocess.</b> Every <code>#include</code> line is replaced by the whole text of the file it names. The 68 lines of <code>price_level.cpp</code> become several thousand once the standard headers are pasted in. That is the text the compiler really sees.</li>
+  <li><b>Compile.</b> That text is checked and turned into machine code for your processor. This is where almost all errors appear: a misspelt name, a wrong type, a missing semicolon.</li>
+  <li><b>An object file comes out.</b> <code>price_level.o</code> holds the machine code for the functions defined in that source file, and a list of names it uses but does not define. It cannot run.</li>
+  <li><b>Link.</b> The linker takes every object file, matches each name one file uses to the file that defines it, and writes one program. If a name is used and nobody defines it, you get an "undefined symbol" error. That error always comes from the linker, never the compiler, and it always means a <code>.cpp</code> file is missing from the command or a function was declared and never written.</li>
+</ol>
+
+<h3>Do it by hand</h3>
+<p>In the <code>orderbook</code> folder. First, one file:</p>
+<div class="term-out"><b>$ mkdir by-hand</b>
+<b>$ clang++ -std=c++23 -Wall -Wextra -Werror -Iengine/include -c engine/src/price_level.cpp -o by-hand/price_level.o</b></div>
+<table class="term">
+  <tr><th>Part</th><th>Meaning</th></tr>
+  <tr><td><code>-std=c++23</code></td><td>Which version of the language. We need 23 for <code>std::expected</code>.</td></tr>
+  <tr><td><code>-Wall -Wextra</code></td><td>Switch on the warnings: code that is legal but probably a mistake.</td></tr>
+  <tr><td><code>-Werror</code></td><td>Treat every warning as an error. The build fails until it is fixed.</td></tr>
+  <tr><td><code>-Iengine/include</code></td><td>Where to look for headers. It is why the code can say <code>#include "ob/order.hpp"</code>.</td></tr>
+  <tr><td><code>-c</code></td><td>Compile only; do not link. Without it the compiler would try to make a whole program from one file.</td></tr>
+  <tr><td><code>-o …</code></td><td>Where to write the output.</td></tr>
+</table>
+<p>Look at what is inside the object file:</p>
+<div class="term-out"><b>$ nm by-hand/price_level.o | c++filt</b>
+0000000000000000 T ob::PriceLevel::push_back(ob::Order&amp;)
+0000000000000060 T ob::PriceLevel::remove(ob::Order&amp;)
+00000000000000d0 T ob::PriceLevel::fill(ob::Order&amp;, unsigned int)
+                 U ___assert_rtn</div>
+<p><b>T</b> means "defined here": the three functions you will write. <b>U</b> means "used here, defined somewhere else". Note the function names carry their parameter types: that is how two functions with the same name and different parameters can exist.</p>
+<p>Now the other nine source files, the same way:</p>
+<div class="term-out"><b>$ for f in order_book balance account exchange protocol journal engine log main; do
+    clang++ -std=c++23 -Wall -Wextra -Werror -Iengine/include -c engine/src/$f.cpp -o by-hand/$f.o
+  done</b></div>
+<p>Try to link <code>main.o</code> on its own, and read the error:</p>
+<div class="term-out"><b>$ clang++ by-hand/main.o -o by-hand/orderbook</b>
+Undefined symbols for architecture arm64:
+  "ob::Engine::handle(std::string_view, std::string&amp;)", referenced from: …
+  "ob::Journal::flush()", referenced from: …
+ld: symbol(s) not found</div>
+<p><code>main.cpp</code> calls <code>Engine::handle</code>. The header told the compiler such a function exists, so compiling succeeded. The linker cannot find its machine code, because <code>engine.o</code> is not on the command line. Give it everything:</p>
+<div class="term-out"><b>$ clang++ by-hand/*.o -o by-hand/orderbook</b>
+<b>$ by-hand/orderbook</b>
+<b>SYMBOL PEN 1</b>
+SYMBOL PEN 1
+<b>DEPOSIT 1 GBP 100000</b>
+DEPOSITED 1 GBP 100000
+<b>BUY 1 1 PEN 10 1000</b>
+ACCEPTED 1 1 PEN BUY 10 1000
+<b>BOOK PEN</b>
+BOOK PEN LAST - VOLUME 0 BIDS 1000x10 ASKS
+<i>(Ctrl-D ends the input and the program exits.)</i></div>
+<p>That is the exchange, built with eleven commands.</p>
+
+<h3>What we link, and why</h3>
+<table>
+  <tr><th>Target</th><th>Made from</th><th>Why it is separate</th></tr>
+  <tr><td><b>libob.a</b></td><td>The nine object files that are not <code>main</code></td><td>A <b>static library</b>: object files bundled into one archive. The engine as a reusable piece.</td></tr>
+  <tr><td><b>orderbook</b></td><td><code>main.o</code> + <code>libob.a</code></td><td>The program. Only this has a <code>main</code>.</td></tr>
+  <tr><td><b>ob_tests</b></td><td>The test files + <code>libob.a</code> + Catch2</td><td>A different program with a different <code>main</code> (Catch2 supplies it) that calls the same engine code.</td></tr>
+  <tr><td><b>ob_bench</b></td><td><code>bench.o</code> + <code>libob.a</code></td><td>A third program, for timing.</td></tr>
+</table>
+<p>A program can have only one <code>main</code>. That is the whole reason the engine is a library: three programs need the same code, and each brings its own <code>main</code>. You can make the archive by hand too:</p>
+<div class="term-out"><b>$ ar rcs by-hand/libob.a by-hand/{price_level,order_book,balance,account,exchange,protocol,journal,engine,log}.o</b>
+<b>$ clang++ by-hand/main.o by-hand/libob.a -o by-hand/orderbook</b></div>
+
+<h3>The same thing, written down once: CMake</h3>
+<p><code>CMakeLists.txt</code> describes those targets. CMake turns the description into the commands you just typed, and Ninja runs only the ones that are out of date.</p>
+<div class="term-out"><b>$ cmake -S . -B build -G Ninja</b>      <i>read CMakeLists.txt, write the build into build/</i>
+<b>$ cmake --build build</b>               <i>compile and link whatever has changed</i>
+<b>$ build/ob_tests</b>                    <i>run the tests</i>
+All tests passed (117453 assertions in 75 test cases)
+<b>$ build/ob_bench</b>                    <i>time it</i></div>
+{{code CMakeLists.txt}}
+<p>Read it once with these in mind:</p>
+<ul>
+  <li><code>add_library(ob STATIC …)</code> is <code>libob.a</code>. <code>target_include_directories(ob PUBLIC …)</code> is the <code>-I</code> flag, and <code>PUBLIC</code> means anything that links <code>ob</code> gets the flag too.</li>
+  <li><code>ob_warnings</code> is a library with no code in it, only flags. Linking a target to it is how the target gets the warnings.</li>
+  <li><code>OB_ENGINE_DIR</code> chooses which engine to build. When your 23 files are done: <code>cmake -S . -B build-mine -G Ninja -DOB_ENGINE_DIR=mine</code>.</li>
+  <li><code>OB_SANITIZE</code> builds with two checkers that watch the running program for memory misuse and for arithmetic the language does not define. Slow, and worth running before you call anything finished.</li>
+</ul>
+
+<h3>Layout is not a decision</h3>
+<p><code>.clang-format</code> holds the layout rules: braces on their own lines, four spaces, lines up to 100 characters. Run <code>clang-format -i mine/src/price_level.cpp</code> and the file is laid out. The checker tells you when a file differs. In CLion, set it to format on save and never think about it again.</p>
+<p><b>In CLion:</b> open the <code>orderbook</code> folder. It reads <code>CMakeLists.txt</code> and offers <code>orderbook</code>, <code>ob_tests</code> and <code>ob_bench</code> as things to run. It is doing exactly what you did by hand.</p>
+</section>
+
+<section id="design"><h2>How it is put together</h2>
+<p class="lede">One sentence: text comes in, becomes a command, the exchange checks and pays for it, the book matches it, and what happened goes out as text.</p>
+<figure>
+<svg viewBox="0 0 1100 300" role="img" aria-label="The parts of the engine and the direction data flows">
+  <g font-family="Graphik,Inter,Helvetica Neue,sans-serif" fill="#fff">
+    <rect x="1" y="40" width="1098" height="250" rx="16" fill="none" stroke="#2A2A2A"/><text x="22" y="28" font-size="13" fill="#8E8E8E">THE ENGINE · one process, one thread, no clock</text>
+    <g fill="none" stroke="#fff"><rect x="30" y="80" width="210" height="96" rx="12"/><rect x="300" y="80" width="230" height="96" rx="12"/><rect x="590" y="80" width="230" height="96" rx="12"/><rect x="880" y="80" width="190" height="96" rx="12"/></g>
+    <g font-size="19" font-weight="500"><text x="48" y="112">Protocol</text><text x="318" y="112">Exchange</text><text x="608" y="112">OrderBook</text><text x="898" y="112">PriceLevel</text></g>
+    <g font-size="13.5" fill="#D0D1D2"><text x="48" y="136">text ⇄ commands, events</text><text x="48" y="156">checks shape</text>
+    <text x="318" y="136">accounts, balances</text><text x="318" y="156">check · reserve · settle</text>
+    <text x="608" y="136">one per stock</text><text x="608" y="156">match · rest · cancel</text>
+    <text x="898" y="136">one per price</text><text x="898" y="156">a queue of orders</text></g>
+    <g stroke="#8E8E8E" fill="none" stroke-width="1.5"><path d="M244 116h50m-8-6 8 6-8 6M534 116h50m-8-6 8 6-8 6M824 116h50m-8-6 8 6-8 6M584 146h-50m8-6-8 6 8 6M294 146h-50m8-6-8 6 8 6"/></g>
+    <g fill="none" stroke="#3A3A3A"><rect x="30" y="212" width="210" height="56" rx="12"/><rect x="300" y="212" width="230" height="56" rx="12"/></g>
+    <text x="48" y="246" font-size="17" font-weight="500">Engine</text><text x="118" y="246" font-size="13.5" fill="#D0D1D2">one line at a time</text>
+    <text x="318" y="246" font-size="17" font-weight="500">Journal</text><text x="390" y="246" font-size="13.5" fill="#D0D1D2">every command, kept</text>
+    <path d="M244 240h50m-8-6 8 6-8 6M135 208v-28m-6 8 6-8 6 8" stroke="#8E8E8E" fill="none" stroke-width="1.5"/>
+  </g>
+</svg>
+<figcaption>Each box knows only about the boxes to its right. The order book has never heard of money; the exchange has never heard of text.</figcaption>
+</figure>
+
+<h3>Four layers, each with one job</h3>
+<table>
+  <tr><th>Layer</th><th>Knows about</th><th>Does not know about</th></tr>
+  <tr><td><b>PriceLevel</b></td><td>The queue of orders at one price.</td><td>Other prices, sides, money.</td></tr>
+  <tr><td><b>OrderBook</b></td><td>All the levels for one stock, and the matching rule.</td><td>Money, balances, other stocks, text.</td></tr>
+  <tr><td><b>Exchange</b></td><td>Every book and every account. Whether an order may be placed, and who pays whom.</td><td>Text, files, the network.</td></tr>
+  <tr><td><b>Engine</b></td><td>Lines of text in, lines of text out, and the journal.</td><td>Where the text comes from: a keyboard, a pipe, a test.</td></tr>
+</table>
+<p>That one-way knowledge is the design. It is why the book can be tested with no accounts, the exchange with no text, and the whole engine with no files.</p>
+
+<h3>The three containers</h3>
+<p>The order book has to do three things fast, and each has its own container.</p>
+<table>
+  <tr><th>Job</th><th>Container</th><th>Why this one</th></tr>
+  <tr><td>Find the best price</td><td><code>std::map&lt;Price, PriceLevel&gt;</code></td><td>Keys stay sorted, so the best price is always the first entry. Adding or removing one level never moves another.</td></tr>
+  <tr><td>Find any order by its id (to cancel it)</td><td><code>std::unordered_map&lt;OrderId, Order&gt;</code></td><td>A hash table: one step to any order, however many there are. It also owns the orders and never moves them.</td></tr>
+  <tr><td>Keep the orders at one price in arrival order, and remove from anywhere</td><td>A doubly linked list through the orders themselves</td><td>Join the back, leave from the front or the middle, all by changing a few pointers.</td></tr>
+</table>
+<p>The same order is in two containers at once: owned by the hash map, and linked into its level's queue. That is why the links live inside the order.</p>
+
+<h3>Why the order of members matters</h3>
+<p>A processor reads an 8-byte number fastest when its address is a multiple of 8, a 4-byte number at a multiple of 4. The compiler therefore leaves gaps so every member is aligned. Hover over the pieces.</p>
+{{layout}}
+<p>Same members, 8 bytes apart. With a million orders in the book that is 8 megabytes, and more orders fitting in the processor's cache.</p>
+
+<h3>The life of one order</h3>
+<p>Account 2 has offered 100 shares at 1,000 and 100 more at 1,010. Account 1 has £10,000 and sends:</p>
+<div class="term-out"><b>BUY 3 1 PEN 150 1010</b>
+ACCEPTED 3 1 PEN BUY 150 1010
+TRADE PEN 1000 100 1 3 2 1 BUY
+TRADE PEN 1010 50 2 3 2 1 BUY</div>
+<ol class="steps-ol">
+  <li><b>Protocol.</b> The line is cut into seven fields. <code>3</code>, <code>1</code> and <code>150</code> must be whole numbers that fit their types; <code>PEN</code> is looked up. Out comes a <code>NewOrder</code>.</li>
+  <li><b>Journal.</b> The line is written to the journal before anything else happens.</li>
+  <li><b>Exchange: check.</b> Is 3 higher than every order id so far? Does PEN exist? Does account 1? Is 150 a sensible quantity, 1,010 a sensible price and on the tick?</li>
+  <li><b>Exchange: reserve.</b> The most this could cost is 150 × 1,010 = 151,500 pence. That moves from available to reserved. If the account had less, the order would be rejected here and the book would never see it.</li>
+  <li><b>OrderBook: match.</b> Best ask is 1,000, and 1,000 ≤ 1,010, so it crosses: 100 shares at 1,000. Next best is 1,010: 50 shares at 1,010. Nothing left to buy.</li>
+  <li><b>Exchange: settle.</b> For each trade the buyer's reserved cash is spent and the shares arrive; the seller's reserved shares are spent and the cash arrives. Total paid: 100,000 + 50,500 = 150,500.</li>
+  <li><b>Exchange: release.</b> 151,500 was reserved, 150,500 was spent, nothing is resting. The 1,000 left over, the price improvement on the first hundred shares, goes back to available.</li>
+  <li><b>Protocol.</b> The three events are written out as three lines.</li>
+</ol>
+
+<h3>Errors: three kinds, three tools</h3>
+<table>
+  <tr><th>What went wrong</th><th>Example</th><th>Tool</th><th>Why</th></tr>
+  <tr><td><b>Ordinary refusal</b>. Expected, frequent, the caller's problem.</td><td>Not enough cash. A line that is not a command.</td><td><code>std::expected</code>, returned</td><td>It is part of the answer. The type forces the caller to look.</td></tr>
+  <tr><td><b>Something outside broke</b>. Rare, and nothing nearby can fix it.</td><td>The journal file cannot be opened. The disk is full.</td><td>An exception, thrown</td><td>It should stop the program, cleanly, from wherever it happens. It is caught once, in <code>main</code>.</td></tr>
+  <tr><td><b>Our own bug</b>. Should be impossible.</td><td>Releasing more than is reserved.</td><td><code>assert</code></td><td>It is a statement of what the code relies on. If it is ever false, the program is wrong and should stop where the fault is.</td></tr>
+</table>
+<p>Input from outside is never trusted and never asserted on. It is checked at the boundary, in <code>protocol.cpp</code> for shape and in <code>Exchange::check</code> for sense, and refused with a reason.</p>
+
+<h3>One thing at a time, on purpose</h3>
+<p>The engine has one thread and handles one command to completion before looking at the next. It has no clock and no random numbers. So the same commands in the same order always produce exactly the same events.</p>
+<p>Three things follow, and each is tested:</p>
+<ul>
+  <li><b>Replay.</b> Keep the commands; feed them back in after a crash; get the same exchange. No need to save balances or books.</li>
+  <li><b>No races.</b> Two buyers cannot both get the last share, because there is no "at the same time" inside the engine. Whoever's line arrives first is first.</li>
+  <li><b>Exact quotes.</b> A market buy can reserve exactly what the book will charge, because nothing can change the book in between.</li>
+</ul>
+<p>Real exchanges are built this way for the same reasons. Their speed comes from doing one thing at a time very fast, not from doing many at once. Threads belong at the edges, and are a challenge.</p>
+</section>
+
+<section id="write"><h2>Write it: 23 files, in order</h2>
+<p class="lede">Each file needs only the files above it. Click a file to open its walkthrough.</p>
+<p>In a walkthrough, the notes are on the left and the code is on the right. Click a note, or just scroll, and the lines it describes light up. Click a lit-up line to jump to its note. The arrow keys step through. Tick a file when the checker passes it.</p>
+{{steps}}
+</section>
+
+{{include language.html}}
+
+<section id="tests"><h2>Reading the tests</h2>
+<p class="lede">The tests are the specification. Each one names a rule in plain English and then shows it holding.</p>
+<h3>How a test reads</h3>
+<pre class="cpp">TEST_CASE("time priority: at one price, the oldest order trades first")
+{
+    OrderBook book{stock};
+    std::vector&lt;Event&gt; events;
+    book.submit(limit(1, 1, Side::Buy, 100, 1000), events);    // arrange: three bids at one price
+    book.submit(limit(2, 1, Side::Buy, 100, 1000), events);
+    book.submit(limit(3, 1, Side::Buy, 100, 1000), events);
+
+    book.submit(limit(4, 2, Side::Sell, 150, 1000), events);   // act: one sell that takes 150
+
+    const std::vector&lt;Trade&gt; trades = only&lt;Trade&gt;(events);     // assert: who traded, in what order
+    REQUIRE(trades.size() == 2);
+    CHECK(trades[0].maker_order == 1);
+    CHECK(trades[1].maker_order == 2);
+    CHECK(book.find(3)-&gt;remaining == 100);
+}</pre>
+<ul>
+  <li><code>TEST_CASE("…")</code> starts a test. The text is its name and is what you see when it fails.</li>
+  <li>Three parts, separated by blank lines: set things up, do one thing, check what happened.</li>
+  <li><code>CHECK(x)</code> records a failure if <code>x</code> is false and carries on. <code>REQUIRE(x)</code> stops the test: use it when carrying on would crash, as with <code>trades[0]</code> when there are no trades.</li>
+  <li><code>limit(…)</code> and <code>only&lt;Trade&gt;(…)</code> are small helpers in <code>support.hpp</code> so a test says what it means in one line. <code>only</code> is a function template.</li>
+  <li><code>SECTION("…")</code>, used in the price level tests, runs the set-up again from the top for each section, so every section starts from the same clean state.</li>
+</ul>
+<h3>The suite</h3>
+<table>
+  <tr><th>File</th><th>What it pins down</th></tr>
+  <tr><td><b>test_price_level.cpp</b></td><td>The queue: order of arrival, leaving from the front, middle and back, the running total, and the size of <code>Order</code>.</td></tr>
+  <tr><td><b>test_order_book.cpp</b></td><td>Every matching rule, one per test: price priority, time priority, the maker's price, partial fills, market orders, immediate-or-cancel, cancel, self-trade, and one sell sweeping a hundred levels.</td></tr>
+  <tr><td><b>test_balance.cpp</b>, <b>test_account.cpp</b></td><td>The four ways money moves, to the penny.</td></tr>
+  <tr><td><b>test_exchange.cpp</b></td><td>Every reason an order is rejected; what is reserved while it waits; who is paid what when it trades; price improvement; the supply cap.</td></tr>
+  <tr><td><b>test_storm.cpp</b></td><td>Tens of thousands of orders with a full audit after each one: an ordinary day, a flash crash, a squeeze, a storm of cancels.</td></tr>
+  <tr><td><b>test_protocol.cpp</b>, <b>test_engine.cpp</b></td><td>Every way a line can be malformed, and a whole session exactly as it appears on the wire.</td></tr>
+  <tr><td><b>test_replay.cpp</b></td><td>A session of five thousand random orders is journalled, the engine is destroyed, a new one replays the journal, and every book and balance is compared.</td></tr>
+</table>
+<h3>The audit</h3>
+<p><code>audit()</code> in <code>support.hpp</code> adds up the whole exchange. After any command, all of these must be true:</p>
+<ul>
+  <li>The total cash across all accounts has not changed. Nor has the total of each stock. Trading moves things; it never makes or destroys them.</li>
+  <li>The cash accounts have reserved equals what the resting bids would cost. Every reserved penny is explained by an order in a book.</li>
+  <li>The shares accounts have reserved equals the shares offered by resting asks.</li>
+  <li>No book is crossed: the best bid is below the best ask.</li>
+</ul>
+<p>The storm tests run this after every one of 46,000 orders.</p>
+{{code engine/tests/support.hpp}}
+{{code engine/tests/test_price_level.cpp}}
+{{code engine/tests/test_order_book.cpp}}
+{{code engine/tests/test_balance.cpp}}
+{{code engine/tests/test_account.cpp}}
+{{code engine/tests/test_exchange.cpp}}
+{{code engine/tests/test_storm.cpp}}
+{{code engine/tests/test_protocol.cpp}}
+{{code engine/tests/test_engine.cpp}}
+{{code engine/tests/test_replay.cpp}}
+</section>
+
+<section id="speed"><h2>Speed</h2>
+<p class="lede">Measured, not claimed. <code>build/ob_bench</code> prints these numbers on your machine.</p>
+<table>
+  <tr><th>What was timed</th><th class="num">Per second</th><th class="num">Each</th></tr>
+  <tr><td>The exchange called directly: check, reserve, match, settle, cancel</td><td class="num"><b>9.5 million</b></td><td class="num">about 105 nanoseconds</td></tr>
+  <tr><td>One order, start to finish, at the median</td><td class="num"></td><td class="num">96 nanoseconds</td></tr>
+  <tr><td>… and 99.9% of orders finish within</td><td class="num"></td><td class="num">1.3 microseconds</td></tr>
+  <tr><td>Text in, text out: parse, apply, format</td><td class="num"><b>2.5 million</b></td><td class="num">about 400 nanoseconds</td></tr>
+</table>
+<p style="font-size:14px;color:var(--muted)">One million orders, seven in ten cancelled, on the machine that built this guide. A nanosecond is a billionth of a second.</p>
+<h3>Where the speed comes from</h3>
+<ul>
+  <li><b>Integers only.</b> No floating point, no text, no memory allocation while matching against orders already in the book.</li>
+  <li><b>The right container for each job.</b> Best price is the first entry of a sorted map. Any order is one hash lookup away. Leaving a queue is three pointer writes.</li>
+  <li><b>Small, packed data.</b> An order is 56 bytes. More of them fit in the processor's cache, and a cache miss costs more than everything else in this table.</li>
+  <li><b>One thread.</b> No locks to take, nothing to wait for.</li>
+  <li><b>Memory reused.</b> The engine keeps one event vector and one output string for its whole life.</li>
+</ul>
+<h3>Where it is deliberately not as fast as it could be</h3>
+<p>Each of these is clearer than the faster version, and each is a challenge once the clear version is yours.</p>
+<table>
+  <tr><th>Now</th><th>Faster</th><th>Cost of the faster way</th></tr>
+  <tr><td><code>std::map</code> of price levels</td><td>An array indexed by price</td><td>The price range has to be fixed in advance, and empty prices still take space.</td></tr>
+  <tr><td>The hash map allocates each order separately</td><td>A pool: one big block of orders, handed out and taken back</td><td>You write and test an allocator.</td></tr>
+  <tr><td><code>std::format</code> for output</td><td><code>std::to_chars</code> into a fixed buffer</td><td>More code, harder to read.</td></tr>
+  <tr><td>Text protocol</td><td>Fixed-width binary messages</td><td>Nobody can type them or read the journal.</td></tr>
+</table>
+</section>
+
+<section id="attacks"><h2>The attack report</h2>
+<p class="lede">Before handing this over I tried to break it, the way a professional system gets attacked. Both attack scripts are in <code>attacks/</code>; run them yourself.</p>
+<h3>What held</h3>
+<table>
+  <tr><th>Attack</th><th>Result</th></tr>
+  <tr><td>20,000 lines of random bytes</td><td><span class="verdict held">held</span> Every line refused; balances untouched.</td></tr>
+  <tr><td>Every field of every command set to every edge value: zero, negatives, one past the largest 32-bit and 64-bit numbers, letters, empty, 400 digits</td><td><span class="verdict held">held</span> No crash, no overflow, under both memory and arithmetic checkers.</td></tr>
+  <tr><td>Spending the same money twice: 2,000 buys of an account's whole balance, 2,000 sells of all its shares</td><td><span class="verdict held">held</span> Two accepted, 3,998 rejected, totals unchanged.</td></tr>
+  <tr><td><b>Competing bidders</b>: 500 accounts bid 2,000 times for the same 1,000 shares</td><td><span class="verdict held">held</span> Exactly 1,000 sold, to the first bidders in arrival order. No share sold twice.</td></tr>
+  <tr><td>Cancelling someone else's order, an order in the wrong stock, the same order twice</td><td><span class="verdict held">held</span> Only the owner's first cancel worked.</td></tr>
+  <tr><td>Two million one-share orders from one account</td><td><span class="verdict held">held</span> All accepted, books still balanced. (But see below.)</td></tr>
+  <tr><td>A journal with a garbage line in it and a torn last line</td><td><span class="verdict held">held</span> Replay skipped both and rebuilt the same balances.</td></tr>
+  <tr><td>The disk fills up while journalling</td><td><span class="verdict held">held</span> The engine stopped with an error. Nothing was announced that had not been journalled.</td></tr>
+</table>
+<p><b>On race conditions:</b> inside the engine there are none to find, by construction. It does one thing at a time, so two orders can never be "simultaneous"; one is always first. The competing-bidders attack confirms the consequence: arrival order decides, and nothing is sold twice.</p>
+<h3>What broke, and is fixed</h3>
+<table>
+  <tr><th>Attack</th><th>What happened</th><th>The fix</th></tr>
+  <tr><td>Twelve deposits of 10<sup>18</sup> pence into one account</td><td>The balance passed the largest 64-bit number. In C++ that is undefined behaviour: the program is no longer required to do anything sensible.</td><td><span class="verdict fixed">fixed</span> A cap on the total supply of each asset (<code>max_supply</code>), checked in <code>Exchange::deposit</code>. Ten lines, and a test. You asked me to fix this one.</td></tr>
+</table>
+<h3>What is weak, and is yours to fix: Session 4</h3>
+<p>None of these loses money or corrupts a book. Each is something a professional system would close. They are left open so that you design the defence, not copy it.</p>
+<table>
+  <tr><th>Weakness</th><th>How to see it</th><th>Think about</th></tr>
+  <tr><td><span class="verdict weak">weak</span> <b>A line can be any length.</b></td><td>One 200-megabyte line is read whole into memory before being refused. A line with no end is read until memory runs out.</td><td>Where is the first place a limit can be applied? What should happen to the rest of an over-long line?</td></tr>
+  <tr><td><span class="verdict weak">weak</span> <b>One order can use up every id.</b></td><td>Send an order with id 18446744073709551615. Every later order from anyone is rejected as a duplicate.</td><td>Who should choose order ids: the sender, or the exchange? What do real exchanges do?</td></tr>
+  <tr><td><span class="verdict weak">weak</span> <b>A stock can be called GBP.</b></td><td><code>SYMBOL GBP 1</code> is accepted. Its shares can never be deposited, because <code>GBP</code> always means cash.</td><td>One line fixes it. Where does that line belong?</td></tr>
+  <tr><td><span class="verdict weak">weak</span> <b>No limit on resting orders.</b></td><td>One account with £10,000 can rest a million one-share orders at a penny and fill the machine's memory.</td><td>A limit per account. Where is the count kept, and when does it go down?</td></tr>
+  <tr><td><span class="verdict weak">weak</span> <b>The engine dies silently if its reader goes away.</b></td><td>Close the program reading its output: the operating system kills the engine with no log line. The journal is safe.</td><td>What is the signal, and what would a clean exit look like?</td></tr>
+</table>
+<p>For each: write a test that fails, write the fix, watch the test pass, then run <code>attacks/attack_engine.py</code> against your build.</p>
+</section>
+
+<section id="challenges"><h2>Challenges</h2>
+<p class="lede">Once the engine is yours, each of these adds one real thing and teaches one real part of C++.</p>
+<div class="cols">
+  <div class="card key"><span class="n">SESSION 4</span><h4>Harden it</h4><p>The five weaknesses in the attack report. Teaches: defensive design, writing the failing test first, limits.</p></div>
+  <div class="card"><span class="n">SPEED</span><h4>An order pool</h4><p>Replace per-order allocation with one block of orders and a free list. Teaches: memory, placement, object lifetime, why allocation is slow. Measure before and after with <code>ob_bench</code>.</p></div>
+  <div class="card"><span class="n">SPEED</span><h4>A flat price ladder</h4><p>Replace <code>std::map</code> with an array indexed by price. Teaches: cache behaviour, class templates (make the book take its level container as a template parameter and compare both).</p></div>
+  <div class="card"><span class="n">THREADS</span><h4>A journal thread</h4><p>Move journal writes to a second thread with a queue between. Teaches: <code>std::thread</code>, <code>std::mutex</code>, condition variables, then a lock-free queue, and exactly why the engine itself stays single-threaded.</p></div>
+  <div class="card"><span class="n">TYPES</span><h4>Strong types</h4><p>Make <code>Price</code> and <code>Quantity</code> distinct types so adding one to the other does not compile. Teaches: operator overloading, class templates, the cost of safety.</p></div>
+  <div class="card"><span class="n">FEATURES</span><h4>More order types</h4><p>Fill-or-kill, then stop orders, then changing an order in place (a smaller size keeps its place; anything else goes to the back). Teaches: extending a design without bending it.</p></div>
+  <div class="card"><span class="n">FEATURES</span><h4>Circuit breakers</h4><p>Pause a stock when its price moves too far too fast. Run the flash crash against it. Teaches: state machines with <code>enum class</code>.</p></div>
+  <div class="card"><span class="n">PROTOCOL</span><h4>Binary messages</h4><p>A second protocol of fixed-width structs. Teaches: byte layout, <code>std::span</code>, <code>std::memcpy</code>, byte order.</p></div>
+  <div class="card"><span class="n">BOTS</span><h4>Traders in C++</h4><p>A market maker, a momentum trader and a noise trader, each a separate program talking to the exchange. Teaches: sockets, inheritance and virtual functions (one <code>Strategy</code> interface, three strategies), random numbers.</p></div>
+  <div class="card"><span class="n">PLATFORM</span><h4>An interface for other programs</h4><p>Let a program in any language place orders over the network. Then users, logins and permissions on the web side.</p></div>
+</div>
+</section>
+
+<section id="cli"><h2>The command line</h2>
+<p class="lede">The engine reads one command per line and writes one event per line. Prices and cash are whole pence.</p>
+<div class="term-out"><b>$ build/orderbook --journal exchange.journal</b></div>
+<table class="term">
+  <tr><th>Command</th><th>Meaning</th></tr>
+  <tr><td><code>SYMBOL PEN 1</code></td><td>List a stock called PEN with a tick of 1 penny.</td></tr>
+  <tr><td><code>DEPOSIT 1 GBP 1000000</code></td><td>Give account 1 £10,000.00. The account is opened if it is new.</td></tr>
+  <tr><td><code>DEPOSIT 2 PEN 500</code></td><td>Give account 2 500 shares of PEN.</td></tr>
+  <tr><td><code>BUY 7 1 PEN 100 1005</code></td><td>Order 7, account 1: buy 100 PEN at 1,005 or better. The rest waits.</td></tr>
+  <tr><td><code>SELL 8 2 PEN 100 1005 IOC</code></td><td>Immediate-or-cancel: sell what you can at 1,005 now, cancel the rest.</td></tr>
+  <tr><td><code>BUY 9 1 PEN 100 MARKET</code></td><td>Buy 100 now at whatever is asked.</td></tr>
+  <tr><td><code>CANCEL 7 1 PEN</code></td><td>Cancel order 7. Only account 1, its owner, may.</td></tr>
+  <tr><td><code>BOOK PEN 5</code></td><td>Show the best 5 levels each side, the last price and the volume.</td></tr>
+  <tr><td><code>ACCOUNT 1</code></td><td>Show account 1: for each asset, available then reserved.</td></tr>
+</table>
+<table class="term">
+  <tr><th>Event</th><th>Fields</th></tr>
+  <tr><td><code>ACCEPTED</code></td><td>order id, account, stock, side, quantity, price or <code>MARKET</code></td></tr>
+  <tr><td><code>REJECTED</code></td><td>order id, account, reason</td></tr>
+  <tr><td><code>TRADE</code></td><td>stock, price, quantity, maker's order, taker's order, maker's account, taker's account, taker's side</td></tr>
+  <tr><td><code>CANCELLED</code></td><td>order id, account, stock, quantity left, reason</td></tr>
+  <tr><td><code>BOOK</code></td><td>stock, <code>LAST</code> price, <code>VOLUME</code>, then <code>BIDS</code> and <code>ASKS</code> as price<code>x</code>shares, best first</td></tr>
+  <tr><td><code>ACCOUNT</code></td><td>account, then for each asset: name, available, reserved</td></tr>
+  <tr><td><code>ERROR</code></td><td>why the line was not a command, then the line</td></tr>
+</table>
+<p>Order ids must go up. Stop the program with Ctrl-D or Ctrl-C; start it again with the same <code>--journal</code> and it carries on exactly where it was.</p>
+</section>
+
+<section id="next"><h2>After the C++</h2>
+<p class="lede">When your 23 files pass, your engine is the exchange. Everything else is built around it and does not change it.</p>
+<h3>The web page</h3>
+<p>Already built and waiting in <code>platform/</code>: a gateway that runs the engine as a child process and talks to it over the same lines of text, a PostgreSQL database written to after the fact, and a trading page with a simple view and a full one. Point it at your build:</p>
+<div class="term-out"><b>$ cmake -S . -B build-mine -G Ninja -DOB_ENGINE_DIR=mine &amp;&amp; cmake --build build-mine</b>
+<b>$ python3 platform/gateway.py --engine build-mine/orderbook --history 6</b></div>
+<p>The six weeks of history it shows are not drawn in. They are real trades from your engine, made by simulated traders following four real episodes:</p>
+<table>
+  <tr><th>Stock</th><th>Follows</th><th>What happens</th></tr>
+  <tr><td><b>PEN</b></td><td>Nvidia, May 2023</td><td>Three quiet weeks, then results after the close. It opens 26% higher the next morning.</td></tr>
+  <tr><td><b>MIS</b></td><td>GameStop, January 2021</td><td>A short squeeze: twenty times its starting price in three weeks, then most of the way back.</td></tr>
+  <tr><td><b>RAN</b></td><td>The Dow, April to May 2010</td><td>The Flash Crash of 6 May: down 9% and most of the way back inside half an hour.</td></tr>
+  <tr><td><b>BIG</b></td><td>Silicon Valley Bank, March 2023</td><td>A bank run: down 60% in a day, and it never traded again.</td></tr>
+</table>
+<h3>Drills</h3>
+<p>Twenty short programs to read and type, one idea each: integers, structs, classes, <code>enum class</code>, the containers, templates, streams. <a href="../drills/index.html">Open the drills</a>. They are a warm-up and a place to try something on its own.</p>
+<h3>Then</h3>
+<p>You ask for more, and we extend it: the challenges above, the bots, an interface for other languages, users and accounts on the web side.</p>
+</section>

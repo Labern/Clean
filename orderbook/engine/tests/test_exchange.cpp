@@ -330,6 +330,21 @@ TEST_CASE("a deposit must be positive and for a listed stock")
     CHECK(exchange.deposit(Deposit{alice, SymbolId{9}, 10}).error() == RejectReason::UnknownSymbol);
 }
 
+TEST_CASE("the total supply of an asset is capped, so no balance can ever overflow")
+{
+    Exchange exchange = open_exchange();
+
+    // Alice already holds 1,000,000 pence, so the whole limit no longer fits.
+    CHECK(exchange.deposit(Deposit{alice, std::nullopt, max_supply}).error() ==
+          RejectReason::InvalidAmount);
+    CHECK(exchange.deposit(Deposit{alice, std::nullopt, max_supply - 1'000'000}).has_value());
+    CHECK(exchange.deposit(Deposit{bob, std::nullopt, 1}).error() == RejectReason::InvalidAmount);
+
+    // Each stock has its own limit.
+    CHECK(exchange.deposit(Deposit{bob, pen, max_supply - 1'000}).has_value());
+    CHECK(exchange.deposit(Deposit{alice, pen, 1}).error() == RejectReason::InvalidAmount);
+}
+
 TEST_CASE("each stock has its own book: an order in one never trades in another")
 {
     Exchange exchange = open_exchange();

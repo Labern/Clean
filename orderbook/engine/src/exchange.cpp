@@ -43,12 +43,16 @@ std::expected<void, RejectReason> Exchange::deposit(const Deposit& deposit)
     {
         return std::unexpected(RejectReason::UnknownSymbol);
     }
-    // Simplified: one deposit is capped, but nothing stops a thousand of them. A real
-    // exchange also limits the total position and exposure of each account.
-    if (deposit.amount <= 0 || deposit.amount > Amount{max_price} * max_quantity)
+
+    // Refuse a deposit that would take the total supply of the asset past the limit.
+    // Written as a subtraction on the right, because `issued + amount` is the very
+    // sum that could overflow.
+    Amount& issued = deposit.symbol.has_value() ? symbols_[*deposit.symbol].issued : cash_issued_;
+    if (deposit.amount <= 0 || deposit.amount > max_supply - issued)
     {
         return std::unexpected(RejectReason::InvalidAmount);
     }
+    issued += deposit.amount;
 
     Account& account = accounts_[deposit.account]; // opens the account if it is new
     Balance& balance =

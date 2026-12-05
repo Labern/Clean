@@ -22,6 +22,7 @@ struct Symbol
     std::string name;
     Price tick_size;
     OrderBook book;
+    Amount issued = 0; ///< Shares of this stock deposited so far, across all accounts.
 };
 
 /// The exchange: every stock's order book, every account, and the checks that stand
@@ -79,6 +80,7 @@ private:
 
     std::vector<Symbol> symbols_;
     std::unordered_map<AccountId, Account> accounts_;
+    Amount cash_issued_ = 0; ///< Cash deposited so far, across all accounts.
     OrderId last_order_id_ = 0;
 };
 

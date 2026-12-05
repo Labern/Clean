@@ -2,3 +2,6 @@ build/
 build-*/
 platform/data/
 __pycache__/
+mine/
+again/
+by-hand/

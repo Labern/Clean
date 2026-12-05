@@ -26,22 +26,26 @@ if(OB_SANITIZE)
   target_link_options(ob_warnings INTERFACE -fsanitize=address,undefined)
 endif()
 
+# Which engine to build: the reference in engine/, or your own in mine/
+# (cmake -S . -B build-mine -DOB_ENGINE_DIR=mine). The tests are the same either way.
+set(OB_ENGINE_DIR engine CACHE PATH "Directory that holds include/ob and src")
+
 # The engine as a library, so the program, the tests and the benchmark all link the
 # same code.
 add_library(ob STATIC
-  engine/src/price_level.cpp
-  engine/src/order_book.cpp
-  engine/src/balance.cpp
-  engine/src/account.cpp
-  engine/src/exchange.cpp
-  engine/src/protocol.cpp
-  engine/src/journal.cpp
-  engine/src/engine.cpp
-  engine/src/log.cpp)
-target_include_directories(ob PUBLIC engine/include)
+  ${OB_ENGINE_DIR}/src/price_level.cpp
+  ${OB_ENGINE_DIR}/src/order_book.cpp
+  ${OB_ENGINE_DIR}/src/balance.cpp
+  ${OB_ENGINE_DIR}/src/account.cpp
+  ${OB_ENGINE_DIR}/src/exchange.cpp
+  ${OB_ENGINE_DIR}/src/protocol.cpp
+  ${OB_ENGINE_DIR}/src/journal.cpp
+  ${OB_ENGINE_DIR}/src/engine.cpp
+  ${OB_ENGINE_DIR}/src/log.cpp)
+target_include_directories(ob PUBLIC ${OB_ENGINE_DIR}/include)
 target_link_libraries(ob PRIVATE ob_warnings)
 
-add_executable(orderbook engine/src/main.cpp)
+add_executable(orderbook ${OB_ENGINE_DIR}/src/main.cpp)
 target_link_libraries(orderbook PRIVATE ob ob_warnings)
 
 add_executable(ob_bench engine/bench/bench.cpp)
@@ -64,10 +68,12 @@ if(BUILD_TESTING)
     engine/tests/test_price_level.cpp
     engine/tests/test_order_book.cpp
     engine/tests/test_balance.cpp
+    engine/tests/test_account.cpp
     engine/tests/test_exchange.cpp
+    engine/tests/test_storm.cpp
     engine/tests/test_protocol.cpp
-    engine/tests/test_replay.cpp
-    engine/tests/test_storm.cpp)
+    engine/tests/test_engine.cpp
+    engine/tests/test_replay.cpp)
   target_link_libraries(ob_tests PRIVATE ob ob_warnings Catch2::Catch2WithMain)
   add_test(NAME ob_tests COMMAND ob_tests)
 endif()
