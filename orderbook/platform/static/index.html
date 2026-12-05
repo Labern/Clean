@@ -221,7 +221,7 @@ const pounds = p => "£" + (p/100).toLocaleString("en-GB",{minimumFractionDigits
 const short = n => n >= 1e9 ? (n/1e9).toFixed(2)+"bn" : n >= 1e6 ? (n/1e6).toFixed(2)+"m" : n >= 1e4 ? (n/1e3).toFixed(1)+"k" : n.toLocaleString("en-GB");
 const WORDS = {INSUFFICIENT_FUNDS:"not enough cash", INSUFFICIENT_SHARES:"not enough shares", PRICE_OFF_TICK:"price is not on the tick",
   INVALID_PRICE:"price is not valid", INVALID_QUANTITY:"quantity is not valid", UNKNOWN_SYMBOL:"unknown stock", UNKNOWN_ACCOUNT:"unknown account",
-  UNKNOWN_ORDER:"no such order", DUPLICATE_ORDER_ID:"order id already used", NO_LIQUIDITY:"nothing left in the book to trade against",
+  UNKNOWN_ORDER:"no such order", DUPLICATE_ORDER_ID:"order id already used", INVALID_AMOUNT:"amount is not valid", DUPLICATE_SYMBOL:"stock already listed", TOO_MANY_SYMBOLS:"no room for another stock", NO_LIQUIDITY:"nothing left in the book to trade against",
   SELF_TRADE:"it would have traded with your own order", IMMEDIATE_OR_CANCEL:"the rest could not trade at once"};
 
 function connect(){

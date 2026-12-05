@@ -1,9 +1,10 @@
+// Once per source file, however many headers include this one. See types.h.
 #pragma once
 
-#include "ob/command.h"
-#include "ob/event.h"
-#include "ob/exchange.h"
-#include "ob/journal.h"
+#include "orderbook/command.h"
+#include "orderbook/event.h"
+#include "orderbook/exchange.h"
+#include "orderbook/journal.h"
 
 #include <cstddef>
 #include <istream>
@@ -11,7 +12,7 @@
 #include <string_view>
 #include <vector>
 
-namespace ob
+namespace orderbook
 {
 
 /// Text in, text out: the whole exchange behind one function.
@@ -52,4 +53,4 @@ private:
     Journal* journal_ = nullptr; ///< Not owned; null while replaying or in tests.
 };
 
-} // namespace ob
+} // namespace orderbook

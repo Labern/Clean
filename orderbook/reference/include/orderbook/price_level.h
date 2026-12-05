@@ -1,9 +1,10 @@
+// Once per source file, however many headers include this one. See types.h.
 #pragma once
 
-#include "ob/order.h"
-#include "ob/types.h"
+#include "orderbook/order.h"
+#include "orderbook/types.h"
 
-namespace ob
+namespace orderbook
 {
 
 /// Every order resting at one price, oldest first.
@@ -44,4 +45,4 @@ private:
     Volume volume_ = 0;
 };
 
-} // namespace ob
+} // namespace orderbook

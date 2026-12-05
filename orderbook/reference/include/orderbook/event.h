@@ -1,11 +1,12 @@
+// Once per source file, however many headers include this one. See types.h.
 #pragma once
 
-#include "ob/command.h"
-#include "ob/types.h"
+#include "orderbook/command.h"
+#include "orderbook/types.h"
 
 #include <variant>
 
-namespace ob
+namespace orderbook
 {
 
 /// Everything the exchange reports back. Events are facts: once emitted they are never
@@ -43,4 +44,4 @@ struct OrderCancelled
 
 using Event = std::variant<OrderAccepted, Trade, OrderCancelled>;
 
-} // namespace ob
+} // namespace orderbook

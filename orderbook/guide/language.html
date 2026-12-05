@@ -86,7 +86,7 @@ OrderBook::OrderBook(SymbolId symbol)
 <h3>Lifetime, and resources that clean up after themselves</h3>
 <p>A local variable lives until the closing brace of its block. When it dies, its <b>destructor</b> runs, always, even if the block is left by an exception. C++ builds all its resource handling on that one guarantee.</p>
 <pre class="cpp">{
-    ob::Journal journal{"exchange.journal"};   // constructor opens the file
+    orderbook::Journal journal{"exchange.journal"};   // constructor opens the file
     journal.append("SYMBOL PEN 0.01");
 }                                              // destructor runs here: the file is closed</pre>
 <p>A class that acquires something in its constructor and releases it in its destructor cannot leak it. The idea has an unhelpful name, "resource acquisition is initialisation"; just remember <b>the object owns the resource</b>. <code>std::vector</code> owns its memory, <code>std::ofstream</code> its file, <code>std::string</code> its characters.</p>
@@ -207,7 +207,7 @@ try
 }
 catch (const std::exception&amp; error)     // catch by const reference
 {
-    ob::log(ob::LogLevel::Error, error.what());
+    orderbook::log(orderbook::LogLevel::Error, error.what());
     return EXIT_FAILURE;
 }</pre>
 <p>A thrown exception leaves each function on the way up, running the destructors of everything local as it goes, until a <code>catch</code> takes it. That is why resources owned by objects are safe. The engine throws in three places, all in <code>journal.cpp</code>, and catches in one, <code>main</code>.</p>
@@ -218,7 +218,7 @@ catch (const std::exception&amp; error)     // catch by const reference
   <li>A header is pasted into every source file that includes it. So a header holds declarations, and definitions only of things marked <code>inline</code> or <code>constexpr</code>, templates, and functions written inside a class.</li>
   <li>Every function and variable must be defined exactly once across the whole program. Define an ordinary function in a header that two source files include, and the linker reports a duplicate.</li>
   <li><code>#pragma once</code> at the top stops a header being pasted twice into the same file.</li>
-  <li><code>namespace ob { … }</code> puts names inside <code>ob::</code>. An unnamed <code>namespace { … }</code> in a source file makes what is inside it invisible to every other file: the way to write a private helper.</li>
+  <li><code>namespace orderbook { … }</code> puts names inside <code>orderbook::</code>. An unnamed <code>namespace { … }</code> in a source file makes what is inside it invisible to every other file: the way to write a private helper.</li>
   <li>Include what you use, in every file, and do not rely on some other header having included it for you.</li>
 </ul>
 

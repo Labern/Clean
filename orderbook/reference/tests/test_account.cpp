@@ -1,10 +1,10 @@
 // Account: one trader's cash and shares.
 
-#include "ob/account.h"
+#include "orderbook/account.h"
 
 #include <catch2/catch_test_macros.hpp>
 
-using namespace ob;
+using namespace orderbook;
 
 TEST_CASE("an account holds cash and a separate balance for each stock")
 {

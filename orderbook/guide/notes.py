@@ -7,12 +7,12 @@ for from the start line onwards; None means the note covers one line.
 """
 
 NOTES = {
-    "include/ob/types.h": [
+    "include/orderbook/types.h": [
         ("#pragma once", "#include <cstdint>", "The top of every header",
          "<code>#pragma once</code> tells the compiler to read this file only once per source file, however many other "
          "headers include it. <code>&lt;cstdint&gt;</code> supplies the integer types with their size in the name."),
-        ("namespace ob", None, "One namespace for the whole engine",
-         "Everything lives in <code>ob</code>. Outside it you write <code>ob::Price</code>. A namespace keeps our names "
+        ("namespace orderbook", None, "One namespace for the whole engine",
+         "Everything lives in <code>ob</code>. Outside it you write <code>orderbook::Price</code>. A namespace keeps our names "
          "from colliding with anyone else's; it costs nothing at run time."),
         ("/// A price, in pence", "using Price", "Money is whole pence",
          "People read £10.05; the engine holds 1005. A <code>double</code> cannot hold 0.10 exactly, and the error grows as you add. Integers add exactly. "
@@ -47,7 +47,7 @@ NOTES = {
          "One list, in one place. When a new reason is added here, the compiler points at every <code>switch</code> "
          "that has not been taught about it."),
     ],
-    "include/ob/order.h": [
+    "include/orderbook/order.h": [
         ("class PriceLevel;", None, "A forward declaration",
          "This says 'a class called PriceLevel exists' without saying what is in it. That is enough to declare a "
          "pointer to one. Including the real header here would make two headers include each other."),
@@ -62,7 +62,7 @@ NOTES = {
          "A <code>static_assert</code> is tested by the compiler, not by the running program. If someone adds a member "
          "and the struct grows, the build stops with this message."),
     ],
-    "include/ob/price_level.h": [
+    "include/orderbook/price_level.h": [
         ("class PriceLevel", "public:", "A class: members are private unless you say otherwise",
          "The only difference between <code>struct</code> and <code>class</code> in C++ is the default access. The "
          "convention is what matters: a class protects a rule, a struct is just data."),
@@ -89,7 +89,7 @@ NOTES = {
          "any constructor code."),
     ],
     "src/price_level.cpp": [
-        ('#include "ob/price_level.h"', "#include <cassert>", "A source file includes its own header first",
+        ('#include "orderbook/price_level.h"', "#include <cassert>", "A source file includes its own header first",
          "If the header forgot to include something it needs, this file fails to compile and you find out at once. "
          "Then standard headers."),
         ("void PriceLevel::push_back", None, "Defining a member function",
@@ -120,7 +120,7 @@ NOTES = {
          "The order shrinks and stays exactly where it is in the queue: trading part of an order does not cost it its "
          "place in line."),
     ],
-    "include/ob/command.h": [
+    "include/orderbook/command.h": [
         ("struct AddSymbol", "};", "A command is plain data",
          "No functions, no rules: just the fields a request carries. <code>std::string</code> owns its text; copying "
          "the struct copies the name."),
@@ -137,7 +137,7 @@ NOTES = {
          "A <code>std::variant</code> holds exactly one of its alternatives and remembers which. It is a value: no "
          "heap, no base class, no virtual functions."),
     ],
-    "include/ob/event.h": [
+    "include/orderbook/event.h": [
         ("struct OrderAccepted", "};", "Accepted",
          "The order passed every check and was given to the book. It carries the whole order so a listener needs "
          "nothing else."),
@@ -151,7 +151,7 @@ NOTES = {
          "The same idea as <code>Command</code>. Whoever reads events must handle all three, and the compiler can "
          "check that they do."),
     ],
-    "include/ob/order_book.h": [
+    "include/orderbook/order_book.h": [
         ("using Bids", "using Asks", "Same container, opposite order",
          "A <code>std::map</code> keeps its keys sorted. The third template argument is the comparison: "
          "<code>std::greater</code> puts the highest price first. So on both sides, <code>begin()</code> is the best price."),
@@ -230,7 +230,7 @@ NOTES = {
          "A range-for over a map visits entries in sorted order. <code>[price, level]</code> names the two halves of "
          "each entry. <code>static_cast</code> is an explicit, visible conversion."),
     ],
-    "include/ob/balance.h": [
+    "include/orderbook/balance.h": [
         ("class Balance", "public:", "A class with a rule",
          "Neither part may go negative. With the members private, the only code that can break the rule is the four "
          "functions below, and each one is three lines."),
@@ -254,7 +254,7 @@ NOTES = {
          "Only reserved money can be spent. That is the guarantee the whole exchange rests on: nothing is paid out "
          "that was not set aside first."),
     ],
-    "include/ob/account.h": [
+    "include/orderbook/account.h": [
         ("[[nodiscard]] Balance& cash() noexcept", "const Balance& cash() const", "The same function, twice",
          "The compiler picks by whether the account is <code>const</code>. A changeable account gives a changeable "
          "balance; a read-only account gives a read-only one. This pair is called a const overload."),
@@ -270,7 +270,7 @@ NOTES = {
          "<code>resize</code> adds zero balances up to the new size. <code>std::size_t{1}</code> keeps the addition "
          "in the vector's own size type, so no narrowing warning."),
     ],
-    "include/ob/exchange.h": [
+    "include/orderbook/exchange.h": [
         ("struct Symbol", "};", "A listed stock",
          "A name, a tick size, its book, and how many shares exist. A struct, because the exchange is the only thing "
          "that touches it."),
@@ -344,7 +344,7 @@ NOTES = {
          "<code>[name](const Symbol&amp; symbol) {...}</code> is that function; <code>[name]</code> copies "
          "<code>name</code> into it. Subtracting two iterators gives the position."),
     ],
-    "include/ob/protocol.h": [
+    "include/orderbook/protocol.h": [
         ("enum class ParseError", "};", "A second kind of failure",
          "A line that is not well formed is a different thing from an order the exchange refuses, so it has its own "
          "type. No underlying type given: it is never stored in bulk."),
@@ -404,7 +404,7 @@ NOTES = {
          "makes the lambda a template, and ordinary overloading picks which <code>format</code>. <code>[&amp;]</code> "
          "lets the lambda use the surrounding variables by reference."),
     ],
-    "include/ob/journal.h": [
+    "include/orderbook/journal.h": [
         ("explicit Journal", None, "A constructor that can fail",
          "A constructor has no return value, so the only way to say 'this object could not be made' is to throw. If "
          "it throws, the object never exists."),
@@ -423,7 +423,7 @@ NOTES = {
          "A stream does not throw when a write fails; it sets a flag and carries on silently. You have to ask. "
          "<code>'\\n'</code> ends the line without forcing a flush, which <code>std::endl</code> would."),
     ],
-    "include/ob/engine.h": [
+    "include/orderbook/engine.h": [
         ("void handle", None, "The whole exchange behind one function",
          "A line in, lines appended to <code>out</code>. No files, no sockets, no clock. That is why the same class "
          "runs live, in replay, in tests and in the benchmark."),
@@ -460,7 +460,7 @@ NOTES = {
          "<code>clear</code> empties the vector but keeps its memory. If the exchange refused, one "
          "<code>REJECTED</code> line; otherwise every event in order."),
     ],
-    "include/ob/log.h": [
+    "include/orderbook/log.h": [
         ("enum class LogLevel", "};", "Ordered levels",
          "Enumerators count up from zero, so <code>Debug &lt; Info &lt; Warning &lt; Error</code>, and levels can be "
          "compared."),

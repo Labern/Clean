@@ -152,21 +152,21 @@
 <div class="term-out">orderbook/
 ├── reference/            <i>the finished code: open this in one VS Code window</i>
 │   ├── CMakeLists.txt
-│   ├── include/ob/       <i>13 headers</i>
+│   ├── include/orderbook/       <i>13 headers</i>
 │   ├── src/              <i>10 source files</i>
 │   ├── tests/            <i>the tests, written to be read</i>
 │   └── bench/
 ├── mine/                 <i>yours: you make it, and everything in it</i>
-│   ├── include/ob/
+│   ├── include/orderbook/
 │   └── src/
 ├── check.py              <i>checks mine/ against the reference tests</i>
 ├── guide/   drills/   attacks/   platform/</div>
 <div class="term-out"><b>$ cd orderbook</b>
 <b>$ code reference</b>                      <i>window one: the finished code</i>
-<b>$ mkdir -p mine/include/ob mine/src</b>   <i>your folder, and the two folders inside it</i>
+<b>$ mkdir -p mine/include/orderbook mine/src</b>   <i>your folder, and the two folders inside it</i>
 <b>$ code mine</b>                           <i>window two: yours</i></div>
-<p>Your folder has the same shape as the reference: headers in <code>include/ob/</code>, source files in <code>src/</code>, the same file names. You make every folder and every file. The checker never writes inside it.</p>
-<p>So that VS Code understands your code as you type (finds <code>ob/order.h</code>, uses C++23, lays the code out on save), make one settings file in your folder, <code>mine/.vscode/settings.json</code>:</p>
+<p>Your folder has the same shape as the reference: headers in <code>include/orderbook/</code>, source files in <code>src/</code>, the same file names. You make every folder and every file. The checker never writes inside it.</p>
+<p>So that VS Code understands your code as you type (finds <code>orderbook/order.h</code>, uses C++23, lays the code out on save), make one settings file in your folder, <code>mine/.vscode/settings.json</code>:</p>
 <pre class="json">{
     "C_Cpp.default.cppStandard": "c++23",
     "C_Cpp.default.includePath": ["${workspaceFolder}/include"],
@@ -196,7 +196,7 @@
   · order_book.h     three containers and their jobs
   · order_book.cpp     matching</i>
 
-Next: write mine/include/ob/command.h</div>
+Next: write mine/include/orderbook/command.h</div>
 <p>When a test fails it shows the first failure, with what your code produced beside what was expected. <code>python3 check.py -v</code> also prints every compiler command it runs. <code>python3 check.py reference</code> checks the finished code, if you want to see what done looks like.</p>
 
 <h3>After session 3</h3>
@@ -265,15 +265,15 @@ Next: write mine/include/ob/command.h</div>
   <tr><td><code>-std=c++23</code></td><td>Which version of the language. We need 23 for <code>std::expected</code>.</td></tr>
   <tr><td><code>-Wall -Wextra</code></td><td>Switch on the warnings: code that is legal but probably a mistake.</td></tr>
   <tr><td><code>-Werror</code></td><td>Treat every warning as an error. The build fails until it is fixed.</td></tr>
-  <tr><td><code>-Iinclude</code></td><td>Where to look for headers. It is why the code can say <code>#include "ob/order.h"</code>.</td></tr>
+  <tr><td><code>-Iinclude</code></td><td>Where to look for headers. It is why the code can say <code>#include "orderbook/order.h"</code>.</td></tr>
   <tr><td><code>-c</code></td><td>Compile only; do not link. Without it the compiler would try to make a whole program from one file.</td></tr>
   <tr><td><code>-o …</code></td><td>Where to write the output.</td></tr>
 </table>
 <p>Look at what is inside the object file:</p>
 <div class="term-out"><b>$ nm by-hand/price_level.o | c++filt</b>
-0000000000000000 T ob::PriceLevel::push_back(ob::Order&amp;)
-0000000000000060 T ob::PriceLevel::remove(ob::Order&amp;)
-00000000000000d0 T ob::PriceLevel::fill(ob::Order&amp;, unsigned int)
+0000000000000000 T orderbook::PriceLevel::push_back(orderbook::Order&amp;)
+0000000000000060 T orderbook::PriceLevel::remove(orderbook::Order&amp;)
+00000000000000d0 T orderbook::PriceLevel::fill(orderbook::Order&amp;, unsigned int)
                  U ___assert_rtn</div>
 <p><b>T</b> means "defined here": the three functions you will write. <b>U</b> means "used here, defined somewhere else". Note the function names carry their parameter types: that is how two functions with the same name and different parameters can exist.</p>
 <p>Now the other nine source files, the same way:</p>
@@ -283,8 +283,8 @@ Next: write mine/include/ob/command.h</div>
 <p>Try to link <code>main.o</code> on its own, and read the error:</p>
 <div class="term-out"><b>$ clang++ by-hand/main.o -o by-hand/orderbook</b>
 Undefined symbols for architecture arm64:
-  "ob::Engine::handle(std::string_view, std::string&amp;)", referenced from: …
-  "ob::Journal::flush()", referenced from: …
+  "orderbook::Engine::handle(std::string_view, std::string&amp;)", referenced from: …
+  "orderbook::Journal::flush()", referenced from: …
 ld: symbol(s) not found</div>
 <p><code>main.cpp</code> calls <code>Engine::handle</code>. The header told the compiler such a function exists, so compiling succeeded. The linker cannot find its machine code, because <code>engine.o</code> is not on the command line. Give it everything:</p>
 <div class="term-out"><b>$ clang++ by-hand/*.o -o by-hand/orderbook</b>
@@ -303,35 +303,35 @@ BOOK PEN LAST - VOLUME 0 BIDS 10.00x10 ASKS
 <h3>What we link, and why</h3>
 <table>
   <tr><th>Target</th><th>Made from</th><th>Why it is separate</th></tr>
-  <tr><td><b>libob.a</b></td><td>The nine object files that are not <code>main</code></td><td>A <b>static library</b>: object files bundled into one archive. The engine as a reusable piece.</td></tr>
-  <tr><td><b>orderbook</b></td><td><code>main.o</code> + <code>libob.a</code></td><td>The program. Only this has a <code>main</code>.</td></tr>
-  <tr><td><b>ob_tests</b></td><td>The test files + <code>libob.a</code> + Catch2</td><td>A different program with a different <code>main</code> (Catch2 supplies it) that calls the same engine code.</td></tr>
-  <tr><td><b>ob_bench</b></td><td><code>bench.o</code> + <code>libob.a</code></td><td>A third program, for timing.</td></tr>
+  <tr><td><b>liborderbook_engine.a</b></td><td>The nine object files that are not <code>main</code></td><td>A <b>static library</b>: object files bundled into one archive. The engine as a reusable piece.</td></tr>
+  <tr><td><b>orderbook</b></td><td><code>main.o</code> + <code>liborderbook_engine.a</code></td><td>The program. Only this has a <code>main</code>.</td></tr>
+  <tr><td><b>orderbook_tests</b></td><td>The test files + <code>liborderbook_engine.a</code> + Catch2</td><td>A different program with a different <code>main</code> (Catch2 supplies it) that calls the same engine code.</td></tr>
+  <tr><td><b>orderbook_bench</b></td><td><code>bench.o</code> + <code>liborderbook_engine.a</code></td><td>A third program, for timing.</td></tr>
 </table>
 <p>A program can have only one <code>main</code>. That is the whole reason the engine is a library: three programs need the same code, and each brings its own <code>main</code>. You can make the archive by hand too:</p>
-<div class="term-out"><b>$ ar rcs by-hand/libob.a by-hand/{price_level,order_book,balance,account,exchange,protocol,journal,engine,log}.o</b>
-<b>$ clang++ by-hand/main.o by-hand/libob.a -o by-hand/orderbook</b></div>
+<div class="term-out"><b>$ ar rcs by-hand/liborderbook_engine.a by-hand/{price_level,order_book,balance,account,exchange,protocol,journal,engine,log}.o</b>
+<b>$ clang++ by-hand/main.o by-hand/liborderbook_engine.a -o by-hand/orderbook</b></div>
 
 <h3>The same thing, written down once: CMake</h3>
 <p><code>CMakeLists.txt</code> describes those targets. CMake turns the description into the commands you just typed, and Ninja runs only the ones that are out of date.</p>
 <p>Still inside <code>reference</code>:</p>
 <div class="term-out"><b>$ cmake -S . -B build -G Ninja</b>      <i>read CMakeLists.txt, write the build into build/</i>
 <b>$ cmake --build build</b>               <i>compile and link whatever has changed</i>
-<b>$ build/ob_tests</b>                    <i>run the tests</i>
+<b>$ build/orderbook_tests</b>                    <i>run the tests</i>
 All tests passed (117476 assertions in 78 test cases)
-<b>$ build/ob_bench</b>                    <i>time it</i></div>
+<b>$ build/orderbook_bench</b>                    <i>time it</i></div>
 {{code reference/CMakeLists.txt}}
 <p>Read it once with these in mind:</p>
 <ul>
-  <li><code>add_library(ob STATIC …)</code> is <code>libob.a</code>. <code>target_include_directories(ob PUBLIC …)</code> is the <code>-I</code> flag, and <code>PUBLIC</code> means anything that links <code>ob</code> gets the flag too.</li>
-  <li><code>ob_warnings</code> is a library with no code in it, only flags. Linking a target to it is how the target gets the warnings.</li>
-  <li><code>OB_ENGINE_DIR</code> chooses which engine to build. When your 23 files are done, from the <code>orderbook</code> folder: <code>cmake -S reference -B mine/build -G Ninja -DOB_ENGINE_DIR=../mine</code>. Same build file, same tests, your code.</li>
-  <li><code>OB_SANITIZE</code> builds with two checkers that watch the running program for memory misuse and for arithmetic the language does not define. Slow, and worth running before you call anything finished.</li>
+  <li><code>add_library(ob STATIC …)</code> is <code>liborderbook_engine.a</code>. <code>target_include_directories(ob PUBLIC …)</code> is the <code>-I</code> flag, and <code>PUBLIC</code> means anything that links <code>ob</code> gets the flag too.</li>
+  <li><code>orderbook_warnings</code> is a library with no code in it, only flags. Linking a target to it is how the target gets the warnings.</li>
+  <li><code>ORDERBOOK_ENGINE_DIR</code> chooses which engine to build. When your 23 files are done, from the <code>orderbook</code> folder: <code>cmake -S reference -B mine/build -G Ninja -DORDERBOOK_ENGINE_DIR=../mine</code>. Same build file, same tests, your code.</li>
+  <li><code>ORDERBOOK_SANITIZE</code> builds with two checkers that watch the running program for memory misuse and for arithmetic the language does not define. Slow, and worth running before you call anything finished.</li>
 </ul>
 
 <h3>Layout is not a decision</h3>
 <p><code>.clang-format</code> holds the layout rules: braces on their own lines, four spaces, lines up to 100 characters. Run <code>clang-format -i src/price_level.cpp</code> and the file is laid out. The checker tells you when a file differs. With the settings file above, VS Code does it every time you save.</p>
-<p><b>In VS Code:</b> with the CMake Tools extension, the <code>reference</code> window reads <code>CMakeLists.txt</code> and offers <code>orderbook</code>, <code>ob_tests</code> and <code>ob_bench</code> to build and run from the status bar. It is doing exactly what you did by hand.</p>
+<p><b>In VS Code:</b> with the CMake Tools extension, the <code>reference</code> window reads <code>CMakeLists.txt</code> and offers <code>orderbook</code>, <code>orderbook_tests</code> and <code>orderbook_bench</code> to build and run from the status bar. It is doing exactly what you did by hand.</p>
 </section>
 
 <section id="design"><h2>How it is put together</h2>
@@ -485,7 +485,7 @@ TRADE PEN 10.10 50 2 3 2 1 BUY</div>
 </section>
 
 <section id="speed"><h2>Speed</h2>
-<p class="lede">Measured, not claimed. <code>reference/build/ob_bench</code> prints these numbers on your machine.</p>
+<p class="lede">Measured, not claimed. <code>reference/build/orderbook_bench</code> prints these numbers on your machine.</p>
 <table>
   <tr><th>What was timed</th><th class="num">Per second</th><th class="num">Each</th></tr>
   <tr><td>The exchange called directly: check, reserve, match, settle, cancel</td><td class="num"><b>9.5 million</b></td><td class="num">about 105 nanoseconds</td></tr>
@@ -550,7 +550,7 @@ TRADE PEN 10.10 50 2 3 2 1 BUY</div>
 <p class="lede">Once the engine is yours, each of these adds one real thing and teaches one real part of C++.</p>
 <div class="cols">
   <div class="card key"><span class="n">SESSION 4</span><h4>Harden it</h4><p>The five weaknesses in the attack report. Teaches: defensive design, writing the failing test first, limits.</p></div>
-  <div class="card"><span class="n">SPEED</span><h4>An order pool</h4><p>Replace per-order allocation with one block of orders and a free list. Teaches: memory, placement, object lifetime, why allocation is slow. Measure before and after with <code>ob_bench</code>.</p></div>
+  <div class="card"><span class="n">SPEED</span><h4>An order pool</h4><p>Replace per-order allocation with one block of orders and a free list. Teaches: memory, placement, object lifetime, why allocation is slow. Measure before and after with <code>orderbook_bench</code>.</p></div>
   <div class="card"><span class="n">SPEED</span><h4>A flat price ladder</h4><p>Replace <code>std::map</code> with an array indexed by price. Teaches: cache behaviour, class templates (make the book take its level container as a template parameter and compare both).</p></div>
   <div class="card"><span class="n">THREADS</span><h4>A journal thread</h4><p>Move journal writes to a second thread with a queue between. Teaches: <code>std::thread</code>, <code>std::mutex</code>, condition variables, then a lock-free queue, and exactly why the engine itself stays single-threaded.</p></div>
   <div class="card"><span class="n">TYPES</span><h4>Strong types</h4><p>Make <code>Price</code> and <code>Quantity</code> distinct types so adding one to the other does not compile. Teaches: operator overloading, class templates, the cost of safety.</p></div>
@@ -595,7 +595,7 @@ TRADE PEN 10.10 50 2 3 2 1 BUY</div>
 <p class="lede">When your 23 files pass, your engine is the exchange. Everything else is built around it and does not change it.</p>
 <h3>The web page</h3>
 <p>Already built and waiting in <code>platform/</code>: a gateway that runs the engine as a child process and talks to it over the same lines of text, a PostgreSQL database written to after the fact, and a trading page with a simple view and a full one. Point it at your build:</p>
-<div class="term-out"><b>$ cmake -S reference -B mine/build -G Ninja -DOB_ENGINE_DIR=../mine</b>
+<div class="term-out"><b>$ cmake -S reference -B mine/build -G Ninja -DORDERBOOK_ENGINE_DIR=../mine</b>
 <b>$ cmake --build mine/build</b>
 <b>$ python3 platform/gateway.py --engine mine/build/orderbook --history 6</b></div>
 <p>The six weeks of history it shows are not drawn in. They are real trades from your engine, made by simulated traders following four real episodes:</p>

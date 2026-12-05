@@ -7,3 +7,4 @@ by-hand/
 platform/data/
 __pycache__/
 node_modules/
+sanitycheck/

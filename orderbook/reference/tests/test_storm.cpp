@@ -4,15 +4,15 @@
 // after every single one. The audit must never fail: no money or shares created or
 // destroyed, every reserved pound and share backed by a resting order, no crossed book.
 
-#include "ob/exchange.h"
+#include "orderbook/exchange.h"
 #include "support.h"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <random>
 
-using namespace ob;
-using namespace ob::test;
+using namespace orderbook;
+using namespace orderbook::test;
 
 namespace
 {

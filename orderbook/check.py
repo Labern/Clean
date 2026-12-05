@@ -6,22 +6,30 @@
     python3 check.py again        checks a folder called again/ (the rebuild from memory)
     python3 check.py -v           also prints every compiler command it runs
 
-Your folder has the same shape as reference/: include/ob/ for headers, src/ for
+Your folder has the same shape as reference/: include/orderbook/ for headers, src/ for
 source files, the same file names. You make the folders and the files; this script
 never writes inside your folder. For each file, in order, it:
 
   1. compiles it on its own, with every warning switched on and treated as an error;
   2. once enough files exist to test something, builds the reference tests against
      YOUR code and runs them;
-  3. at the end, links the program and drives it from the command line.
+  3. once main.cpp is there, links the program and drives it from the command line.
+
+Beside the C++ there is one more file, and you write it too: the build file,
+CMakeLists.txt. You start it in Session 0 and add a line to it with each source
+file. The checker reads it on every run and says when it has fallen out of step
+with your files. When everything else is done, it builds the whole project with
+your build file and runs the tests that build makes.
 
 It stops at the first file that is missing or broken and tells you what to do next.
-Nothing here uses CMake: the commands are the same ones Session 0 has you type by
-hand, so with -v you can read exactly what is being compiled and linked.
+The C++ is checked without CMake: the commands are the same ones Session 0 has you
+type by hand, so with -v you can read exactly what is being compiled and linked.
+CMake is only run on your build file, and it works in .check/, outside your folder.
 """
 
 from __future__ import annotations
 
+import json
 import os
 import platform
 import re
@@ -45,35 +53,37 @@ FLAGS = ["-std=c++23", "-O1", "-g", *WARNINGS, f"-I{WORK / 'include'}", f"-I{TES
 # The order to write the files in. Each one needs only the files above it.
 # (file, what to say about it, tests that can run once it compiles: {test: sources it links})
 STEPS = [
+    ("Session 0 · the build file", None, None),
+    ("CMakeLists.txt", "the build, written down: it grows with every source file", "build"),
     ("Session 1 · the order book", None, None),
-    ("include/ob/types.h", "the vocabulary: every integer type and enum", None),
-    ("include/ob/order.h", "one resting order, 56 bytes", None),
-    ("include/ob/price_level.h", "the queue at one price", None),
+    ("include/orderbook/types.h", "the vocabulary: every integer type and enum", None),
+    ("include/orderbook/order.h", "one resting order, 56 bytes", None),
+    ("include/orderbook/price_level.h", "the queue at one price", None),
     ("src/price_level.cpp", "the linked list", {"price_level": ["price_level"]}),
-    ("include/ob/command.h", "what the outside world can ask", None),
-    ("include/ob/event.h", "what the exchange reports back", None),
-    ("include/ob/order_book.h", "three containers and their jobs", None),
+    ("include/orderbook/command.h", "what the outside world can ask", None),
+    ("include/orderbook/event.h", "what the exchange reports back", None),
+    ("include/orderbook/order_book.h", "three containers and their jobs", None),
     ("src/order_book.cpp", "matching", {"order_book": ["price_level", "order_book"]}),
     ("Session 2 · accounts and risk", None, None),
-    ("include/ob/balance.h", "available and reserved", None),
+    ("include/orderbook/balance.h", "available and reserved", None),
     ("src/balance.cpp", "the four ways money moves", {"balance": ["balance"]}),
-    ("include/ob/account.h", "cash and holdings", None),
+    ("include/orderbook/account.h", "cash and holdings", None),
     ("src/account.cpp", "a holding on demand", {"account": ["balance", "account"]}),
-    ("include/ob/exchange.h", "check, reserve, settle", None),
+    ("include/orderbook/exchange.h", "validate, reserve, settle", None),
     ("src/exchange.cpp", "the rules about money",
      {"exchange": ["price_level", "order_book", "balance", "account", "exchange"],
       "storm": ["price_level", "order_book", "balance", "account", "exchange"]}),
     ("Session 3 · the command line", None, None),
-    ("include/ob/protocol.h", "the wire format", None),
+    ("include/orderbook/protocol.h", "the wire format", None),
     ("src/protocol.cpp", "text to commands, events to text",
      {"protocol": ["price_level", "order_book", "balance", "account", "exchange", "protocol"]}),
-    ("include/ob/journal.h", "the exchange's memory", None),
+    ("include/orderbook/journal.h", "the exchange's memory", None),
     ("src/journal.cpp", "append, flush, fail loudly", None),
-    ("include/ob/engine.h", "text in, text out", None),
+    ("include/orderbook/engine.h", "text in, text out", None),
     ("src/engine.cpp", "parse, journal, apply",
      {"engine": ["price_level", "order_book", "balance", "account", "exchange", "protocol", "journal", "engine"],
       "replay": ["price_level", "order_book", "balance", "account", "exchange", "protocol", "journal", "engine"]}),
-    ("include/ob/log.h", "one line to standard error", None),
+    ("include/orderbook/log.h", "one line to standard error", None),
     ("src/log.cpp", "levels and a timestamp", None),
     ("src/main.cpp", "options, signals, the read loop", "program"),
 ]
@@ -112,7 +122,7 @@ def stale(target: Path, *sources: Path) -> bool:
     """Rebuild if the target is older than its source or than any of your headers."""
     if not target.exists():
         return True
-    headers = list((WORK / "include" / "ob").glob("*.h")) + [TESTS / "support.h", Path(__file__)]
+    headers = list((WORK / "include" / "orderbook").glob("*.h")) + [TESTS / "support.h", Path(__file__)]
     return any(s.stat().st_mtime > target.stat().st_mtime for s in [*sources, *headers] if s.exists())
 
 
@@ -128,7 +138,7 @@ def compile_file(file: Path) -> str | None:
         # A header is checked by compiling a file that includes it and nothing else:
         # it must stand on its own, without relying on what some other file included.
         probe = OUT / (file.stem + "_alone.cpp")
-        probe.write_text(f'#include "ob/{file.name}"\n')
+        probe.write_text(f'#include "orderbook/{file.name}"\n')
         marker = OUT / (file.name + ".ok")
         if not stale(marker, file):
             return None
@@ -232,13 +242,106 @@ def check_program() -> tuple[int, int, str]:
     return passed, 4, "\n      ".join(problems)
 
 
+def check_build(written: list[str], tests: list[str], finished: bool) -> tuple[int, int, str]:
+    """Reads YOUR CMakeLists.txt the way CMake does and checks it is in step with the
+    files you have finished: `written` are your source files so far, `tests` the test
+    files that can run against them. Once every file is done, it also builds the whole
+    project and runs the tests that build makes. CMake works in .check/, so nothing is
+    written inside your folder."""
+    total = 6 if finished else 5
+    if not shutil.which("cmake") or not shutil.which("ninja"):
+        return 0, total, "CMake and Ninja are not installed: brew install cmake ninja"
+
+    marker = OUT / "build.ok"
+    state = repr((written, tests, finished))
+    sources = [WORK / "CMakeLists.txt", *(WORK / "src").glob("*.cpp"), *(WORK / "tests").glob("*"),
+               *(WORK / "bench").glob("*")]
+    if not stale(marker, *sources) and marker.read_text() == state:
+        return total, total, ""
+
+    def configure(folder: Path, *options: str) -> subprocess.CompletedProcess:
+        return run(["cmake", "-S", WORK, "-B", folder, "-G", "Ninja", "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON", *options])
+
+    def commands(folder: Path) -> dict[Path, str]:
+        """The compiler command CMake wrote for each file your build compiles."""
+        listing = folder / "compile_commands.json"
+        entries = json.loads(listing.read_text()) if listing.exists() else []
+        return {Path(entry["file"]).resolve(): entry.get("command") or " ".join(entry.get("arguments", []))
+                for entry in entries}
+
+    build = OUT / "cmake"
+    configured = configure(build)
+    if configured.returncode != 0:
+        hint = ""
+        if "Cannot find source file" in configured.stderr and not (WORK / "tests").is_dir():
+            hint = (f"\n      {WORK.name}/ has no tests/ or bench/ yet. Copy them in:"
+                    f"  cp -R reference/tests reference/bench {WORK.name}/")
+        return 0, total, "CMake could not read your build file:\n" + first_errors(configured.stderr) + hint
+    passed, problems = 1, []
+    compiled = commands(build)
+    engine = [command for file, command in compiled.items() if file.parent == (WORK / "src").resolve()]
+
+    unlisted = [file for file in written if (WORK / file).resolve() not in compiled]
+    if not unlisted:
+        passed += 1
+    else:
+        problems.append("it does not compile " + ", ".join(unlisted) + " yet: add "
+                        + ("it" if len(unlisted) == 1 else "them") + " to the build file")
+
+    untested = [file for file in tests if (WORK / file).resolve() not in compiled]
+    if not untested:
+        passed += 1
+    else:
+        problems.append("these tests can run now, and the build file does not list them: " + ", ".join(untested))
+
+    unwarned = [flag for flag in WARNINGS if any(flag not in command.split() for command in engine)]
+    standard = all(("-std=c++23" in command or "-std=c++2b" in command) for command in engine)
+    if not unwarned and standard:
+        passed += 1
+    elif unwarned:
+        problems.append("your source files should be compiled with every warning, as errors; missing: " + " ".join(unwarned))
+    else:
+        problems.append("your source files should be compiled as C++23 with compiler extensions off (-std=c++23)")
+
+    checked = OUT / "cmake-sanitize"
+    sanitized = configure(checked, "-DCMAKE_BUILD_TYPE=Debug", "-DORDERBOOK_SANITIZE=ON")
+    watched = [command for file, command in commands(checked).items() if file.parent == (WORK / "src").resolve()]
+    if sanitized.returncode == 0 and "ORDERBOOK_SANITIZE" not in sanitized.stderr and \
+            all("-fsanitize=address,undefined" in command for command in watched):
+        passed += 1
+    else:
+        problems.append("-DORDERBOOK_SANITIZE=ON should add -fsanitize=address,undefined to every compile")
+
+    if finished and not problems:
+        built = run(["cmake", "--build", build])
+        absent = [name for name in ("orderbook", "orderbook_tests", "orderbook_bench") if not (build / name).exists()]
+        if built.returncode != 0:
+            problems.append("the build stopped:\n" + first_errors(built.stdout + built.stderr))
+        elif absent:
+            problems.append("the build should make three programs, and did not make: " + ", ".join(absent))
+        else:
+            try:
+                tested = run([build / "orderbook_tests"], timeout=300).stdout
+            except subprocess.TimeoutExpired:
+                tested = ""
+            if re.search(r"All tests passed \(\d+ assertions? in \d+ test cases?\)", tested):
+                passed += 1
+            else:
+                problems.append("the tests your build made do not all pass: run "
+                                + str((build / "orderbook_tests").relative_to(ROOT)))
+
+    if passed == total:
+        marker.write_text(state)
+    return passed, total, "\n      ".join(problems)
+
+
 def lines_in(file: Path) -> int:
     return sum(1 for _ in file.open())
 
 
 def main() -> int:
     work = WORK.relative_to(ROOT)
-    for folder in (WORK, WORK / "include" / "ob", WORK / "src"):
+    for folder in (WORK, WORK / "include" / "orderbook", WORK / "src"):
         if not folder.is_dir():
             print(f"There is no {folder.relative_to(ROOT)}/ yet. Make it:\n\n    mkdir -p {folder.relative_to(ROOT)}\n")
             return 1
@@ -248,12 +351,17 @@ def main() -> int:
 
     rows, stopped, next_file = [], None, None
     files_done = tests_passed = tests_total = 0
+    build_row, written, runnable = None, [], []
     for file, about, tests in STEPS:
         if about is None:
             rows.append(("heading", file, ""))
             continue
         path = WORK / file
         name = Path(file).name
+        if tests == "build":
+            build_row = len(rows)        # judged last, against the files that are finished
+            rows.append(("todo", name, about))
+            continue
         if stopped:
             rows.append(("todo", name, about))
             continue
@@ -288,6 +396,26 @@ def main() -> int:
         else:
             files_done += 1
             rows.append(("ok", name, note))
+            if path.suffix == ".cpp":
+                written.append(file)
+            if isinstance(tests, dict):
+                runnable += [f"tests/test_{test}.cpp" for test in tests]
+
+    # The build file, judged against what is finished so far.
+    build_file, build_problem = WORK / "CMakeLists.txt", ""
+    if not build_file.exists():
+        rows[build_row] = ("next", build_file.name, "the build, written down: start it in Session 0")
+        build_problem = "missing"
+    else:
+        passed, total, failed = check_build(written, runnable, finished=not stopped)
+        tests_passed, tests_total = tests_passed + passed, tests_total + total
+        note = f"{passed} of {total} build checks pass · {lines_in(build_file)} lines"
+        if failed:
+            rows[build_row] = ("bad", build_file.name, note + "\n      " + failed)
+            build_problem = "failing"
+        else:
+            files_done += 1
+            rows[build_row] = ("ok", build_file.name, note)
 
     total_files = sum(1 for _, about, _ in STEPS if about is not None)
     bar = "▰" * files_done + "▱" * (total_files - files_done)
@@ -306,13 +434,20 @@ def main() -> int:
             print(DIM(f"  · {name:18} {text}"))
 
     print()
-    if not stopped:
-        print(OK("All of it works.") + " Build it with CMake, and it is the exchange the web page runs:")
-        print(f"  cmake -S reference -B {work}/build -G Ninja -DOB_ENGINE_DIR=../{work} && cmake --build {work}/build")
+    build_path = f"{work}/CMakeLists.txt"
+    if not stopped and not build_problem:
+        print(OK("All of it works.") + " Build it with your own build file, and it is the exchange the web page runs:")
+        print(f"  cmake -S {work} -B {work}/build -G Ninja && cmake --build {work}/build")
         return 0
-    where = f"{WORK.relative_to(ROOT)}/{next_file}"
-    print({"missing": f"Next: write {where}", "broken": f"Fix {where} so it compiles, then run this again.",
-           "failing": f"{where} compiles but does not behave yet. Read the first failure above."}[stopped])
+    if build_problem == "missing":
+        print(f"Next: write {build_path}. Session 0 of the guide starts it with you.")
+        return 1
+    if build_problem:
+        print(f"Bring {build_path} into step with your files: see the line marked ✗ above.")
+    if stopped:
+        where = f"{work}/{next_file}"
+        print({"missing": f"Next: write {where}", "broken": f"Fix {where} so it compiles, then run this again.",
+               "failing": f"{where} compiles but does not behave yet. Read the first failure above."}[stopped])
     return 1
 
 

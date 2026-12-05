@@ -1,8 +1,10 @@
-#include "ob/price_level.h"
+// A source file includes its own header first. If the header forgot to include
+// something it needs, this is where the compiler says so.
+#include "orderbook/price_level.h"
 
 #include <cassert>
 
-namespace ob
+namespace orderbook
 {
 
 void PriceLevel::push_back(Order& order) noexcept
@@ -65,4 +67,4 @@ void PriceLevel::fill(Order& order, Quantity quantity) noexcept
     volume_ -= quantity;
 }
 
-} // namespace ob
+} // namespace orderbook

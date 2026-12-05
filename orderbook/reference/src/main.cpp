@@ -1,6 +1,6 @@
-#include "ob/engine.h"
-#include "ob/journal.h"
-#include "ob/log.h"
+#include "orderbook/engine.h"
+#include "orderbook/journal.h"
+#include "orderbook/log.h"
 
 #include <csignal>
 #include <cstdlib>
@@ -86,16 +86,17 @@ extern "C" void stop_reading(int /*signal*/)
 
 void run(const Options& options)
 {
-    ob::Engine engine;
-    std::optional<ob::Journal> journal;
+    orderbook::Engine engine;
+    std::optional<orderbook::Journal> journal;
 
     if (!options.journal.empty())
     {
         if (std::ifstream saved{options.journal})
         {
             const std::size_t count = engine.replay(saved);
-            ob::log(ob::LogLevel::Info,
-                    std::format("replayed {} commands from {}", count, options.journal.string()));
+            orderbook::write_log(
+                orderbook::LogLevel::Info,
+                std::format("replayed {} commands from {}", count, options.journal.string()));
         }
         journal.emplace(options.journal);
         engine.attach(*journal);
@@ -133,8 +134,8 @@ void run(const Options& options)
         journal->flush();
     }
     std::cout << out << std::flush;
-    ob::log(ob::LogLevel::Info,
-            std::format("input closed after {} commands; shut down cleanly", handled));
+    orderbook::write_log(orderbook::LogLevel::Info,
+                         std::format("input closed after {} commands; shut down cleanly", handled));
 }
 
 } // namespace
@@ -154,7 +155,7 @@ int main(int argc, char** argv)
         }
         if (options.quiet)
         {
-            ob::set_log_level(ob::LogLevel::Warning);
+            orderbook::set_log_level(orderbook::LogLevel::Warning);
         }
 
         // We never mix C stdio with iostreams, so let iostreams buffer on their own.
@@ -166,7 +167,7 @@ int main(int argc, char** argv)
     }
     catch (const std::exception& error)
     {
-        ob::log(ob::LogLevel::Error, error.what());
+        orderbook::write_log(orderbook::LogLevel::Error, error.what());
         return EXIT_FAILURE;
     }
 }

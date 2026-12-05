@@ -1,8 +1,9 @@
+// Once per source file, however many headers include this one. See types.h.
 #pragma once
 
-#include "ob/types.h"
+#include "orderbook/types.h"
 
-namespace ob
+namespace orderbook
 {
 
 /// How much of one asset an account holds, split in two:
@@ -41,4 +42,4 @@ private:
     Amount reserved_ = 0;
 };
 
-} // namespace ob
+} // namespace orderbook

@@ -1,9 +1,9 @@
-#include "ob/exchange.h"
+#include "orderbook/exchange.h"
 
 #include <algorithm>
 #include <utility>
 
-namespace ob
+namespace orderbook
 {
 
 namespace
@@ -29,7 +29,7 @@ std::expected<SymbolId, RejectReason> Exchange::add_symbol(std::string name, Pri
     }
     if (symbols_.size() >= invalid_symbol)
     {
-        return std::unexpected(RejectReason::UnknownSymbol);
+        return std::unexpected(RejectReason::TooManySymbols);
     }
 
     const auto id = static_cast<SymbolId>(symbols_.size());
@@ -61,7 +61,7 @@ std::expected<void, RejectReason> Exchange::deposit(const Deposit& deposit)
     return {};
 }
 
-std::expected<void, RejectReason> Exchange::check(const NewOrder& order) const
+std::expected<void, RejectReason> Exchange::validate(const NewOrder& order) const
 {
     if (order.symbol >= symbols_.size())
     {
@@ -101,9 +101,9 @@ std::expected<OrderStatus, RejectReason> Exchange::submit(const NewOrder& order,
     }
     last_order_id_ = order.id;
 
-    if (const auto checked = check(order); !checked)
+    if (const auto valid = validate(order); !valid)
     {
-        return std::unexpected(checked.error());
+        return std::unexpected(valid.error());
     }
 
     OrderBook& book = symbols_[order.symbol].book;
@@ -222,4 +222,4 @@ const Account* Exchange::account(AccountId id) const
     return found != accounts_.end() ? &found->second : nullptr;
 }
 
-} // namespace ob
+} // namespace orderbook

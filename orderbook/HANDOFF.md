@@ -24,7 +24,7 @@ A stock exchange in C++23 that I (Labern) am writing by hand as a course. In ord
 | `orderbook/guide/OrderBook-Guide-Short.pdf` | The short guide, 31 pages: the lessons without the listings. |
 | `orderbook/guide/OrderBook-Guide.pdf` | The full guide, 144 pages, every listing and note. |
 | `orderbook/drills/index.html` | 20 short drills to read and type. |
-| `orderbook/reference/` | The finished C++, a complete project: `CMakeLists.txt`, `include/ob/`, `src/`, `tests/`, `bench/`. Open in one VS Code window. |
+| `orderbook/reference/` | The finished C++, a complete project: `CMakeLists.txt`, `include/orderbook/`, `src/`, `tests/`, `bench/`. Open in one VS Code window. |
 | `orderbook/mine/` | My version: a folder I make from scratch, same shape, open in a second VS Code window. Not committed. |
 | `orderbook/check.py` | Checks my version, file by file. |
 | `orderbook/attacks/` | Scripts that try to break the engine and the gateway. |
@@ -37,12 +37,12 @@ xcode-select --install
 brew install cmake ninja catch2 clang-format
 cd orderbook
 cmake -S reference -B reference/build -G Ninja && cmake --build reference/build
-reference/build/ob_tests      # 78 tests
-reference/build/ob_bench      # speed
+reference/build/orderbook_tests      # 78 tests
+reference/build/orderbook_bench      # speed
 reference/build/orderbook     # type commands; Ctrl-D to stop
 
 code reference                        # VS Code window one: the finished code
-mkdir -p mine/include/ob mine/src
+mkdir -p mine/include/orderbook mine/src
 code mine                             # VS Code window two: mine, from scratch
 ```
 
@@ -52,7 +52,7 @@ Order: **code, then the command line, then the web page.**
 
 1. Read the guide's market section (bid, ask, spread, depth, volume, maker, taker).
 2. Session 0: build the reference by hand with `clang++`, one command at a time.
-3. Write 23 files in this order, in my own folder (`mine/include/ob/` for `.h`, `mine/src/` for `.cpp`):
+3. Write 23 files in this order, in my own folder (`mine/include/orderbook/` for `.h`, `mine/src/` for `.cpp`):
    - **Session 1, the order book:** `types.h`, `order.h`, `price_level.h`, `price_level.cpp`, `command.h`, `event.h`, `order_book.h`, `order_book.cpp`
    - **Session 2, accounts and risk:** `balance.h`, `balance.cpp`, `account.h`, `account.cpp`, `exchange.h`, `exchange.cpp`
    - **Session 3, the command line:** `protocol.h`, `protocol.cpp`, `journal.h`, `journal.cpp`, `engine.h`, `engine.cpp`, `log.h`, `log.cpp`, `main.cpp`
@@ -76,7 +76,7 @@ Order: **code, then the command line, then the web page.**
 
 ### The engine in one page
 
-- Four layers, each knowing only the ones below: `PriceLevel` (queue at one price, a hand-written doubly linked list through the orders) → `OrderBook` (one stock: `std::map` of levels per side, `std::unordered_map` owning the orders) → `Exchange` (all books, all accounts; check, reserve, settle) → `Engine` (text in, text out, journal).
+- Four layers, each knowing only the ones below: `PriceLevel` (queue at one price, a hand-written doubly linked list through the orders) → `OrderBook` (one stock: `std::map` of levels per side, `std::unordered_map` owning the orders) → `Exchange` (all books, all accounts; validate, reserve, settle) → `Engine` (text in, text out, journal).
 - Money is pounds sterling. People read and write pounds everywhere, the command line included (`BUY 1 1 PEN 100 10.05`);
   inside, the engine holds whole pence in `std::int64_t` (1005). One `Currency` constant names GBP and its two decimals,
   so another currency starts with one change. `protocol.cpp` is the only place pounds and pence meet. Quantity is `std::uint32_t`. `Order` is 56 bytes.
@@ -114,7 +114,7 @@ One real bug was found and fixed with my permission: repeated huge deposits over
 It runs, and uses whatever engine binary it is pointed at, so my own build becomes the real backend:
 
 ```
-cmake -S reference -B mine/build -G Ninja -DOB_ENGINE_DIR=../mine && cmake --build mine/build
+cmake -S reference -B mine/build -G Ninja -DORDERBOOK_ENGINE_DIR=../mine && cmake --build mine/build
 pip install -r platform/requirements.txt
 python3 platform/gateway.py --engine mine/build/orderbook --history 6 --database postgresql://localhost/orderbook
 ```

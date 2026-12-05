@@ -30,7 +30,7 @@ build on. His knowledge of C++ comes before everything else here.
 ## Commands
 
 ```
-cmake -S reference -B reference/build -G Ninja && cmake --build reference/build && reference/build/ob_tests   # 78
+cmake -S reference -B reference/build -G Ninja && cmake --build reference/build && reference/build/orderbook_tests   # 78
 python3 check.py reference       # the progress checker, run against the finished code: 23 of 23
 python3 attacks/attack_engine.py reference/build/orderbook
 python3 guide/build.py && node guide/pdf.js && node guide/pdf.js --short    # guide, drills page, both PDFs
@@ -41,8 +41,8 @@ counts from the source, and fails if a walkthrough note no longer matches the co
 
 ## Layout
 
-- `reference/include/ob`, `reference/src`: 23 files in three sessions; the order is in `check.py` and
-  `guide/steps.py`. `reference/CMakeLists.txt` builds it, or his folder with `-DOB_ENGINE_DIR=../mine`.
+- `reference/include/orderbook`, `reference/src`: 23 files in three sessions; the order is in `check.py` and
+  `guide/steps.py`. `reference/CMakeLists.txt` builds it, or his folder with `-DORDERBOOK_ENGINE_DIR=../mine`.
 - `reference/tests`: Catch2, one file per checkpoint. `support.h` has the audit.
 - `guide/`: `content.html` and `language.html` (text), `steps.py` (per-file notes), `notes.py` (walkthrough
   anchors), `shell.html` and `drills-shell.html` (page and script), `highlight.py`, `build.py`, `pdf.js`.

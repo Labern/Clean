@@ -1,14 +1,14 @@
 // How fast is it? A million orders through the exchange, timed one by one.
 //
-//   ./build/ob_bench            a million orders
-//   ./build/ob_bench 5000000    five million
+//   ./build/orderbook_bench            a million orders
+//   ./build/orderbook_bench 5000000    five million
 //
 // The flow is two-sided around a slowly drifting price, with cancels mixed in at
 // about the rate real markets see: most orders never trade.
 
-#include "ob/engine.h"
-#include "ob/exchange.h"
-#include "ob/protocol.h"
+#include "orderbook/engine.h"
+#include "orderbook/exchange.h"
+#include "orderbook/protocol.h"
 
 #include <algorithm>
 #include <charconv>
@@ -24,11 +24,11 @@ namespace
 
 using Clock = std::chrono::steady_clock;
 
-constexpr ob::AccountId accounts = 100;
+constexpr orderbook::AccountId accounts = 100;
 
 struct Step
 {
-    ob::NewOrder order;
+    orderbook::NewOrder order;
     bool cancel;
 };
 
@@ -38,40 +38,40 @@ std::vector<Step> make_flow(std::size_t count)
     std::vector<Step> flow;
     flow.reserve(count);
 
-    ob::Price mid = 10'000;
+    orderbook::Price mid = 10'000;
     for (std::size_t i = 0; i < count; ++i)
     {
         if (random() % 64 == 0)
         {
-            mid += static_cast<ob::Price>(random() % 3) - 1; // drift by -1, 0 or +1
+            mid += static_cast<orderbook::Price>(random() % 3) - 1; // drift by -1, 0 or +1
         }
 
-        ob::NewOrder order{};
+        orderbook::NewOrder order{};
         order.id = i + 1;
-        order.account = static_cast<ob::AccountId>(random() % accounts + 1);
+        order.account = static_cast<orderbook::AccountId>(random() % accounts + 1);
         order.symbol = 0;
-        order.side = random() % 2 == 0 ? ob::Side::Buy : ob::Side::Sell;
-        order.quantity = static_cast<ob::Quantity>(random() % 100 + 1);
-        order.type = ob::OrderType::Limit;
-        order.time_in_force = ob::TimeInForce::GoodTillCancel;
+        order.side = random() % 2 == 0 ? orderbook::Side::Buy : orderbook::Side::Sell;
+        order.quantity = static_cast<orderbook::Quantity>(random() % 100 + 1);
+        order.type = orderbook::OrderType::Limit;
+        order.time_in_force = orderbook::TimeInForce::GoodTillCancel;
 
         // Most orders join the book a few pence away from the middle; a few cross it.
-        const auto distance = static_cast<ob::Price>(random() % 20) - 2;
-        order.price = order.side == ob::Side::Buy ? mid - distance : mid + distance;
+        const auto distance = static_cast<orderbook::Price>(random() % 20) - 2;
+        order.price = order.side == orderbook::Side::Buy ? mid - distance : mid + distance;
 
         flow.push_back(Step{order, random() % 10 < 7}); // 70% are cancelled later
     }
     return flow;
 }
 
-ob::Exchange funded_exchange()
+orderbook::Exchange funded_exchange()
 {
-    ob::Exchange exchange;
+    orderbook::Exchange exchange;
     (void)exchange.add_symbol("PEN", 1);
-    for (ob::AccountId id = 1; id <= accounts; ++id)
+    for (orderbook::AccountId id = 1; id <= accounts; ++id)
     {
-        (void)exchange.deposit(ob::Deposit{id, std::nullopt, 1'000'000'000'000'000});
-        (void)exchange.deposit(ob::Deposit{id, ob::SymbolId{0}, 1'000'000'000'000});
+        (void)exchange.deposit(orderbook::Deposit{id, std::nullopt, 1'000'000'000'000'000});
+        (void)exchange.deposit(orderbook::Deposit{id, orderbook::SymbolId{0}, 1'000'000'000'000});
     }
     return exchange;
 }
@@ -97,8 +97,8 @@ int main(int argc, char** argv)
 
     // 1. The exchange called directly: checks, reservation, matching, settlement.
     {
-        ob::Exchange exchange = funded_exchange();
-        std::vector<ob::Event> events;
+        orderbook::Exchange exchange = funded_exchange();
+        std::vector<orderbook::Event> events;
         std::vector<std::uint32_t> latency;
         latency.reserve(count);
         std::size_t operations = 0;
@@ -119,7 +119,7 @@ int main(int argc, char** argv)
             if (step.cancel)
             {
                 events.clear();
-                (void)exchange.cancel(ob::CancelOrder{step.order.id, step.order.account, 0},
+                (void)exchange.cancel(orderbook::CancelOrder{step.order.id, step.order.account, 0},
                                       events);
                 ++operations;
             }
@@ -147,10 +147,10 @@ int main(int argc, char** argv)
         lines.reserve(count * 2);
         for (const Step& step : flow)
         {
-            const ob::NewOrder& o = step.order;
-            lines.push_back(std::string{o.side == ob::Side::Buy ? "BUY " : "SELL "} +
+            const orderbook::NewOrder& o = step.order;
+            lines.push_back(std::string{o.side == orderbook::Side::Buy ? "BUY " : "SELL "} +
                             std::to_string(o.id) + ' ' + std::to_string(o.account) + " PEN " +
-                            std::to_string(o.quantity) + ' ' + ob::format_money(o.price));
+                            std::to_string(o.quantity) + ' ' + orderbook::format_money(o.price));
             if (step.cancel)
             {
                 lines.push_back("CANCEL " + std::to_string(o.id) + ' ' + std::to_string(o.account) +
@@ -158,10 +158,10 @@ int main(int argc, char** argv)
             }
         }
 
-        ob::Engine engine;
+        orderbook::Engine engine;
         std::string out;
         engine.handle("SYMBOL PEN 0.01", out);
-        for (ob::AccountId id = 1; id <= accounts; ++id)
+        for (orderbook::AccountId id = 1; id <= accounts; ++id)
         {
             engine.handle("DEPOSIT " + std::to_string(id) + " GBP 10000000000000.00", out);
             engine.handle("DEPOSIT " + std::to_string(id) + " PEN 1000000000000", out);

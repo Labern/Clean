@@ -1,10 +1,11 @@
+// Once per source file, however many headers include this one. See types.h.
 #pragma once
 
 #include <filesystem>
 #include <fstream>
 #include <string_view>
 
-namespace ob
+namespace orderbook
 {
 
 /// The exchange's memory: an append-only file of every command that changed its state.
@@ -41,4 +42,4 @@ private:
     std::ofstream file_;
 };
 
-} // namespace ob
+} // namespace orderbook

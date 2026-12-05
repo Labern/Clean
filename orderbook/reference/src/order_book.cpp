@@ -1,9 +1,9 @@
-#include "ob/order_book.h"
+#include "orderbook/order_book.h"
 
 #include <algorithm>
 #include <cassert>
 
-namespace ob
+namespace orderbook
 {
 
 namespace
@@ -191,4 +191,4 @@ Money OrderBook::cost_to_buy(Quantity quantity) const
     return cost;
 }
 
-} // namespace ob
+} // namespace orderbook

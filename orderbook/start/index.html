@@ -178,9 +178,9 @@ footer{margin-top:110px;padding-top:18px;border-top:1px solid var(--line);font-s
     <li><h4>Open two VS Code windows</h4><p>The finished code on the left, your empty folder on the right.</p>
 <div class="term"><button class="copy">Copy</button><span class="k">cd</span> ~/Clean/orderbook
 <span class="k">code</span> reference                        <span class="c"># window one: finished</span>
-<span class="k">mkdir</span> <span class="f">-p</span> mine/include/ob mine/src
+<span class="k">mkdir</span> <span class="f">-p</span> mine/include/orderbook mine/src
 <span class="k">code</span> mine                             <span class="c"># window two: yours</span></div></li>
-    <li><h4>Write the 23 files, in order</h4><p>Start with <code>mine/include/ob/types.h</code>. After each file, run the checker: it compiles your file with every warning on, runs the finished code's tests against yours, and names the next file.</p>
+    <li><h4>Write the 23 files, in order</h4><p>Start with <code>mine/include/orderbook/types.h</code>. After each file, run the checker: it compiles your file with every warning on, runs the finished code's tests against yours, and names the next file.</p>
 <div class="term"><button class="copy">Copy</button><span class="k">python3</span> check.py</div></li>
     <li><h4>Send me each file</h4><p>With your comments and questions. I check it against the reference and explain the design: the choice, the alternatives, what each costs.</p></li>
     <li><h4>Then rebuild it from memory</h4><p>Exam mode in the guide hides every listing. Write it again in <code>again/</code> and run <code>python3 check.py again</code>.</p></li>
@@ -202,7 +202,7 @@ footer{margin-top:110px;padding-top:18px;border-top:1px solid var(--line);font-s
 <span class="k">python3</span> platform/gateway.py <span class="f">--history</span> 6
 
 <span class="c"># later, on your own engine:</span>
-<span class="k">cmake</span> <span class="f">-S</span> reference <span class="f">-B</span> mine/build <span class="f">-G</span> Ninja <span class="f">-DOB_ENGINE_DIR</span>=../mine
+<span class="k">cmake</span> <span class="f">-S</span> reference <span class="f">-B</span> mine/build <span class="f">-G</span> Ninja <span class="f">-DORDERBOOK_ENGINE_DIR</span>=../mine
 <span class="k">cmake</span> <span class="f">--build</span> mine/build
 <span class="k">python3</span> platform/gateway.py <span class="f">--engine</span> mine/build/orderbook <span class="f">--history</span> 6</div>
   </div>

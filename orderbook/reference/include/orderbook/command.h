@@ -1,13 +1,14 @@
+// Once per source file, however many headers include this one. See types.h.
 #pragma once
 
-#include "ob/types.h"
+#include "orderbook/types.h"
 
 #include <cstddef>
 #include <optional>
 #include <string>
 #include <variant>
 
-namespace ob
+namespace orderbook
 {
 
 /// Everything the outside world can ask of the exchange. A command is plain data: it
@@ -58,4 +59,4 @@ struct QueryAccount
 
 using Command = std::variant<AddSymbol, Deposit, NewOrder, CancelOrder, QueryBook, QueryAccount>;
 
-} // namespace ob
+} // namespace orderbook

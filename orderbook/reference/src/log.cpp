@@ -1,10 +1,10 @@
-#include "ob/log.h"
+#include "orderbook/log.h"
 
 #include <array>
 #include <ctime>
 #include <iostream>
 
-namespace ob
+namespace orderbook
 {
 
 namespace
@@ -31,7 +31,7 @@ void set_log_level(LogLevel level) noexcept
     threshold = level;
 }
 
-void log(LogLevel level, std::string_view message)
+void write_log(LogLevel level, std::string_view message)
 {
     if (level < threshold)
     {
@@ -45,4 +45,4 @@ void log(LogLevel level, std::string_view message)
     std::cerr << stamp.data() << " [" << name(level) << "] " << message << '\n';
 }
 
-} // namespace ob
+} // namespace orderbook

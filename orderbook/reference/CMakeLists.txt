@@ -12,44 +12,41 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
-option(OB_SANITIZE "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+option(ORDERBOOK_SANITIZE "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 
 # Every warning is an error. A warning that is allowed to stay teaches everyone to
 # stop reading warnings.
-add_library(ob_warnings INTERFACE)
-target_compile_options(ob_warnings INTERFACE
+add_library(orderbook_warnings INTERFACE)
+target_compile_options(orderbook_warnings INTERFACE
   -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow
   -Wnon-virtual-dtor -Wold-style-cast -Wcast-align -Woverloaded-virtual -Werror)
 
-if(OB_SANITIZE)
-  target_compile_options(ob_warnings INTERFACE -fsanitize=address,undefined -fno-omit-frame-pointer)
-  target_link_options(ob_warnings INTERFACE -fsanitize=address,undefined)
+if(ORDERBOOK_SANITIZE)
+  target_compile_options(orderbook_warnings INTERFACE
+    -fsanitize=address,undefined -fno-omit-frame-pointer)
+  target_link_options(orderbook_warnings INTERFACE -fsanitize=address,undefined)
 endif()
-
-# Which engine to build: this one, or your own, with the same tests either way.
-#   cmake -S reference -B mine/build -G Ninja -DOB_ENGINE_DIR=../mine
-set(OB_ENGINE_DIR . CACHE PATH "Folder that holds include/ob and src, relative to this one")
 
 # The engine as a library, so the program, the tests and the benchmark all link the
 # same code.
-add_library(ob STATIC
-  ${OB_ENGINE_DIR}/src/price_level.cpp
-  ${OB_ENGINE_DIR}/src/order_book.cpp
-  ${OB_ENGINE_DIR}/src/balance.cpp
-  ${OB_ENGINE_DIR}/src/account.cpp
-  ${OB_ENGINE_DIR}/src/exchange.cpp
-  ${OB_ENGINE_DIR}/src/protocol.cpp
-  ${OB_ENGINE_DIR}/src/journal.cpp
-  ${OB_ENGINE_DIR}/src/engine.cpp
-  ${OB_ENGINE_DIR}/src/log.cpp)
-target_include_directories(ob PUBLIC ${OB_ENGINE_DIR}/include)
-target_link_libraries(ob PRIVATE ob_warnings)
+add_library(orderbook_engine STATIC
+  src/price_level.cpp
+  src/order_book.cpp
+  src/balance.cpp
+  src/account.cpp
+  src/exchange.cpp
+  src/protocol.cpp
+  src/journal.cpp
+  src/engine.cpp
+  src/log.cpp)
+target_include_directories(orderbook_engine PUBLIC include)
+target_link_libraries(orderbook_engine PRIVATE orderbook_warnings)
 
-add_executable(orderbook ${OB_ENGINE_DIR}/src/main.cpp)
-target_link_libraries(orderbook PRIVATE ob ob_warnings)
+add_executable(orderbook src/main.cpp)
+target_link_libraries(orderbook PRIVATE orderbook_engine orderbook_warnings)
 
-add_executable(ob_bench bench/bench.cpp)
-target_link_libraries(ob_bench PRIVATE ob ob_warnings)
+add_executable(orderbook_bench bench/bench.cpp)
+target_link_libraries(orderbook_bench PRIVATE orderbook_engine orderbook_warnings)
 
 # Tests: Catch2 version 3. Use an installed copy if there is one (brew install
 # catch2); otherwise download it.
@@ -64,7 +61,7 @@ if(BUILD_TESTING)
     FetchContent_MakeAvailable(Catch2)
   endif()
 
-  add_executable(ob_tests
+  add_executable(orderbook_tests
     tests/test_price_level.cpp
     tests/test_order_book.cpp
     tests/test_balance.cpp
@@ -74,6 +71,7 @@ if(BUILD_TESTING)
     tests/test_protocol.cpp
     tests/test_engine.cpp
     tests/test_replay.cpp)
-  target_link_libraries(ob_tests PRIVATE ob ob_warnings Catch2::Catch2WithMain)
-  add_test(NAME ob_tests COMMAND ob_tests)
+  target_link_libraries(orderbook_tests PRIVATE
+    orderbook_engine orderbook_warnings Catch2::Catch2WithMain)
+  add_test(NAME orderbook_tests COMMAND orderbook_tests)
 endif()

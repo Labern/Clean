@@ -2,15 +2,15 @@
 
 // Small helpers that let a test say what it means in one line.
 
-#include "ob/command.h"
-#include "ob/event.h"
-#include "ob/exchange.h"
-#include "ob/types.h"
+#include "orderbook/command.h"
+#include "orderbook/event.h"
+#include "orderbook/exchange.h"
+#include "orderbook/types.h"
 
 #include <map>
 #include <vector>
 
-namespace ob::test
+namespace orderbook::test
 {
 
 inline NewOrder limit(OrderId id, AccountId account, Side side, Quantity quantity, Price price,
@@ -120,4 +120,4 @@ inline Audit audit(const Exchange& exchange)
     return result;
 }
 
-} // namespace ob::test
+} // namespace orderbook::test

@@ -4,7 +4,7 @@ Each attack feeds the engine hostile input and checks two things: that the proce
 survives (or stops cleanly with a message), and that the books still balance.
 Run against a sanitizer build to catch memory errors and integer overflow:
 
-    cmake -S reference -B reference/build-asan -DCMAKE_BUILD_TYPE=Debug -DOB_SANITIZE=ON
+    cmake -S reference -B reference/build-asan -DCMAKE_BUILD_TYPE=Debug -DORDERBOOK_SANITIZE=ON
     cmake --build reference/build-asan
     python3 attacks/attack_engine.py reference/build-asan/orderbook
 """

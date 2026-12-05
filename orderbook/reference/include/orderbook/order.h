@@ -1,10 +1,11 @@
+// Once per source file, however many headers include this one. See types.h.
 #pragma once
 
-#include "ob/types.h"
+#include "orderbook/types.h"
 
 #include <type_traits>
 
-namespace ob
+namespace orderbook
 {
 
 class PriceLevel;
@@ -38,4 +39,4 @@ struct Order
 static_assert(sizeof(Order) == 56, "Order has grown; check the member order");
 static_assert(std::is_trivially_copyable_v<Order>);
 
-} // namespace ob
+} // namespace orderbook

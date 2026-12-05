@@ -1,15 +1,16 @@
+// Once per source file, however many headers include this one. See types.h.
 #pragma once
 
-#include "ob/command.h"
-#include "ob/event.h"
-#include "ob/exchange.h"
-#include "ob/types.h"
+#include "orderbook/command.h"
+#include "orderbook/event.h"
+#include "orderbook/exchange.h"
+#include "orderbook/types.h"
 
 #include <expected>
 #include <string>
 #include <string_view>
 
-namespace ob
+namespace orderbook
 {
 
 /// The wire format: one command per line in, one event per line out, plain text.
@@ -60,4 +61,4 @@ void format_account(AccountId id, const Account& account, const Exchange& exchan
 [[nodiscard]] std::string_view to_string(RejectReason reason) noexcept;
 [[nodiscard]] std::string_view to_string(ParseError error) noexcept;
 
-} // namespace ob
+} // namespace orderbook

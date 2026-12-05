@@ -1,10 +1,11 @@
+// Once per source file, however many headers include this one. See types.h.
 #pragma once
 
-#include "ob/command.h"
-#include "ob/event.h"
-#include "ob/order.h"
-#include "ob/price_level.h"
-#include "ob/types.h"
+#include "orderbook/command.h"
+#include "orderbook/event.h"
+#include "orderbook/order.h"
+#include "orderbook/price_level.h"
+#include "orderbook/types.h"
 
 #include <functional>
 #include <map>
@@ -12,7 +13,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace ob
+namespace orderbook
 {
 
 /// The order book for one stock: every resting order, and the rules for matching.
@@ -94,4 +95,4 @@ private:
     SymbolId symbol_;
 };
 
-} // namespace ob
+} // namespace orderbook

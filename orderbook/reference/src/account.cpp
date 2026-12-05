@@ -1,6 +1,6 @@
-#include "ob/account.h"
+#include "orderbook/account.h"
 
-namespace ob
+namespace orderbook
 {
 
 Balance& Account::holding(SymbolId symbol)
@@ -12,4 +12,4 @@ Balance& Account::holding(SymbolId symbol)
     return holdings_[symbol];
 }
 
-} // namespace ob
+} // namespace orderbook

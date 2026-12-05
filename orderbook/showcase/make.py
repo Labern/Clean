@@ -40,10 +40,9 @@ def run(command: list, **options) -> subprocess.CompletedProcess:
 
 
 def build(engine: Path, folder: Path, sanitize: bool) -> Path:
-    """Builds the engine in `engine` with the reference's CMake file. Returns the build folder."""
-    flags = ["-DCMAKE_BUILD_TYPE=Debug", "-DOB_SANITIZE=ON"] if sanitize else ["-DCMAKE_BUILD_TYPE=Release"]
-    configure = run(["cmake", "-S", ROOT / "reference", "-B", folder, "-G", "Ninja",
-                     f"-DOB_ENGINE_DIR={engine.resolve()}", *flags])
+    """Builds the engine in `engine` with its own build file. Returns the build folder."""
+    flags = ["-DCMAKE_BUILD_TYPE=Debug", "-DORDERBOOK_SANITIZE=ON"] if sanitize else ["-DCMAKE_BUILD_TYPE=Release"]
+    configure = run(["cmake", "-S", engine, "-B", folder, "-G", "Ninja", *flags])
     if configure.returncode != 0:
         sys.exit("cmake could not configure the build:\n" + configure.stderr[-2000:])
     made = run(["cmake", "--build", folder])
@@ -53,7 +52,7 @@ def build(engine: Path, folder: Path, sanitize: bool) -> Path:
 
 
 def code_lines(engine: Path) -> tuple[int, int]:
-    files = sorted((engine / "include" / "ob").glob("*.h")) + sorted((engine / "src").glob("*.cpp"))
+    files = sorted((engine / "include" / "orderbook").glob("*.h")) + sorted((engine / "src").glob("*.cpp"))
     code = sum(1 for f in files for line in f.read_text().splitlines()
                if line.strip() and not line.strip().startswith("//"))
     return len(files), code
@@ -67,8 +66,8 @@ def measure(engine: Path, work: Path) -> dict:
     checked = run([sys.executable, ROOT / "check.py", engine.relative_to(ROOT)], cwd=ROOT)
     found = re.search(r"(\d+) of (\d+) files", checked.stdout)
     data["files_passing"] = int(found.group(1)) if found else 0
-    if data["files_passing"] != 23:
-        sys.exit(f"check.py says {data['files_passing']} of 23 files pass. Finish those first.\n{checked.stdout[-1500:]}")
+    if data["files_passing"] != 24:
+        sys.exit(f"check.py says {data['files_passing']} of 24 files pass. Finish those first.\n{checked.stdout[-1500:]}")
 
     say("building with warnings as errors")
     release = build(engine, work / "release", sanitize=False)
@@ -79,7 +78,7 @@ def measure(engine: Path, work: Path) -> dict:
     data["compiler"] = ("Apple Clang " if "Apple" in version else "Clang " if "clang" in version else "GCC ") + major
 
     say("running the tests")
-    tests = run([release / "ob_tests"])
+    tests = run([release / "orderbook_tests"])
     passed = re.search(r"All tests passed \(([\d,]+) assertions? in (\d+) test cases?\)", tests.stdout)
     data["tests_pass"] = bool(passed)
     data["assertions"] = int(passed.group(1).replace(",", "")) if passed else 0
@@ -87,11 +86,11 @@ def measure(engine: Path, work: Path) -> dict:
 
     say("running the tests again under the memory and arithmetic checkers")
     checked_build = build(engine, work / "sanitize", sanitize=True)
-    sanitized = run([checked_build / "ob_tests"])
+    sanitized = run([checked_build / "orderbook_tests"])
     data["sanitizers_clean"] = sanitized.returncode == 0 and "runtime error" not in sanitized.stderr
 
     say("timing it")
-    bench = run([release / "ob_bench"]).stdout
+    bench = run([release / "orderbook_bench"]).stdout
     ops = re.search(r"exchange \(in process\)\s+(\d+) operations\s+[\d.]+ s\s+([\d.]+) million/s", bench)
     median = re.search(r"median (\d+) ns", bench)
     data["ops_millions"] = f"{float(ops.group(2)):.1f}" if ops else "?"
@@ -174,7 +173,7 @@ def main() -> None:
         again = ROOT / "again"
         if again.is_dir():
             rebuilt = run([sys.executable, ROOT / "check.py", "again"], cwd=ROOT).stdout
-            data["rebuilt"] = "23 of 23 files" in rebuilt
+            data["rebuilt"] = "24 of 24 files" in rebuilt
         data["demo_seconds"] = min(24, max(12, round(record_demo(data["engine_binary"], work / "demo.mp4")) - 10))
         data["demo_start"] = 22
         (HERE / "last-measurement.json").write_text(json.dumps(data, indent=2))

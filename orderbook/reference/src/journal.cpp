@@ -1,8 +1,8 @@
-#include "ob/journal.h"
+#include "orderbook/journal.h"
 
 #include <stdexcept>
 
-namespace ob
+namespace orderbook
 {
 
 Journal::Journal(const std::filesystem::path& path)
@@ -32,4 +32,4 @@ void Journal::flush()
     }
 }
 
-} // namespace ob
+} // namespace orderbook

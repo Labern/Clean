@@ -329,7 +329,7 @@ class Gateway:
             self.store.log_event(self.clock(), "IN", line)
 
     def submit_order(self, account: int, symbol: str, side: str, quantity: int,
-                     price: int | None, ioc: bool = False) -> int:
+                     price: int | None, immediate_or_cancel: bool = False) -> int:
         """The one way in for every order: the web page and the simulator both call
         this. The checks here are about shape; the engine does the real ones."""
         market = self.markets.get(symbol)
@@ -354,7 +354,8 @@ class Gateway:
 
         priced = "MARKET" if price is None else to_wire(price)
         self.sent_at.append((order_id, time.perf_counter()))
-        self.send(f"{side} {order_id} {account} {symbol} {quantity} {priced}{' IOC' if ioc and price is not None else ''}")
+        keyword = " IOC" if immediate_or_cancel and price is not None else ""
+        self.send(f"{side} {order_id} {account} {symbol} {quantity} {priced}{keyword}")
         return order_id
 
     def cancel_order(self, order_id: int, account: int) -> None:
@@ -593,7 +594,7 @@ class Gateway:
                 price = message.get("price")
                 order_id = self.submit_order(int(message["account"]), str(message["symbol"]),
                                              str(message["side"]), message["quantity"], price,
-                                             bool(message.get("ioc")))
+                                             bool(message.get("immediate_or_cancel")))
                 await socket.send_text(json.dumps({"type": "sent", "id": order_id}))
             elif kind == "cancel":
                 self.cancel_order(int(message["id"]), int(message["account"]))

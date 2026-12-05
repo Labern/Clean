@@ -1,10 +1,11 @@
+// Once per source file, however many headers include this one. See types.h.
 #pragma once
 
-#include "ob/account.h"
-#include "ob/command.h"
-#include "ob/event.h"
-#include "ob/order_book.h"
-#include "ob/types.h"
+#include "orderbook/account.h"
+#include "orderbook/command.h"
+#include "orderbook/event.h"
+#include "orderbook/order_book.h"
+#include "orderbook/types.h"
 
 #include <expected>
 #include <optional>
@@ -13,7 +14,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace ob
+namespace orderbook
 {
 
 /// One listed stock: its name, its tick size, and its order book.
@@ -30,10 +31,12 @@ struct Symbol
 ///
 /// An order goes through three stages here:
 ///
-///   1. check    is the order well formed, and can the account pay for it?
-///   2. reserve  move the most it could cost from `available` to `reserved`
-///   3. settle   after the book has matched it, move money and shares for each
-///               trade and hand back whatever was reserved but not needed
+///   1. validate  is the order well formed: a real stock, a real account, a
+///                quantity and a price inside the limits and on the tick?
+///   2. reserve   move the most it could cost from `available` to `reserved`;
+///                an account that cannot cover it is refused here
+///   3. settle    after the book has matched it, move money and shares for each
+///                trade and hand back whatever was reserved but not needed
 ///
 /// Errors are values, not exceptions. A rejected order is ordinary business, it
 /// happens thousands of times a day, and the caller must deal with it: so each
@@ -72,7 +75,7 @@ public:
     }
 
 private:
-    [[nodiscard]] std::expected<void, RejectReason> check(const NewOrder& order) const;
+    [[nodiscard]] std::expected<void, RejectReason> validate(const NewOrder& order) const;
 
     /// Moves money and shares for one trade. Returns how much of the taker's
     /// reservation the trade used up.
@@ -84,4 +87,4 @@ private:
     OrderId last_order_id_ = 0;
 };
 
-} // namespace ob
+} // namespace orderbook

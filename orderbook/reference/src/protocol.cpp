@@ -1,4 +1,4 @@
-#include "ob/protocol.h"
+#include "orderbook/protocol.h"
 
 #include <array>
 #include <charconv>
@@ -7,7 +7,7 @@
 #include <optional>
 #include <system_error>
 
-namespace ob
+namespace orderbook
 {
 
 namespace
@@ -16,11 +16,12 @@ namespace
 constexpr std::size_t max_fields = 7;
 constexpr std::size_t default_depth = 10;
 
-/// A line cut into its fields. Each field is a string_view: a pointer and a length
-/// looking into the original line, so splitting copies and allocates nothing.
+/// A line cut into its fields: the words between the spaces. Each word is a
+/// string_view, a pointer and a length looking into the original line, so splitting
+/// copies and allocates nothing.
 struct Fields
 {
-    std::array<std::string_view, max_fields> field;
+    std::array<std::string_view, max_fields> word;
     std::size_t count = 0;
     bool too_many = false;
 };
@@ -39,7 +40,7 @@ Fields split(std::string_view line)
             break;
         }
         const std::size_t end = std::min(line.find_first_of(spaces, start), line.size());
-        fields.field[fields.count] = line.substr(start, end - start);
+        fields.word[fields.count] = line.substr(start, end - start);
         ++fields.count;
         start = line.find_first_not_of(spaces, end);
     }
@@ -105,30 +106,30 @@ SymbolId symbol_id(std::string_view name, const Exchange& exchange)
     return exchange.find_symbol(name).value_or(invalid_symbol);
 }
 
-std::expected<Command, ParseError> parse_symbol(const Fields& f)
+std::expected<Command, ParseError> parse_symbol(const Fields& fields)
 {
-    if (f.count != 3)
+    if (fields.count != 3)
     {
         return std::unexpected(ParseError::WrongFieldCount);
     }
-    const auto tick_size = parse_money(f.field[2]);
+    const auto tick_size = parse_money(fields.word[2]);
     if (!tick_size)
     {
         return std::unexpected(ParseError::BadNumber);
     }
-    return AddSymbol{std::string{f.field[1]}, *tick_size};
+    return AddSymbol{std::string{fields.word[1]}, *tick_size};
 }
 
-std::expected<Command, ParseError> parse_deposit(const Fields& f, const Exchange& exchange)
+std::expected<Command, ParseError> parse_deposit(const Fields& fields, const Exchange& exchange)
 {
-    if (f.count != 4)
+    if (fields.count != 4)
     {
         return std::unexpected(ParseError::WrongFieldCount);
     }
     // Cash is written as money (10000.00); shares are a plain whole number.
-    const bool cash = f.field[2] == currency.code;
-    const auto account = parse_number<AccountId>(f.field[1]);
-    const auto amount = cash ? parse_money(f.field[3]) : parse_number<Amount>(f.field[3]);
+    const bool cash = fields.word[2] == currency.code;
+    const auto account = parse_number<AccountId>(fields.word[1]);
+    const auto amount = cash ? parse_money(fields.word[3]) : parse_number<Amount>(fields.word[3]);
     if (!account || !amount)
     {
         return std::unexpected(ParseError::BadNumber);
@@ -137,20 +138,21 @@ std::expected<Command, ParseError> parse_deposit(const Fields& f, const Exchange
     Deposit deposit{*account, std::nullopt, *amount};
     if (!cash)
     {
-        deposit.symbol = symbol_id(f.field[2], exchange);
+        deposit.symbol = symbol_id(fields.word[2], exchange);
     }
     return deposit;
 }
 
-std::expected<Command, ParseError> parse_order(const Fields& f, Side side, const Exchange& exchange)
+std::expected<Command, ParseError> parse_order(const Fields& fields, Side side,
+                                               const Exchange& exchange)
 {
-    if (f.count != 6 && f.count != 7)
+    if (fields.count != 6 && fields.count != 7)
     {
         return std::unexpected(ParseError::WrongFieldCount);
     }
-    const auto id = parse_number<OrderId>(f.field[1]);
-    const auto account = parse_number<AccountId>(f.field[2]);
-    const auto quantity = parse_number<Quantity>(f.field[4]);
+    const auto id = parse_number<OrderId>(fields.word[1]);
+    const auto account = parse_number<AccountId>(fields.word[2]);
+    const auto quantity = parse_number<Quantity>(fields.word[4]);
     if (!id || !account || !quantity)
     {
         return std::unexpected(ParseError::BadNumber);
@@ -160,17 +162,17 @@ std::expected<Command, ParseError> parse_order(const Fields& f, Side side, const
     order.id = *id;
     order.account = *account;
     order.quantity = *quantity;
-    order.symbol = symbol_id(f.field[3], exchange);
+    order.symbol = symbol_id(fields.word[3], exchange);
     order.side = side;
 
-    if (f.field[5] == "MARKET")
+    if (fields.word[5] == "MARKET")
     {
         order.type = OrderType::Market;
         order.time_in_force = TimeInForce::ImmediateOrCancel;
     }
     else
     {
-        const auto price = parse_money(f.field[5]);
+        const auto price = parse_money(fields.word[5]);
         if (!price)
         {
             return std::unexpected(ParseError::BadNumber);
@@ -180,9 +182,9 @@ std::expected<Command, ParseError> parse_order(const Fields& f, Side side, const
         order.price = *price;
     }
 
-    if (f.count == 7)
+    if (fields.count == 7)
     {
-        if (f.field[6] != "IOC")
+        if (fields.word[6] != "IOC")
         {
             return std::unexpected(ParseError::BadKeyword);
         }
@@ -191,47 +193,47 @@ std::expected<Command, ParseError> parse_order(const Fields& f, Side side, const
     return order;
 }
 
-std::expected<Command, ParseError> parse_cancel(const Fields& f, const Exchange& exchange)
+std::expected<Command, ParseError> parse_cancel(const Fields& fields, const Exchange& exchange)
 {
-    if (f.count != 4)
+    if (fields.count != 4)
     {
         return std::unexpected(ParseError::WrongFieldCount);
     }
-    const auto id = parse_number<OrderId>(f.field[1]);
-    const auto account = parse_number<AccountId>(f.field[2]);
+    const auto id = parse_number<OrderId>(fields.word[1]);
+    const auto account = parse_number<AccountId>(fields.word[2]);
     if (!id || !account)
     {
         return std::unexpected(ParseError::BadNumber);
     }
-    return CancelOrder{*id, *account, symbol_id(f.field[3], exchange)};
+    return CancelOrder{*id, *account, symbol_id(fields.word[3], exchange)};
 }
 
-std::expected<Command, ParseError> parse_book(const Fields& f, const Exchange& exchange)
+std::expected<Command, ParseError> parse_book(const Fields& fields, const Exchange& exchange)
 {
-    if (f.count != 2 && f.count != 3)
+    if (fields.count != 2 && fields.count != 3)
     {
         return std::unexpected(ParseError::WrongFieldCount);
     }
     std::size_t depth = default_depth;
-    if (f.count == 3)
+    if (fields.count == 3)
     {
-        const auto wanted = parse_number<std::size_t>(f.field[2]);
+        const auto wanted = parse_number<std::size_t>(fields.word[2]);
         if (!wanted)
         {
             return std::unexpected(ParseError::BadNumber);
         }
         depth = *wanted;
     }
-    return QueryBook{symbol_id(f.field[1], exchange), depth};
+    return QueryBook{symbol_id(fields.word[1], exchange), depth};
 }
 
-std::expected<Command, ParseError> parse_account(const Fields& f)
+std::expected<Command, ParseError> parse_account(const Fields& fields)
 {
-    if (f.count != 2)
+    if (fields.count != 2)
     {
         return std::unexpected(ParseError::WrongFieldCount);
     }
-    const auto account = parse_number<AccountId>(f.field[1]);
+    const auto account = parse_number<AccountId>(fields.word[1]);
     if (!account)
     {
         return std::unexpected(ParseError::BadNumber);
@@ -275,9 +277,9 @@ void format(const OrderAccepted& accepted, const Exchange& exchange, std::string
     }
     else
     {
-        const bool ioc = order.time_in_force == TimeInForce::ImmediateOrCancel;
+        const bool immediate_or_cancel = order.time_in_force == TimeInForce::ImmediateOrCancel;
         std::format_to(std::back_inserter(out), "{}{}\n", format_money(order.price),
-                       ioc ? " IOC" : "");
+                       immediate_or_cancel ? " IOC" : "");
     }
 }
 
@@ -326,7 +328,7 @@ std::expected<Command, ParseError> parse_command(std::string_view line, const Ex
         return std::unexpected(ParseError::WrongFieldCount);
     }
 
-    const std::string_view verb = fields.field[0];
+    const std::string_view verb = fields.word[0];
     if (verb == "BUY")
     {
         return parse_order(fields, Side::Buy, exchange);
@@ -431,6 +433,7 @@ std::string_view to_string(RejectReason reason) noexcept
     case RejectReason::InsufficientShares: return "INSUFFICIENT_SHARES";
     case RejectReason::InvalidAmount: return "INVALID_AMOUNT";
     case RejectReason::DuplicateSymbol: return "DUPLICATE_SYMBOL";
+    case RejectReason::TooManySymbols: return "TOO_MANY_SYMBOLS";
     }
     return "?";
 }
@@ -448,4 +451,4 @@ std::string_view to_string(ParseError error) noexcept
     return "?";
 }
 
-} // namespace ob
+} // namespace orderbook

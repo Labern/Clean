@@ -1,13 +1,13 @@
-#include "ob/engine.h"
+#include "orderbook/engine.h"
 
-#include "ob/protocol.h"
+#include "orderbook/protocol.h"
 
 #include <cassert>
 #include <format>
 #include <iterator>
 #include <variant>
 
-namespace ob
+namespace orderbook
 {
 
 namespace
@@ -152,4 +152,4 @@ void Engine::format_events(std::string& out)
     }
 }
 
-} // namespace ob
+} // namespace orderbook

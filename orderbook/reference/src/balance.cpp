@@ -1,8 +1,8 @@
-#include "ob/balance.h"
+#include "orderbook/balance.h"
 
 #include <cassert>
 
-namespace ob
+namespace orderbook
 {
 
 // The asserts state what must already be true when each function is called. If one
@@ -40,4 +40,4 @@ void Balance::spend(Amount amount) noexcept
     reserved_ -= amount;
 }
 
-} // namespace ob
+} // namespace orderbook

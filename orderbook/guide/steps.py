@@ -17,7 +17,7 @@ SESSIONS = {
 
 STEPS = [
     # ---------------------------------------------------------------- session 1
-    dict(session=1, file="include/ob/types.h", title="The vocabulary",
+    dict(session=1, file="include/orderbook/types.h", title="The vocabulary",
          why="Start here because every other file uses these names. It is all declarations: no logic, nothing to get "
              "wrong except the choices. Each integer type is picked for a reason written beside it; read the reasons, "
              "because you will be asked for them.",
@@ -41,7 +41,7 @@ STEPS = [
          ],
          learn="type aliases, fixed-width integers, a small struct with a <code>constexpr</code> function, <code>enum class</code>, "
                "namespaces, <code>#pragma once</code>."),
-    dict(session=1, file="include/ob/order.h", title="One resting order, 56 bytes",
+    dict(session=1, file="include/orderbook/order.h", title="One resting order, 56 bytes",
          why="The smallest real thing in the system. An order in the book is a struct with its queue links built in. "
              "Write the members in this exact order and then look at the two <code>static_assert</code> lines: the "
              "compiler checks the size for you every time you build.",
@@ -57,7 +57,7 @@ STEPS = [
          ],
          learn="struct layout, alignment and padding, forward declarations, raw pointers that do not own, "
                "<code>static_assert</code>."),
-    dict(session=1, file="include/ob/price_level.h", title="The queue at one price",
+    dict(session=1, file="include/orderbook/price_level.h", title="The queue at one price",
          why="Your first class. It has a rule: <code>volume()</code> always equals the sum of what is left on its "
              "orders, and the orders are always in arrival order. The header says what the class promises; the next "
              "file keeps the promise.",
@@ -89,7 +89,7 @@ STEPS = [
          ],
          learn="pointers, <code>nullptr</code>, references, <code>assert</code>, defining member functions outside the class.",
          runs="6 tests in <code>test_price_level.cpp</code> should pass."),
-    dict(session=1, file="include/ob/command.h", title="What the outside world can ask",
+    dict(session=1, file="include/orderbook/command.h", title="What the outside world can ask",
          why="Six plain structs, one per thing a client can ask for, and a <code>std::variant</code> that can hold any "
              "one of them. You need <code>NewOrder</code> now for the book; the others wait for sessions 2 and 3.",
          choices=[
@@ -100,7 +100,7 @@ STEPS = [
              "alternative is a magic value, which every reader has to know about.",
          ],
          learn="aggregates, <code>std::variant</code>, <code>std::optional</code>, <code>std::string</code> as a member."),
-    dict(session=1, file="include/ob/event.h", title="What the exchange reports back",
+    dict(session=1, file="include/orderbook/event.h", title="What the exchange reports back",
          why="The mirror image of commands: three facts the exchange can state. A trade names both orders and both "
              "accounts, and says which side arrived second (the taker).",
          choices=[
@@ -109,7 +109,7 @@ STEPS = [
              "when and where to send them.",
          ],
          learn="more aggregates; reading a type from its members."),
-    dict(session=1, file="include/ob/order_book.h", title="Three containers and their jobs",
+    dict(session=1, file="include/orderbook/order_book.h", title="Three containers and their jobs",
          why="The heart of the design, stated before it is implemented. Read the comment at the top twice: it says why "
              "each container was chosen. Note the two type aliases, <code>Bids</code> and <code>Asks</code>: the same "
              "map with opposite sort orders, so that <code>begin()</code> is the best price on both sides.",
@@ -146,7 +146,7 @@ STEPS = [
                "the conditional operator, templates defined in a source file.",
          runs="19 tests in <code>test_order_book.cpp</code> should pass. Session 1 is done."),
     # ---------------------------------------------------------------- session 2
-    dict(session=2, file="include/ob/balance.h", title="Available and reserved",
+    dict(session=2, file="include/orderbook/balance.h", title="Available and reserved",
          why="Money comes in. A balance has two parts and four operations, and that is the whole of the exchange's "
              "accounting. Notice that there is no <code>set</code>: money can only move in the ways the class allows.",
          choices=[
@@ -161,7 +161,7 @@ STEPS = [
              "description of what reserved money means.",
          learn="asserts as documentation of what the caller must guarantee.",
          runs="6 tests in <code>test_balance.cpp</code> should pass."),
-    dict(session=2, file="include/ob/account.h", title="Cash and holdings",
+    dict(session=2, file="include/orderbook/account.h", title="Cash and holdings",
          why="An account is one cash balance and a vector of share balances, indexed by stock. Two versions of "
              "<code>cash()</code> appear: one for an account you may change, one for an account you may only read.",
          choices=[
@@ -174,7 +174,7 @@ STEPS = [
              "in the header about references: growing a vector can move every element in it.",
          learn="<code>resize</code>, and why a reference into a vector can go stale.",
          runs="2 tests in <code>test_account.cpp</code> should pass."),
-    dict(session=2, file="include/ob/exchange.h", title="Check, reserve, settle",
+    dict(session=2, file="include/orderbook/exchange.h", title="Check, reserve, settle",
          why="The class that owns everything: the list of stocks, each with its book, and the accounts. Every public "
              "function returns <code>std::expected</code>, which holds either the result or the reason for refusing. "
              "The comment explains why errors are values here and not exceptions.",
@@ -210,7 +210,7 @@ STEPS = [
          runs="25 tests in <code>test_exchange.cpp</code> and 4 storms in <code>test_storm.cpp</code> should pass. "
               "Session 2 is done."),
     # ---------------------------------------------------------------- session 3
-    dict(session=3, file="include/ob/protocol.h", title="The wire format",
+    dict(session=3, file="include/orderbook/protocol.h", title="The wire format",
          why="The boundary of the system. The comment lists every command a person can type. Five free functions, no "
              "class: there is no state to keep between calls, so there is nothing for a class to protect.",
          choices=[
@@ -241,7 +241,7 @@ STEPS = [
          learn="function templates, <code>std::array</code>, <code>std::from_chars</code>, <code>std::format_to</code>, "
                "<code>std::visit</code>, overloading.",
          runs="10 tests in <code>test_protocol.cpp</code> should pass, three of them on reading and writing pounds."),
-    dict(session=3, file="include/ob/journal.h", title="The exchange's memory",
+    dict(session=3, file="include/orderbook/journal.h", title="The exchange's memory",
          why="A class with one member and no destructor. Read the comment about the rule of zero: the file closes "
              "itself because <code>std::ofstream</code> knows how.",
          choices=[
@@ -254,7 +254,7 @@ STEPS = [
     dict(session=3, file="src/journal.cpp", title="Append, flush, fail loudly",
          why="Three tiny functions. Each checks the stream after using it and throws if it has failed.",
          learn="member initialiser lists, <code>std::ofstream</code>, <code>throw</code>, stream state."),
-    dict(session=3, file="include/ob/engine.h", title="Text in, text out",
+    dict(session=3, file="include/orderbook/engine.h", title="Text in, text out",
          why="The class that ties the session together: one public function takes a line and appends the answer. "
              "Six private <code>apply</code> overloads, one per command.",
          choices=[
@@ -276,7 +276,7 @@ STEPS = [
          ],
          learn="<code>std::visit</code> again, <code>std::holds_alternative</code>, <code>std::getline</code> on a stream.",
          runs="2 tests in <code>test_engine.cpp</code> and 4 in <code>test_replay.cpp</code> should pass."),
-    dict(session=3, file="include/ob/log.h", title="One line to standard error",
+    dict(session=3, file="include/orderbook/log.h", title="One line to standard error",
          why="Two functions. Logging goes to standard error so that standard output carries events and nothing else.",
          learn="separating the two output streams."),
     dict(session=3, file="src/log.cpp", title="Levels and a timestamp",

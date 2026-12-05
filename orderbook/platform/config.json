@@ -6,9 +6,8 @@
     {"name": "BIG", "tick": 5, "start": 5600}
   ],
   "accounts": [
-    {"id": 1,  "name": "You",     "kind": "human", "cash": 10000000,      "shares": 1000},
-    {"id": 2,  "name": "Alice",   "kind": "human", "cash": 10000000,      "shares": 1000},
-    {"id": 3,  "name": "Bob",     "kind": "human", "cash": 10000000,      "shares": 1000},
+    {"id": 1,  "name": "Lemon",   "kind": "human", "cash": 10000000,      "shares": 1000},
+    {"id": 2,  "name": "Sol",     "kind": "human", "cash": 10000000,      "shares": 1000},
     {"id": 11, "name": "Maker 1", "kind": "maker", "cash": 500000000000,  "shares": 20000000},
     {"id": 12, "name": "Maker 2", "kind": "maker", "cash": 500000000000,  "shares": 20000000},
     {"id": 13, "name": "Maker 3", "kind": "maker", "cash": 500000000000,  "shares": 20000000},

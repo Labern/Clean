@@ -1,7 +1,7 @@
 // Engine: the whole exchange as text in, text out. These are the lines a person
 // typing at the command line would see.
 
-#include "ob/engine.h"
+#include "orderbook/engine.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -9,7 +9,7 @@
 #include <string>
 #include <string_view>
 
-using namespace ob;
+using namespace orderbook;
 
 namespace
 {

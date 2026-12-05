@@ -2,13 +2,13 @@
 //
 // Account 1 and account 2 are two different traders throughout. Prices are pence.
 
-#include "ob/order_book.h"
+#include "orderbook/order_book.h"
 #include "support.h"
 
 #include <catch2/catch_test_macros.hpp>
 
-using namespace ob;
-using namespace ob::test;
+using namespace orderbook;
+using namespace orderbook::test;
 
 namespace
 {

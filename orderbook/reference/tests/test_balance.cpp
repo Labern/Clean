@@ -1,10 +1,10 @@
 // Balance: available and reserved, and the only ways to move between them.
 
-#include "ob/balance.h"
+#include "orderbook/balance.h"
 
 #include <catch2/catch_test_macros.hpp>
 
-using namespace ob;
+using namespace orderbook;
 
 TEST_CASE("a new balance holds nothing")
 {

@@ -1,11 +1,12 @@
+// Once per source file, however many headers include this one. See types.h.
 #pragma once
 
-#include "ob/balance.h"
-#include "ob/types.h"
+#include "orderbook/balance.h"
+#include "orderbook/types.h"
 
 #include <vector>
 
-namespace ob
+namespace orderbook
 {
 
 /// One trader's assets: a cash balance in pence and a balance of shares per stock.
@@ -31,4 +32,4 @@ private:
     std::vector<Balance> holdings_;
 };
 
-} // namespace ob
+} // namespace orderbook

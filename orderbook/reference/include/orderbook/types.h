@@ -1,9 +1,23 @@
+// #pragma once: however many headers include this file, a source file gets its
+// contents once. Without it, a source file that reaches types.h by two routes would
+// see every type here defined twice, and that is an error. The older way to say the
+// same thing is an include guard, three lines wrapped around the whole file:
+//
+//     #ifndef ORDERBOOK_TYPES_H
+//     #define ORDERBOOK_TYPES_H
+//     ...
+//     #endif
+//
+// Both are in use. #pragma once is one line and cannot be mistyped.
 #pragma once
 
+// <angle brackets> name a header that comes with the compiler or an installed
+// library. "Quotes" name a header of this project, found through the -I folder
+// the compiler is given.
 #include <cstdint>
 #include <string_view>
 
-namespace ob
+namespace orderbook
 {
 
 /// A price, in pence. People read and write GBP 10.05; inside it is the whole number
@@ -119,6 +133,7 @@ enum class RejectReason : std::uint8_t
     InsufficientShares,
     InvalidAmount,
     DuplicateSymbol,
+    TooManySymbols,
 };
 
-} // namespace ob
+} // namespace orderbook

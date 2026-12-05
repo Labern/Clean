@@ -1,8 +1,8 @@
 // Replay: the journal alone is enough to rebuild the exchange, exactly.
 
-#include "ob/engine.h"
-#include "ob/journal.h"
-#include "ob/protocol.h"
+#include "orderbook/engine.h"
+#include "orderbook/journal.h"
+#include "orderbook/protocol.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -13,7 +13,7 @@
 #include <string>
 #include <vector>
 
-using namespace ob;
+using namespace orderbook;
 
 namespace
 {

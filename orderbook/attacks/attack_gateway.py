@@ -80,24 +80,24 @@ async def main() -> None:
     report("18 malformed or hostile messages", errors == len(bad),
            f"{errors} refused with an error; the engine saw only the gateway's own queries ({reached} lines)")
 
-    # 2. Competing bidders: Alice offers 500 shares; 40 connections bid for all of
-    #    them at the same instant, as You and as Bob.
+    # 2. Competing bidders: Sol offers 500 shares; 40 connections bid for all of
+    #    them at the same instant, every one of them as Lemon.
     cheap = max(before["markets"][symbol]["tick"], (price // 2 // before["markets"][symbol]["tick"]) * before["markets"][symbol]["tick"])
     await client([{"type": "order", "account": 2, "symbol": symbol, "side": "SELL", "quantity": 500, "price": cheap}])
-    bids = [client([{"type": "order", "account": 1 + 2 * (i % 2), "symbol": symbol, "side": "BUY",
-                     "quantity": 500, "price": cheap}]) for i in range(40)]
+    bids = [client([{"type": "order", "account": 1, "symbol": symbol, "side": "BUY",
+                     "quantity": 500, "price": cheap}]) for _ in range(40)]
     await asyncio.gather(*bids)
     await asyncio.sleep(0.5)
     after = state()
-    alice = next(a for a in after["accounts"] if a["id"] == 2)["balances"][symbol]
-    alice_before = next(a for a in before["accounts"] if a["id"] == 2)["balances"][symbol]
-    sold = sum(alice_before) - sum(alice)
+    sol = next(a for a in after["accounts"] if a["id"] == 2)["balances"][symbol]
+    sol_before = next(a for a in before["accounts"] if a["id"] == 2)["balances"][symbol]
+    sold = sum(sol_before) - sum(sol)
     report("40 connections bid at once for the same 500 shares", sold == 500 and totals(after) == start,
-           f"{sold} shares left Alice, once; totals unchanged")
+           f"{sold} shares left Sol, once; totals unchanged")
 
-    # 3. Cancel races: every resting order of You and Bob is cancelled from 20
-    #    connections at once, and again by the wrong owner.
-    orders = {a: after["orders"].get(str(a), []) for a in (1, 3)}
+    # 3. Cancel races: every resting order of Lemon's is cancelled from 10
+    #    connections at once, and from 10 more by Sol, who does not own it.
+    orders = {a: after["orders"].get(str(a), []) for a in (1,)}
     attempts = []
     for account, resting in orders.items():
         for order in resting:
@@ -106,14 +106,14 @@ async def main() -> None:
     await asyncio.gather(*attempts)
     await asyncio.sleep(0.5)
     final = state()
-    left = sum(len(final["orders"].get(str(a), [])) for a in (1, 3))
-    reserved = sum(next(x for x in final["accounts"] if x["id"] == a)["balances"]["GBP"][1] for a in (1, 3))
+    left = sum(len(final["orders"].get(str(a), [])) for a in (1,))
+    reserved = sum(next(x for x in final["accounts"] if x["id"] == a)["balances"]["GBP"][1] for a in (1,))
     report(f"{len(attempts)} cancels racing for {sum(map(len, orders.values()))} orders",
            left == 0 and reserved == 0 and totals(final) == start,
            f"each order cancelled once, {reserved} pence left reserved, totals unchanged")
 
     # 4. A flood: one connection sends 50,000 orders without waiting.
-    flood = [{"type": "order", "account": 3, "symbol": symbol, "side": "BUY", "quantity": 1, "price": cheap}
+    flood = [{"type": "order", "account": 1, "symbol": symbol, "side": "BUY", "quantity": 1, "price": cheap}
              for _ in range(50_000)]
     started = asyncio.get_event_loop().time()
     await client(flood)
@@ -121,10 +121,10 @@ async def main() -> None:
     await client([{"type": "scenario", "name": "off"}])
     await asyncio.sleep(1)
     flooded = state()
-    resting = len(flooded["orders"].get("3", []))
+    resting = len(flooded["orders"].get("1", []))
     report("50,000 orders from one connection as fast as it can send", totals(flooded) == start,
            f"all taken in {took:.1f} s, {resting:,} resting, totals unchanged; nothing limits one connection's rate")
-    await asyncio.gather(*[client([{"type": "cancel", "id": o["id"], "account": 3} for o in flooded["orders"]["3"][i::8]])
+    await asyncio.gather(*[client([{"type": "cancel", "id": o["id"], "account": 1} for o in flooded["orders"].get("1", [])[i::8]])
                            for i in range(8)])
 
     print("note     any page can trade as any account: there are no users or logins yet")
