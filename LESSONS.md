@@ -159,3 +159,14 @@ moment something breaks. Each entry: what we saw, why, and the rule that prevent
 - **Why:** I trusted the send. Nothing confirmed he could see anything.
 - **Rule:** 10 (check the delivery, not the send). Give a link that opens in a browser, and say plainly where each
   thing is.
+
+### 5 Dec 2026 · OrderBook · The checker passed, then failed, with nothing changed in the code
+- **Saw:** `check.py reference` said 23 of 23; after an edit to `check.py` itself it said `catch2/catch_test_macros.hpp`
+  not found. Its closing build hint also read `-B main.cpp/build`.
+- **Why:** Catch2 is installed in `~/.local` (CMake finds it there), but the checker only asked pkg-config and Homebrew.
+  The first run used test programs built earlier; editing the checker made them stale, so they were rebuilt and
+  failed. Separately, `name` held the folder and was then reused as the loop variable for each file.
+- **Fix:** the checker searches the same folders CMake does (`~/.local`, `/usr/local`, `/opt/homebrew`); the folder
+  variable is now `work`.
+- **Rules:** a cached pass is not a pass: clear the cache (or touch the tool) and run again before trusting it. One
+  name, one meaning, in any one function.

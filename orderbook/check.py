@@ -92,7 +92,7 @@ def run(command: list[str], **options) -> subprocess.CompletedProcess:
 
 
 def catch2() -> list[str]:
-    """Where Catch2 lives: ask pkg-config, then Homebrew, then trust the default paths."""
+    """Where Catch2 lives: ask pkg-config, then Homebrew, then the usual install folders, then the default paths."""
     if shutil.which("pkg-config"):
         found = run(["pkg-config", "--cflags", "--libs", "catch2-with-main"])
         if found.returncode == 0:
@@ -100,6 +100,10 @@ def catch2() -> list[str]:
     if shutil.which("brew"):
         prefix = run(["brew", "--prefix", "catch2"]).stdout.strip()
         if prefix and Path(prefix, "include").exists():
+            return [f"-I{prefix}/include", f"-L{prefix}/lib", "-lCatch2Main", "-lCatch2"]
+    # A copy built from source and installed by hand: the same places CMake searches.
+    for prefix in (Path.home() / ".local", Path("/usr/local"), Path("/opt/homebrew")):
+        if (prefix / "include" / "catch2").is_dir():
             return [f"-I{prefix}/include", f"-L{prefix}/lib", "-lCatch2Main", "-lCatch2"]
     return ["-lCatch2Main", "-lCatch2"]
 
@@ -233,7 +237,7 @@ def lines_in(file: Path) -> int:
 
 
 def main() -> int:
-    name = WORK.relative_to(ROOT)
+    work = WORK.relative_to(ROOT)
     for folder in (WORK, WORK / "include" / "ob", WORK / "src"):
         if not folder.is_dir():
             print(f"There is no {folder.relative_to(ROOT)}/ yet. Make it:\n\n    mkdir -p {folder.relative_to(ROOT)}\n")
@@ -304,7 +308,7 @@ def main() -> int:
     print()
     if not stopped:
         print(OK("All of it works.") + " Build it with CMake, and it is the exchange the web page runs:")
-        print(f"  cmake -S reference -B {name}/build -G Ninja -DOB_ENGINE_DIR=../{name} && cmake --build {name}/build")
+        print(f"  cmake -S reference -B {work}/build -G Ninja -DOB_ENGINE_DIR=../{work} && cmake --build {work}/build")
         return 0
     where = f"{WORK.relative_to(ROOT)}/{next_file}"
     print({"missing": f"Next: write {where}", "broken": f"Fix {where} so it compiles, then run this again.",
