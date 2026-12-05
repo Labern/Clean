@@ -1,0 +1,398 @@
+#include "ob/protocol.hpp"
+
+#include <array>
+#include <charconv>
+#include <format>
+#include <iterator>
+#include <optional>
+#include <system_error>
+
+namespace ob
+{
+
+namespace
+{
+
+constexpr std::size_t max_fields = 7;
+constexpr std::size_t default_depth = 10;
+
+/// A line cut into its fields. Each field is a string_view: a pointer and a length
+/// looking into the original line, so splitting copies and allocates nothing.
+struct Fields
+{
+    std::array<std::string_view, max_fields> field;
+    std::size_t count = 0;
+    bool too_many = false;
+};
+
+Fields split(std::string_view line)
+{
+    constexpr std::string_view spaces = " \t\r";
+    Fields fields;
+
+    std::size_t start = line.find_first_not_of(spaces);
+    while (start != std::string_view::npos)
+    {
+        if (fields.count == max_fields)
+        {
+            fields.too_many = true;
+            break;
+        }
+        const std::size_t end = std::min(line.find_first_of(spaces, start), line.size());
+        fields.field[fields.count] = line.substr(start, end - start);
+        ++fields.count;
+        start = line.find_first_not_of(spaces, end);
+    }
+    return fields;
+}
+
+/// Reads a whole number of type T, or nothing if the text is not one. The entire
+/// field must be digits, and the value must fit: "12x", "", "-5" for an unsigned
+/// type, and "99999999999" for a 32-bit type are all refused.
+template <typename T>
+std::optional<T> parse_number(std::string_view text) noexcept
+{
+    T value{};
+    const char* const end = text.data() + text.size();
+    const std::from_chars_result result = std::from_chars(text.data(), end, value);
+    if (result.ec != std::errc{} || result.ptr != end)
+    {
+        return std::nullopt;
+    }
+    return value;
+}
+
+SymbolId symbol_id(std::string_view name, const Exchange& exchange)
+{
+    return exchange.find_symbol(name).value_or(invalid_symbol);
+}
+
+std::expected<Command, ParseError> parse_symbol(const Fields& f)
+{
+    if (f.count != 3)
+    {
+        return std::unexpected(ParseError::WrongFieldCount);
+    }
+    const auto tick_size = parse_number<Price>(f.field[2]);
+    if (!tick_size)
+    {
+        return std::unexpected(ParseError::BadNumber);
+    }
+    return AddSymbol{std::string{f.field[1]}, *tick_size};
+}
+
+std::expected<Command, ParseError> parse_deposit(const Fields& f, const Exchange& exchange)
+{
+    if (f.count != 4)
+    {
+        return std::unexpected(ParseError::WrongFieldCount);
+    }
+    const auto account = parse_number<AccountId>(f.field[1]);
+    const auto amount = parse_number<Amount>(f.field[3]);
+    if (!account || !amount)
+    {
+        return std::unexpected(ParseError::BadNumber);
+    }
+
+    Deposit deposit{*account, std::nullopt, *amount};
+    if (f.field[2] != "GBP")
+    {
+        deposit.symbol = symbol_id(f.field[2], exchange);
+    }
+    return deposit;
+}
+
+std::expected<Command, ParseError> parse_order(const Fields& f, Side side, const Exchange& exchange)
+{
+    if (f.count != 6 && f.count != 7)
+    {
+        return std::unexpected(ParseError::WrongFieldCount);
+    }
+    const auto id = parse_number<OrderId>(f.field[1]);
+    const auto account = parse_number<AccountId>(f.field[2]);
+    const auto quantity = parse_number<Quantity>(f.field[4]);
+    if (!id || !account || !quantity)
+    {
+        return std::unexpected(ParseError::BadNumber);
+    }
+
+    NewOrder order{};
+    order.id = *id;
+    order.account = *account;
+    order.quantity = *quantity;
+    order.symbol = symbol_id(f.field[3], exchange);
+    order.side = side;
+
+    if (f.field[5] == "MARKET")
+    {
+        order.type = OrderType::Market;
+        order.time_in_force = TimeInForce::ImmediateOrCancel;
+    }
+    else
+    {
+        const auto price = parse_number<Price>(f.field[5]);
+        if (!price)
+        {
+            return std::unexpected(ParseError::BadNumber);
+        }
+        order.type = OrderType::Limit;
+        order.time_in_force = TimeInForce::GoodTillCancel;
+        order.price = *price;
+    }
+
+    if (f.count == 7)
+    {
+        if (f.field[6] != "IOC")
+        {
+            return std::unexpected(ParseError::BadKeyword);
+        }
+        order.time_in_force = TimeInForce::ImmediateOrCancel;
+    }
+    return order;
+}
+
+std::expected<Command, ParseError> parse_cancel(const Fields& f, const Exchange& exchange)
+{
+    if (f.count != 4)
+    {
+        return std::unexpected(ParseError::WrongFieldCount);
+    }
+    const auto id = parse_number<OrderId>(f.field[1]);
+    const auto account = parse_number<AccountId>(f.field[2]);
+    if (!id || !account)
+    {
+        return std::unexpected(ParseError::BadNumber);
+    }
+    return CancelOrder{*id, *account, symbol_id(f.field[3], exchange)};
+}
+
+std::expected<Command, ParseError> parse_book(const Fields& f, const Exchange& exchange)
+{
+    if (f.count != 2 && f.count != 3)
+    {
+        return std::unexpected(ParseError::WrongFieldCount);
+    }
+    std::size_t depth = default_depth;
+    if (f.count == 3)
+    {
+        const auto wanted = parse_number<std::size_t>(f.field[2]);
+        if (!wanted)
+        {
+            return std::unexpected(ParseError::BadNumber);
+        }
+        depth = *wanted;
+    }
+    return QueryBook{symbol_id(f.field[1], exchange), depth};
+}
+
+std::expected<Command, ParseError> parse_account(const Fields& f)
+{
+    if (f.count != 2)
+    {
+        return std::unexpected(ParseError::WrongFieldCount);
+    }
+    const auto account = parse_number<AccountId>(f.field[1]);
+    if (!account)
+    {
+        return std::unexpected(ParseError::BadNumber);
+    }
+    return QueryAccount{*account};
+}
+
+std::string_view to_string(Side side) noexcept
+{
+    return side == Side::Buy ? "BUY" : "SELL";
+}
+
+// No `default:` in these switches, deliberately. If someone adds an enumerator and
+// forgets to name it here, the compiler warns, and we build with warnings as errors.
+std::string_view to_string(CancelReason reason) noexcept
+{
+    switch (reason)
+    {
+    case CancelReason::Requested: return "REQUESTED";
+    case CancelReason::ImmediateOrCancel: return "IMMEDIATE_OR_CANCEL";
+    case CancelReason::NoLiquidity: return "NO_LIQUIDITY";
+    case CancelReason::SelfTrade: return "SELF_TRADE";
+    }
+    return "?";
+}
+
+std::string_view symbol_name(SymbolId id, const Exchange& exchange)
+{
+    const Symbol* symbol = exchange.symbol(id);
+    return symbol != nullptr ? std::string_view{symbol->name} : std::string_view{"?"};
+}
+
+void format(const OrderAccepted& accepted, const Exchange& exchange, std::string& out)
+{
+    const NewOrder& order = accepted.order;
+    std::format_to(std::back_inserter(out), "ACCEPTED {} {} {} {} {} ", order.id, order.account,
+                   symbol_name(order.symbol, exchange), to_string(order.side), order.quantity);
+    if (order.type == OrderType::Market)
+    {
+        out += "MARKET\n";
+    }
+    else
+    {
+        const bool ioc = order.time_in_force == TimeInForce::ImmediateOrCancel;
+        std::format_to(std::back_inserter(out), "{}{}\n", order.price, ioc ? " IOC" : "");
+    }
+}
+
+void format(const Trade& trade, const Exchange& exchange, std::string& out)
+{
+    std::format_to(std::back_inserter(out), "TRADE {} {} {} {} {} {} {} {}\n",
+                   symbol_name(trade.symbol, exchange), trade.price, trade.quantity,
+                   trade.maker_order, trade.taker_order, trade.maker_account, trade.taker_account,
+                   to_string(trade.taker_side));
+}
+
+void format(const OrderCancelled& cancelled, const Exchange& exchange, std::string& out)
+{
+    std::format_to(std::back_inserter(out), "CANCELLED {} {} {} {} {}\n", cancelled.id,
+                   cancelled.account, symbol_name(cancelled.symbol, exchange), cancelled.remaining,
+                   to_string(cancelled.reason));
+}
+
+/// Appends up to `depth` levels as " price x volume", best price first.
+template <typename Levels>
+void format_levels(const Levels& levels, std::size_t depth, std::string& out)
+{
+    std::size_t shown = 0;
+    for (const auto& [price, level] : levels)
+    {
+        if (shown == depth)
+        {
+            break;
+        }
+        std::format_to(std::back_inserter(out), " {}x{}", price, level.volume());
+        ++shown;
+    }
+}
+
+} // namespace
+
+std::expected<Command, ParseError> parse_command(std::string_view line, const Exchange& exchange)
+{
+    const Fields fields = split(line);
+    if (fields.count == 0)
+    {
+        return std::unexpected(ParseError::Empty);
+    }
+    if (fields.too_many)
+    {
+        return std::unexpected(ParseError::WrongFieldCount);
+    }
+
+    const std::string_view verb = fields.field[0];
+    if (verb == "BUY")
+    {
+        return parse_order(fields, Side::Buy, exchange);
+    }
+    if (verb == "SELL")
+    {
+        return parse_order(fields, Side::Sell, exchange);
+    }
+    if (verb == "CANCEL")
+    {
+        return parse_cancel(fields, exchange);
+    }
+    if (verb == "BOOK")
+    {
+        return parse_book(fields, exchange);
+    }
+    if (verb == "ACCOUNT")
+    {
+        return parse_account(fields);
+    }
+    if (verb == "DEPOSIT")
+    {
+        return parse_deposit(fields, exchange);
+    }
+    if (verb == "SYMBOL")
+    {
+        return parse_symbol(fields);
+    }
+    return std::unexpected(ParseError::UnknownCommand);
+}
+
+void format_event(const Event& event, const Exchange& exchange, std::string& out)
+{
+    // std::visit calls the lambda with whichever type the variant holds right now,
+    // and overload resolution picks the matching format() above.
+    std::visit([&](const auto& held) { format(held, exchange, out); }, event);
+}
+
+void format_book(const Symbol& symbol, std::size_t depth, std::string& out)
+{
+    const OrderBook& book = symbol.book;
+
+    std::format_to(std::back_inserter(out), "BOOK {} LAST ", symbol.name);
+    if (const auto last = book.last_price())
+    {
+        std::format_to(std::back_inserter(out), "{}", *last);
+    }
+    else
+    {
+        out += '-';
+    }
+    std::format_to(std::back_inserter(out), " VOLUME {} BIDS", book.volume());
+    format_levels(book.bids(), depth, out);
+    out += " ASKS";
+    format_levels(book.asks(), depth, out);
+    out += '\n';
+}
+
+void format_account(AccountId id, const Account& account, const Exchange& exchange,
+                    std::string& out)
+{
+    std::format_to(std::back_inserter(out), "ACCOUNT {} GBP {} {}", id, account.cash().available(),
+                   account.cash().reserved());
+
+    const std::vector<Balance>& holdings = account.holdings();
+    for (std::size_t i = 0; i < holdings.size(); ++i)
+    {
+        if (holdings[i].total() != 0)
+        {
+            std::format_to(std::back_inserter(out), " {} {} {}",
+                           symbol_name(static_cast<SymbolId>(i), exchange), holdings[i].available(),
+                           holdings[i].reserved());
+        }
+    }
+    out += '\n';
+}
+
+std::string_view to_string(RejectReason reason) noexcept
+{
+    switch (reason)
+    {
+    case RejectReason::UnknownSymbol: return "UNKNOWN_SYMBOL";
+    case RejectReason::UnknownAccount: return "UNKNOWN_ACCOUNT";
+    case RejectReason::UnknownOrder: return "UNKNOWN_ORDER";
+    case RejectReason::DuplicateOrderId: return "DUPLICATE_ORDER_ID";
+    case RejectReason::InvalidQuantity: return "INVALID_QUANTITY";
+    case RejectReason::InvalidPrice: return "INVALID_PRICE";
+    case RejectReason::PriceOffTick: return "PRICE_OFF_TICK";
+    case RejectReason::InsufficientFunds: return "INSUFFICIENT_FUNDS";
+    case RejectReason::InsufficientShares: return "INSUFFICIENT_SHARES";
+    case RejectReason::InvalidAmount: return "INVALID_AMOUNT";
+    case RejectReason::DuplicateSymbol: return "DUPLICATE_SYMBOL";
+    }
+    return "?";
+}
+
+std::string_view to_string(ParseError error) noexcept
+{
+    switch (error)
+    {
+    case ParseError::Empty: return "EMPTY_LINE";
+    case ParseError::UnknownCommand: return "UNKNOWN_COMMAND";
+    case ParseError::WrongFieldCount: return "WRONG_FIELD_COUNT";
+    case ParseError::BadNumber: return "BAD_NUMBER";
+    case ParseError::BadKeyword: return "BAD_KEYWORD";
+    }
+    return "?";
+}
+
+} // namespace ob

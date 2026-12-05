@@ -1,0 +1,21 @@
+{
+  "symbols": [
+    {"name": "PEN", "tick": 1, "start": 1200},
+    {"name": "MIS", "tick": 1, "start": 350},
+    {"name": "RAN", "tick": 1, "start": 2400},
+    {"name": "BIG", "tick": 5, "start": 5600}
+  ],
+  "accounts": [
+    {"id": 1,  "name": "You",     "kind": "human", "cash": 10000000,      "shares": 1000},
+    {"id": 2,  "name": "Alice",   "kind": "human", "cash": 10000000,      "shares": 1000},
+    {"id": 3,  "name": "Bob",     "kind": "human", "cash": 10000000,      "shares": 1000},
+    {"id": 11, "name": "Maker 1", "kind": "maker", "cash": 500000000000,  "shares": 20000000},
+    {"id": 12, "name": "Maker 2", "kind": "maker", "cash": 500000000000,  "shares": 20000000},
+    {"id": 13, "name": "Maker 3", "kind": "maker", "cash": 500000000000,  "shares": 20000000},
+    {"id": 21, "name": "Flow 1",  "kind": "flow",  "cash": 200000000000,  "shares": 10000000},
+    {"id": 22, "name": "Flow 2",  "kind": "flow",  "cash": 200000000000,  "shares": 10000000},
+    {"id": 23, "name": "Flow 3",  "kind": "flow",  "cash": 200000000000,  "shares": 10000000},
+    {"id": 24, "name": "Flow 4",  "kind": "flow",  "cash": 200000000000,  "shares": 10000000},
+    {"id": 31, "name": "Fund",    "kind": "fund",  "cash": 1000000000000, "shares": 50000000}
+  ]
+}

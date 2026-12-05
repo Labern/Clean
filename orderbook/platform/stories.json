@@ -1,0 +1,28 @@
+{
+  "PEN": {
+    "after": "Nvidia, 28 April to 1 June 2023",
+    "what": "Three quiet weeks, then results after the close on 24 May. The next morning it opened 26% higher and closed up 24.4%, on five times the usual volume.",
+    "source": "Daily closes as traded at the time (before the 2024 split): Yahoo Finance, checked against stockanalysis.com.",
+    "closes": [277.49, 289.10, 282.10, 278.02, 275.62, 286.80, 291.51, 285.71, 288.85, 285.78, 283.40, 289.53, 292.13, 301.78, 316.78, 312.64, 311.76, 306.88, 305.38, 379.80, 389.46, 401.11, 378.34, 397.70]
+  },
+  "MIS": {
+    "after": "GameStop, 4 January to 9 February 2021",
+    "what": "A short squeeze. $17.25 on 4 January, a record close of $347.51 on the 27th, an intraday high of $483 on the 28th, and $50.31 twelve days later.",
+    "source": "Daily closes as traded at the time (before the 2022 split): Yahoo Finance, checked against the SEC staff report of October 2021.",
+    "closes": [17.25, 17.37, 18.36, 18.08, 17.69, 19.94, 19.95, 31.40, 39.91, 35.50, 39.36, 39.12, 43.03, 65.01, 76.79, 147.98, 347.51, 193.60, 325.00, 225.00, 90.00, 92.41, 53.50, 63.77, 60.00, 50.31]
+  },
+  "RAN": {
+    "after": "The Dow Jones Industrial Average, 23 April to 24 May 2010",
+    "what": "The Flash Crash of 6 May. Already down 2.5% by 2:30pm, the Dow fell to 9,869.62 at about 2:47pm, 9.2% below the previous close, and ended the day down 3.2%.",
+    "source": "Daily closes: contemporaneous market reports and Yahoo Finance. The path through 6 May: the SEC and CFTC joint report of 30 September 2010, with two intraday levels from press reports.",
+    "closes": [11204.28, 11205.03, 10991.99, 11045.27, 11167.32, 11008.61, 11151.83, 10926.77, 10868.12, 10520.32, 10380.43, 10785.14, 10748.26, 10896.91, 10782.95, 10620.16, 10625.83, 10510.95, 10444.37, 10068.01, 10193.39, 10066.57],
+    "intraday": {"9": [[0, 1.0], [0.5, 0.988], [0.77, 0.975], [0.80, 0.9611], [0.813, 0.9081], [0.846, 0.9574], [1, 0.968]]}
+  },
+  "BIG": {
+    "after": "SVB Financial Group (Silicon Valley Bank), 1 February to 9 March 2023",
+    "what": "A bank run. It closed at $267.83 on 8 March, opened at $176.55 the next morning, touched $100 and closed at $106.04, down 60.4%. It never traded again.",
+    "source": "Daily closes: stockanalysis.com and quiverquant.com; the last two days confirmed by the Nasdaq halt notice.",
+    "closes": [313.38, 333.50, 323.21, 316.13, 323.35, 320.40, 315.89, 310.03, 311.56, 310.77, 316.75, 301.93, 292.79, 285.71, 287.55, 289.01, 282.92, 285.93, 288.11, 283.03, 277.17, 284.41, 283.04, 267.39, 267.83, 106.04],
+    "intraday": {"25": [[0, 0.659], [0.5, 0.47], [0.8, 0.3734], [1, 0.3959]]}
+  }
+}

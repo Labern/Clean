@@ -1,0 +1,4 @@
+build/
+build-*/
+platform/data/
+__pycache__/

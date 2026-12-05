@@ -19,6 +19,8 @@ For GT7 Endgame:
 - The app: https://labern.github.io/Clean/gt7/
 - Sector Trainer: https://labern.github.io/Clean/gt7/#/ce
 - Code branch: https://github.com/Labern/Clean/tree/master/gt7
+OrderBook(); (C++ exchange course):
+- Code: https://github.com/Labern/Clean/tree/claude/exciting-archimedes-et5npr/orderbook
 Add any new page to this list the moment it ships.
 
 ## ALWAYS — read and update LESSONS.md
@@ -83,6 +85,12 @@ no build step, no dependencies.
 - `ribbit/` — Ribbit: kawaii frog pet born from a lily (treats, cuddles,
   shop, decorating, friends, bakery, growth, day/night/rain). Single-file PWA,
   live at `labern.github.io/Clean/ribbit/`. See `ribbit/CLAUDE.md`.
+
+- `orderbook/` — OrderBook();: a stock exchange in C++23 that Labern hand-writes as a course. `engine/` is the
+  C++ (matching engine, accounts, text protocol, journal; `cmake -S orderbook -B orderbook/build && cmake --build
+  orderbook/build && orderbook/build/ob_tests`). `platform/` is the Python gateway, PostgreSQL schema, trading page
+  and market simulator around it. `attacks/` tries to break both. Rule from the owner: add no code to the engine
+  without his permission; it must stay pure, human, professional C++.
 
 - `iOS/` — the iOS app pipeline (nested **private** repo, `github.com/Labern/iOS`,
   gitignored here). XcodeGen template + `bin/ios-*` scripts: scaffold, run in the

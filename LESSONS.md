@@ -109,3 +109,31 @@ moment something breaks. Each entry: what we saw, why, and the rule that prevent
 - **Why:** the check rejected any change in line count, and Allman braces always add lines.
 - **Fix:** check that no character changed or moved; line breaks may change.
 - **Rule:** after adding a guard, rerun a book that worked before and look at it (rule 1).
+
+### 5 Dec 2026 · OrderBook · PostgreSQL died mid-run with "Permission denied"
+- **Saw:** the database stopped after a few minutes; every gateway start then failed to connect.
+- **Why:** its data directory was in the session scratchpad, whose permissions the sandbox resets. The `postgres`
+  user lost the right to read its own files.
+- **Fix:** data directory under `/var/lib/postgresql`, owned by `postgres`.
+- **Rule:** a service's data lives in a directory its own user owns, never in a shared temp folder.
+
+### 5 Dec 2026 · OrderBook · Gateway used 1.8 GB and would not shut down
+- **Saw:** after building weeks of history the gateway sat at 1.8 GB and ignored a stop request for minutes.
+- **Why:** eight million database rows were queued in memory, written 10,000 a second by single inserts, and shutdown
+  waited for the queue to drain.
+- **Fix:** the event log goes in by `COPY`; other rows are grouped by statement; history flushes as it goes. 67 MB,
+  3.5 million rows written by the time the page opens.
+- **Rules:** 1, 2.
+
+### 5 Dec 2026 · OrderBook · Two attack tests reported breaks that were not breaks
+- **Saw:** "BROKEN" for a double-spend test and for a full disk.
+- **Why:** the tests were wrong. The first sold into the account's own bid, so self-trade prevention cancelled every
+  order, as it should. The second used `/dev/full` as a journal, which reads back as an endless line.
+- **Fix:** sell above the bid; fill the disk with a file-size limit instead.
+- **Rule:** 9. Before reporting a break, reproduce it by hand and read what the system actually did.
+
+### 5 Dec 2026 · OrderBook · `std::expected` missing under Clang on Linux
+- **Saw:** "no template named 'expected' in namespace 'std'" from `clang++ -std=c++23`.
+- **Why:** Clang 18 with GCC 13's standard library: that library hides `std::expected` from Clang. With Clang's own
+  library (`-stdlib=libc++`, the default on a Mac) it compiles.
+- **Rule:** when checking a Mac build from Linux, use Clang with libc++, not Clang with the GCC library.
