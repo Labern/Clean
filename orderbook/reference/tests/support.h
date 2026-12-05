@@ -1,3 +1,4 @@
+// Once per source file, however many headers include this one. See types.h.
 #pragma once
 
 // Small helpers that let a test say what it means in one line. They need only the

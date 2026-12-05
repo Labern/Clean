@@ -1,8 +1,9 @@
 // Storms: the exchange under the kind of order flow that breaks real markets.
 //
-// Each scenario throws tens of thousands of orders at the exchange and audits it
-// after every single one. The audit must never fail: no money or shares created or
-// destroyed, every reserved pound and share backed by a resting order, no crossed book.
+// Each scenario throws thousands of orders at the exchange. Three of them audit it
+// after every single order; the storm of quotes audits it once, at the end. The audit
+// must never fail: no money or shares created or destroyed, every reserved pound and
+// share backed by a resting order, no crossed book.
 
 #include "audit.h"
 #include "orderbook/exchange.h"
@@ -10,7 +11,9 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <optional>
 #include <random>
+#include <vector>
 
 using namespace orderbook;
 using namespace orderbook::test;

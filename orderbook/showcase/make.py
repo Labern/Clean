@@ -105,9 +105,9 @@ def measure(engine: Path, work: Path) -> dict:
     score = re.search(r"(\d+) held, (\d+) weak, (\d+) broken", attacks)
     data["attacks_held"], data["attacks_weak"], data["attacks_broken"] = (int(x) for x in score.groups()) if score else (0, 0, 99)
 
-    # every order in the storm tests is followed by a full audit of the exchange
+    # every order run_storm sends is followed by a full audit of the exchange
     storm = (ROOT / "reference" / "tests" / "test_storm.cpp").read_text()
-    data["audits"] = sum(int(n.replace("'", "")) for n in re.findall(r"run_storm\(exchange, id, ([\d']+),", storm)) + 20_000
+    data["audits"] = sum(int(n.replace("'", "")) for n in re.findall(r"run_storm\(exchange, id, ([\d']+),", storm))
     data["audits_fmt"] = f"{data['audits']:,}"
     data["stocks"] = len(json.loads((ROOT / "platform" / "config.json").read_text())["symbols"])
     data["engine_binary"] = str(release / "orderbook")

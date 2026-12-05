@@ -295,14 +295,22 @@ STEPS = [
              "<b>Closing standard input from the signal handler.</b> A handler may call almost nothing safely. "
              "Closing the input makes the read loop see end-of-file and leave by its normal path, so every "
              "destructor runs.",
+             "<b>Colour and words for a person, bare events for a program.</b> At a terminal each event is printed "
+             "bold, in a colour, with a line under it saying what it means. Through a pipe the output is the wire "
+             "format and nothing else. The program decides by asking where its output is going "
+             "(<code>isatty</code>), which is what <code>ls</code> and <code>git</code> do. The alternatives: always "
+             "colour, which corrupts the stream for every program that reads it; or a switch the person must "
+             "remember, which means the plain, unreadable output is what a newcomer meets first.",
              "<b>Holding output until the input goes quiet</b> (<code>in_avail()</code>): under load, many commands "
              "are answered with one write, and the journal is always flushed first.",
              "<b><code>std::optional&lt;Journal&gt;</code></b>: there may or may not be a journal, and it must live "
              "as long as the engine uses it. <code>emplace</code> constructs it in place when needed.",
          ],
          learn="<code>argc</code>/<code>argv</code>, <code>std::cin</code>, <code>std::getline</code>, "
-               "<code>try</code>/<code>catch</code>, exit codes, signals.",
-         runs="4 command-line checks should pass. With the two programs added to your build file, the checker "
+               "<code>try</code>/<code>catch</code>, exit codes, signals, a <code>constexpr</code> table, "
+               "<code>std::find_if</code> with a lambda.",
+         runs="5 command-line checks should pass: a short session, a stop and restart on a journal, a bad "
+              "option, a clean exit, and bold, coloured answers when the output is a terminal. With the two programs added to your build file, the checker "
               "then builds the whole project with it and shows 24 of 24. You now have the exchange. Type into it."),
 ]
 

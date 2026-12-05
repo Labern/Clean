@@ -12,7 +12,7 @@ namespace orderbook
 {
 
 /// Everything the outside world can ask of the exchange. A command is plain data: it
-/// is built at the boundary, checked by the exchange, and written to the journal.
+/// is built at the boundary, validated by the exchange, and written to the journal.
 
 struct AddSymbol
 {

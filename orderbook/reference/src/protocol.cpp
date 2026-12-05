@@ -1,11 +1,14 @@
 #include "orderbook/protocol.h"
 
+#include <algorithm>
 #include <array>
 #include <charconv>
 #include <format>
 #include <iterator>
 #include <optional>
 #include <system_error>
+#include <variant>
+#include <vector>
 
 namespace orderbook
 {
@@ -298,7 +301,8 @@ void format(const OrderCancelled& cancelled, const Exchange& exchange, std::stri
                    to_string(cancelled.reason));
 }
 
-/// Appends up to `depth` levels as " price x volume", best price first.
+/// Appends up to `depth` levels, each as " 9.90x100" (price, an x, volume), best price
+/// first.
 template <typename Levels>
 void format_levels(const Levels& levels, std::size_t depth, std::string& out)
 {

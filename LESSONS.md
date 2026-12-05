@@ -203,3 +203,24 @@ moment something breaks. Each entry: what we saw, why, and the rule that prevent
   walks the whole course in an empty folder, file by file, and fails if any stage does not build, test and pass.
 - **Rule:** test a course the way it is taken: from nothing, one file at a time. A check that passes on the finished
   thing proves nothing about the half-finished one. Run `python3 check_journey.py` after any change.
+
+### 5 Dec 2026 · OrderBook · The program answered in the same plain text it was sent
+- **Saw:** at a terminal, `SYMBOL PEN 0.01` was answered with `SYMBOL PEN 0.01`. Input and output looked the same, the
+  owner did not know he had created a stock, and `BUY 1 1 PEN 10 10.00` read as "magic number gibberish". The guide
+  showed sessions in colour; the program itself did not. He had already spent two sessions of tokens on rebuilds.
+- **Why:** the output was designed only for the program that reads it (the gateway), never for the person at the
+  keyboard, and I never sat a session the way he would, cold, reading only what the screen said.
+- **Fix:** at a terminal the engine now prints each event in bold and colour with a dimmed line under it saying what
+  it means and what each field is; through a pipe the bytes are unchanged (proved on 2.35 million lines). The guide
+  explains every line of every session and names each field. The checker tests the terminal output.
+- **Rule:** wherever a command line prints, the output must be clear to read: tell input from output at a glance, say
+  what happened in words. Before shipping anything a person types into, use it cold, as they will.
+
+### 5 Dec 2026 · OrderBook · An independent reader found what three passes of mine had not
+- **Saw:** a reviewer who had not written the code found a benchmark that reported price levels as "orders resting",
+  a trade count that included cancels, comments that said "three pointer writes" where the code does five, "tens of
+  thousands of orders" where there are 26,300, and a dozen files that used a standard header without including it.
+- **Why:** I reread my own work expecting it to be right. Tests passing told me the code ran, not that every
+  sentence about it was true.
+- **Rule:** before anything goes to the owner, someone who did not write it reads every file, with the brief "report
+  what is false". Count what a comment counts. A sentence about code is a claim, and gets checked like one.

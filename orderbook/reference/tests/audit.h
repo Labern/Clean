@@ -1,9 +1,12 @@
+// Once per source file, however many headers include this one. See types.h.
 #pragma once
 
 // The audit: the whole exchange added up, to check that nothing was created,
 // destroyed or left reserved without a reason.
 
+#include "orderbook/balance.h"
 #include "orderbook/exchange.h"
+#include "orderbook/order_book.h"
 #include "orderbook/types.h"
 
 #include <cstddef>

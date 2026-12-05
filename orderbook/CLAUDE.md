@@ -11,6 +11,15 @@ build on. His knowledge of C++ comes before everything else here.
   could not tell what it was: "/ob is absurd ... I literally told you to avoid mistakes like this from the very
   beginning." An abbreviation is allowed only when it is the word people already say (GBP, id). Read every name as a
   stranger would.
+- **Wherever the command line prints, the output must be clear to read.** His rule, 5 Dec 2026: "where CLI puts
+  output, it should be clear to read. You used colours in the guide, so you already know this makes sense." At a
+  terminal the engine answers in bold and colour (green done, red refused, yellow left the book, cyan a trade) with
+  a dimmed line under each event saying what it means and what each field is. Through a pipe it prints the bare
+  wire format, because programs read that. The same goes for every tool here: say what happened, in words.
+- **Explain what a command does at the moment the learner types it.** He typed `SYMBOL PEN 0.01` without knowing it
+  created a stock, and read `BUY 1 1 PEN 10 10.00` as "magic number gibberish". Every session in the guide says what
+  each line does and names each field. He does not want the syntax changed; he would rather it used words (see
+  Ideas).
 - **Every tool is explained where it first appears**: clang, make, CMake, Ninja, Catch2, lldb, clang-format. His
   words: "this course should have me using C++ like a pro", able to "git clone" other people's code and work on it.
 - **The people in examples, tests and the trading page are Lemon (account 1) and Sol (account 2).**
@@ -96,6 +105,8 @@ the public GitHub Pages site, unless he says otherwise.
   engine trades 24 hours a day. He asked not to add it as a challenge yet.
 - Slippage: "deeply important". Show it to the person trading, and let them limit it.
 - Fees: maker and taker fees, which the engine does not charge yet.
+- A command line with words in place of positions (`BUY 10 PEN AT 10.00 AS LEMON`, or named fields). He finds the
+  positional form unreadable. It is a challenge card now; do not change the wire format without his say.
 - Fairness: arrival order versus the sender's clock; batch mode with a bounded window; a "why didn't I trade" answer.
 
 ## What he said about the course itself (5 Dec 2026)

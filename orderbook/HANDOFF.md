@@ -106,6 +106,8 @@ BOOK    <symbol> [depth]
 ACCOUNT <account>
 ```
 
+Each line is a row of fields whose meaning is their position: `BUY 7 1 PEN 100 10.05` is order id 7, account 1, stock PEN, 100 shares, £10.05. At a terminal the engine answers in bold and colour with a line under each answer saying what it means; through a pipe it prints the bare lines. `orderbook --help` lists the fields.
+
 Events out: `ACCEPTED`, `REJECTED`, `TRADE`, `CANCELLED`, `BOOK`, `ACCOUNT`, `ERROR`. Order ids must go up. `reference/build/orderbook --journal file` remembers everything and replays it on the next start.
 
 ### Session 4: the weaknesses left for me
@@ -134,7 +136,7 @@ The page trades as Lemon (account 1) or Sol (account 2). Stocks: PEN, MIS, RAN, 
 
 ## Part 2: how it was built (reference only)
 
-- **Reference engine:** 23 files of C++, 2,207 lines, 1,572 of code, and a 77-line build file. Builds with every warning as an error on GCC 13 and on Clang 18 with libc++; all 78 tests pass, including under address and undefined-behaviour sanitizers. Measured at 6.5 to 9.5 million operations a second in process and 1.2 to 2.5 million as text, on a shared cloud machine on a busy and a quiet day; the figure moves with the machine.
+- **Reference engine:** 23 files of C++, 2,313 lines, 1,652 of code, and a 77-line build file. Builds with every warning as an error on GCC 13 and on Clang 18 with libc++; all 78 tests pass, including under address and undefined-behaviour sanitizers. Measured at 6.5 to 9.5 million operations a second in process and 1.2 to 2.5 million as text, on a shared cloud machine on a busy and a quiet day; the figure moves with the machine.
 - **Version 2 against version 1:** `attacks/compare_engines.py` fed both engines the same 2,352,280 command lines; all 153 MB of output matched byte for byte, a stop and replay from the journal included. The one intended difference: a 65,536th stock is now refused as `TOO_MANY_SYMBOLS`.
 - **The course itself is tested:** `check_journey.py` starts from an empty folder, adds the files in writing order, grows the build file by the guide's schedule, and checks that every stage builds, passes its tests and passes the checker.
 - **Tests:** Catch2, written to read as a specification. Storm tests audit the whole exchange after every order of a flash crash, a squeeze and a cancel storm. Replay test journals 5,000 random orders and rebuilds from the file.

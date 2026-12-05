@@ -2,7 +2,10 @@
 #include "orderbook/journal.h"
 #include "orderbook/log.h"
 
+#include <algorithm>
+#include <array>
 #include <csignal>
+#include <cstddef>
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
@@ -21,6 +24,43 @@ namespace
 
 /// Output is held back until this much has built up or the input goes quiet.
 constexpr std::size_t max_pending_output = 64 * 1024;
+
+/// What a terminal reads as an instruction and not as text. Each starts with the
+/// escape character, number 27, written \033. "1" is bold, "2" is dim, 31 to 36 are
+/// colours, and "0" puts everything back to normal.
+constexpr std::string_view green = "\033[1;32m";
+constexpr std::string_view red = "\033[1;31m";
+constexpr std::string_view yellow = "\033[1;33m";
+constexpr std::string_view cyan = "\033[1;36m";
+constexpr std::string_view bold = "\033[1m";
+constexpr std::string_view dim = "\033[2m";
+constexpr std::string_view normal = "\033[0m";
+
+/// How one kind of event is shown to a person: in which colour, and with what
+/// words underneath to say what happened and what each field is.
+struct Presentation
+{
+    std::string_view event; ///< The first word of the line.
+    std::string_view colour;
+    std::string_view meaning;
+};
+
+// Green: it happened as asked. Red: it was refused. Yellow: an order left the book
+// without trading. Cyan: a trade.
+constexpr std::array<Presentation, 10> presentations{{
+    {"SYMBOL", green, "listed: a new stock, and the step its prices move in"},
+    {"DEPOSITED", green, "added: to this account, of this asset, this amount"},
+    {"ACCEPTED", green, "the order is in: order id, account, stock, side, shares, price"},
+    {"REJECTED", red, "the order was refused: order id, account, and why"},
+    {"TRADE", cyan,
+     "a trade: stock, price, shares, maker's order, taker's order, maker's account, "
+     "taker's account, taker's side"},
+    {"CANCELLED", yellow, "an order left the book: order id, account, stock, shares left, why"},
+    {"CANCEL_REJECTED", red, "nothing was cancelled: order id, account, and why"},
+    {"BOOK", bold, "the book: last price, shares traded, then bids and asks as price x shares"},
+    {"ACCOUNT", bold, "the account: for each asset, what is available, then what is reserved"},
+    {"ERROR", red, "not a command: why, then the line as it was typed"},
+}};
 
 struct Options
 {
@@ -72,7 +112,10 @@ void print_usage()
                  "  BOOK    <symbol> [depth]\n"
                  "  ACCOUNT <account>\n"
                  "\n"
-                 "Prices and cash are in pounds: 10.05. Quantities are whole shares.\n";
+                 "Prices and cash are in pounds: 10.05. Quantities are whole shares.\n"
+                 "\n"
+                 "At a terminal, each answer is shown in colour with a line under it saying\n"
+                 "what it means. Sent to a program or a file, the answers are bare lines.\n";
 }
 
 /// Ctrl-C or `kill`: close standard input, so the read loop sees end-of-file and the
@@ -82,6 +125,54 @@ void print_usage()
 extern "C" void stop_reading(int /*signal*/)
 {
     ::close(STDIN_FILENO);
+}
+
+/// Prints the exchange's answer for a person to read: each event in bold and in its
+/// colour, and under it, dimmed, what it means.
+void show(std::string_view events)
+{
+    std::size_t start = 0;
+    while (start < events.size())
+    {
+        const std::size_t end = std::min(events.find('\n', start), events.size());
+        const std::string_view line = events.substr(start, end - start);
+        const std::string_view word = line.substr(0, line.find(' '));
+
+        const auto found =
+            std::find_if(presentations.begin(), presentations.end(),
+                         [word](const Presentation& shown) { return shown.event == word; });
+        if (found != presentations.end())
+        {
+            std::cout << found->colour << line << normal << '\n'
+                      << dim << "  " << found->meaning << normal << '\n';
+        }
+        else
+        {
+            std::cout << bold << line << normal << '\n';
+        }
+        start = end + 1;
+    }
+}
+
+/// Sends what the exchange has to say, and empties the buffer. A person at a
+/// terminal gets colour and an explanation. A pipe or a file gets the bare events:
+/// a program reading them wants the events and nothing else.
+void send(std::string& out, bool to_terminal)
+{
+    if (out.empty())
+    {
+        return;
+    }
+    if (to_terminal)
+    {
+        show(out);
+    }
+    else
+    {
+        std::cout << out;
+    }
+    std::cout << std::flush;
+    out.clear();
 }
 
 void run(const Options& options)
@@ -105,6 +196,11 @@ void run(const Options& options)
     std::signal(SIGINT, stop_reading);
     std::signal(SIGTERM, stop_reading);
 
+    // Is a person watching, or is another program reading? isatty() answers for
+    // one stream: true if standard output is a terminal, false if it is a pipe or
+    // a file.
+    const bool to_terminal = ::isatty(STDOUT_FILENO) == 1;
+
     std::string line;
     std::string out;
     std::size_t handled = 0;
@@ -124,8 +220,7 @@ void run(const Options& options)
             {
                 journal->flush();
             }
-            std::cout << out << std::flush;
-            out.clear();
+            send(out, to_terminal);
         }
     }
 
@@ -133,7 +228,7 @@ void run(const Options& options)
     {
         journal->flush();
     }
-    std::cout << out << std::flush;
+    send(out, to_terminal);
     orderbook::write_log(orderbook::LogLevel::Info,
                          std::format("input closed after {} commands; shut down cleanly", handled));
 }

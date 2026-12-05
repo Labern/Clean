@@ -13,10 +13,13 @@
 #include <algorithm>
 #include <charconv>
 #include <chrono>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <optional>
 #include <random>
 #include <string>
+#include <variant>
 #include <vector>
 
 namespace
@@ -95,7 +98,7 @@ int main(int argc, char** argv)
     }
     const std::vector<Step> flow = make_flow(count);
 
-    // 1. The exchange called directly: checks, reservation, matching, settlement.
+    // 1. The exchange called directly: validation, reservation, matching, settlement.
     {
         orderbook::Exchange exchange = funded_exchange();
         std::vector<orderbook::Event> events;
@@ -113,7 +116,9 @@ int main(int argc, char** argv)
             const Clock::time_point after = Clock::now();
             latency.push_back(static_cast<std::uint32_t>(
                 std::chrono::duration_cast<std::chrono::nanoseconds>(after - before).count()));
-            trades += events.size() > 1 ? events.size() - 1 : 0;
+            trades += static_cast<std::size_t>(
+                std::count_if(events.begin(), events.end(), [](const orderbook::Event& event)
+                              { return std::holds_alternative<orderbook::Trade>(event); }));
             ++operations;
 
             if (step.cancel)
@@ -136,7 +141,7 @@ int main(int argc, char** argv)
         std::printf("  one order, start to finish: median %u ns, 99%% under %u ns, "
                     "99.9%% under %u ns, worst %u ns\n",
                     at(0.50), at(0.99), at(0.999), latency.back());
-        std::printf("  %zu trades; %zu orders resting at the end\n", trades,
+        std::printf("  %zu trades; %zu price levels in the book at the end\n", trades,
                     exchange.symbol(0)->book.bids().size() +
                         exchange.symbol(0)->book.asks().size());
     }
@@ -147,14 +152,15 @@ int main(int argc, char** argv)
         lines.reserve(count * 2);
         for (const Step& step : flow)
         {
-            const orderbook::NewOrder& o = step.order;
-            lines.push_back(std::string{o.side == orderbook::Side::Buy ? "BUY " : "SELL "} +
-                            std::to_string(o.id) + ' ' + std::to_string(o.account) + " PEN " +
-                            std::to_string(o.quantity) + ' ' + orderbook::format_money(o.price));
+            const orderbook::NewOrder& order = step.order;
+            lines.push_back(std::string{order.side == orderbook::Side::Buy ? "BUY " : "SELL "} +
+                            std::to_string(order.id) + ' ' + std::to_string(order.account) +
+                            " PEN " + std::to_string(order.quantity) + ' ' +
+                            orderbook::format_money(order.price));
             if (step.cancel)
             {
-                lines.push_back("CANCEL " + std::to_string(o.id) + ' ' + std::to_string(o.account) +
-                                " PEN");
+                lines.push_back("CANCEL " + std::to_string(order.id) + ' ' +
+                                std::to_string(order.account) + " PEN");
             }
         }
 

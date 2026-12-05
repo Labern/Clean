@@ -145,7 +145,7 @@
   <tr><td><b>3</b></td><td>The text protocol, the journal, replay, logging, <code>main</code></td><td class="num">{{files 3}}</td><td class="num">{{lines 3}}</td><td class="num">{{code_lines 3}}</td><td>78 tests and a program you can type into</td></tr>
   <tr><td></td><td><b>Total, C++</b></td><td class="num"><b>{{files total}}</b></td><td class="num"><b>{{lines total}}</b></td><td class="num"><b>{{code_lines total}}</b></td><td></td></tr>
 </table>
-<p>"Of code" leaves out blank lines and lines that are only a comment. About a third of those lines are a lone <code>{</code> or <code>}</code>, because the house layout puts braces on their own lines; the code with something to say is about 1,080 lines. You type the code and write your own comments in place of mine.</p>
+<p>"Of code" leaves out blank lines and lines that are only a comment. About a third of those lines are a lone <code>{</code> or <code>}</code>, because the house layout puts braces on their own lines; the code with something to say is about 1,140 lines. You type the code and write your own comments in place of mine.</p>
 <p>The tests ({{test_lines}} lines in {{test_files}} files) are written for you to read. Whether you also type them is up to you.</p>
 
 <h3>Two folders, two windows</h3>
@@ -258,7 +258,7 @@ Next: write mine/include/orderbook/command.h</div>
 <div class="term-out"><b>$ cd orderbook</b>
 <b>$ cp -R reference sanitycheck</b>
 <b>$ python3 check.py sanitycheck</b>
-<b>OrderBook();</b>  24 of 24 files  ▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰  88 checks passing
+<b>OrderBook();</b>  24 of 24 files  ▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰  89 checks passing
 <i>…</i>
 <span class="up">All of it works.</span>
 <b>$ rm -rf sanitycheck</b>                 <i>it has done its job</i></div>
@@ -361,16 +361,36 @@ Undefined symbols for architecture arm64:
 ld: symbol(s) not found</div>
 <p><code>main.cpp</code> calls <code>Engine::handle</code>. The header told the compiler such a function exists, so compiling succeeded. The linker cannot find its machine code, because <code>engine.o</code> is not on the command line. Give it everything:</p>
 <div class="term-out"><b>$ clang++ by-hand/*.o -o by-hand/orderbook</b>
-<b>$ by-hand/orderbook</b>
-<b>SYMBOL PEN 0.01</b>
-SYMBOL PEN 0.01
-<b>DEPOSIT 1 GBP 1000.00</b>
-DEPOSITED 1 GBP 1000.00
-<b>BUY 1 1 PEN 10 10.00</b>
-ACCEPTED 1 1 PEN BUY 10 10.00
-<b>BOOK PEN</b>
-BOOK PEN LAST - VOLUME 0 BIDS 10.00x10 ASKS
-<i>(Ctrl-D ends the input and the program exits.)</i></div>
+<b>$ by-hand/orderbook --help</b>           <i>the commands it understands, and what each field is</i>
+<b>$ by-hand/orderbook</b></div>
+<p>The program is now waiting for you to type. It reads one command per line and answers each one. What you type is plain; what the exchange answers is <b>bold and coloured</b>, with a dimmer line under it saying what the answer means. Type these four lines:</p>
+<div class="term-out live">SYMBOL PEN 0.01<u>you: list a new stock called PEN, priced in steps of £0.01</u>
+<b class="g">SYMBOL PEN 0.01</b>
+<i>  listed: a new stock, and the step its prices move in</i>
+DEPOSIT 1 GBP 1000.00<u>you: give account 1 £1,000.00 in cash</u>
+<b class="g">DEPOSITED 1 GBP 1000.00</b>
+<i>  added: to this account, of this asset, this amount</i>
+BUY 1 1 PEN 10 10.00<u>you: order 1, from account 1, buy 10 PEN at £10.00</u>
+<b class="g">ACCEPTED 1 1 PEN BUY 10 10.00</b>
+<i>  the order is in: order id, account, stock, side, shares, price</i>
+BOOK PEN<u>you: show me the book for PEN</u>
+<b>BOOK PEN LAST - VOLUME 0 BIDS 10.00x10 ASKS</b>
+<i>  the book: last price, shares traded, then bids and asks as price x shares</i></div>
+<p>Ctrl-D ends the input and the program exits. Nothing existed when it started: no stocks, no accounts. Your first line <b>created</b> the stock PEN. Your second created account 1, by putting money in it. Your third placed an order; nobody is selling yet, so it waits, and the fourth line shows it waiting: one bid, 10 shares at £10.00, no asks, no trade so far (<code>LAST -</code>).</p>
+<h4>Reading a command</h4>
+<p>A line such as <code>BUY 1 1 PEN 10 10.00</code> looks like a row of bare numbers, because it is one: the meaning of each is its <b>position</b>, as in a row of a spreadsheet.</p>
+<div class="term-out live">BUY     1          1         PEN     10         10.00
+<i>        order id   account   stock   quantity   price in pounds</i></div>
+<p>In words: "This is order number 1. Account 1 wants to buy 10 shares of PEN, and will pay up to £10.00 each."</p>
+<table class="term">
+  <tr><th>Field</th><th>What it is</th></tr>
+  <tr><td><b>order id</b></td><td>A number <b>you</b> choose to name this order, so you can cancel it later and recognise it in the answers. Each must be higher than the last. It is the first <code>1</code>.</td></tr>
+  <tr><td><b>account</b></td><td>Whose order it is. Accounts are numbers; in this guide account 1 is Lemon and account 2 is Sol. It is the second <code>1</code>.</td></tr>
+  <tr><td><b>stock</b></td><td>Which book the order goes to.</td></tr>
+  <tr><td><b>quantity</b></td><td>How many shares. Whole numbers only.</td></tr>
+  <tr><td><b>price</b></td><td>The most you will pay per share (for a sell: the least you will take), in pounds. Or the word <code>MARKET</code>: whatever the book offers.</td></tr>
+</table>
+<p><b>Why positions and not words?</b> This is the exchange's <b>wire format</b>: the lines that programs send it, hundreds of thousands a second. For a program, short lines with a fixed order are the quickest thing to write and to read, and there is nothing to misspell. A real exchange goes further and sends no text at all, only numbers packed into bytes. People are not meant to live here: the trading page is where a person presses Buy and fills in a box with a label on it, and it turns that into exactly this line. You type the raw lines in this course because you are building the thing that reads them. A command line made of words (<code>BUY 10 PEN AT 10.00</code>) is a small program on top of this one, and it is one of the challenges.</p>
 <p>That is the exchange, built with eleven commands.</p>
 <h4>What we link, and why</h4>
 <table>
@@ -704,10 +724,14 @@ Process 9936 stopped
 
 <h3>The life of one order</h3>
 <p>Sol, account 2, has offered 100 shares at £10.00 and 100 more at £10.10. Lemon, account 1, has £10,000 and sends an order to buy 150 at up to £10.10:</p>
-<div class="term-out"><b>BUY 3 1 PEN 150 10.10</b>
-ACCEPTED 3 1 PEN BUY 150 10.10
-TRADE PEN 10.00 100 1 3 2 1 BUY
-TRADE PEN 10.10 50 2 3 2 1 BUY</div>
+<div class="term-out live">BUY 3 1 PEN 150 10.10<u>Lemon: order 3, account 1, buy 150 PEN at up to £10.10</u>
+<b class="g">ACCEPTED 3 1 PEN BUY 150 10.10</b>
+<i>  the order is in: order id, account, stock, side, shares, price</i>
+<b class="c">TRADE PEN 10.00 100 1 3 2 1 BUY</b>
+<i>  a trade: stock, price, shares, maker's order, taker's order, maker's account, taker's account, taker's side</i>
+<b class="c">TRADE PEN 10.10 50 2 3 2 1 BUY</b>
+<i>  a trade: stock, price, shares, maker's order, taker's order, maker's account, taker's account, taker's side</i></div>
+<p>Read the first trade by its positions: PEN, at £10.00, 100 shares; the order that was waiting was order 1 and the order that arrived was order 3; the waiting order belonged to account 2 (Sol) and the arriving one to account 1 (Lemon); the arriving order was a buy.</p>
 <ol class="steps-ol">
   <li><b>Protocol.</b> The line is cut into seven fields. <code>3</code>, <code>1</code> and <code>150</code> must be whole numbers that fit their types; <code>10.10</code> must be pounds and pence, and becomes the whole number 1,010 in pence; <code>PEN</code> is looked up. Out comes a <code>NewOrder</code>.</li>
   <li><b>Journal.</b> The line is written to the journal before anything else happens.</li>
@@ -798,7 +822,7 @@ All tests passed (117476 assertions in 78 test cases)
   <li>The shares accounts have reserved equals the shares offered by resting asks.</li>
   <li>No book is crossed: the best bid is below the best ask.</li>
 </ul>
-<p>The storm tests run this after every one of 46,000 orders.</p>
+<p>The storm tests run this after every one of 26,300 orders, and once more after a storm of 20,000 quotes.</p>
 {{code reference/tests/support.h}}
 {{code reference/tests/audit.h}}
 {{code reference/tests/test_price_level.cpp}}
@@ -886,6 +910,7 @@ All tests passed (117476 assertions in 78 test cases)
   <div class="card"><span class="n">FEATURES</span><h4>Circuit breakers</h4><p>Pause a stock when its price moves too far too fast. Run the flash crash against it. Teaches: state machines with <code>enum class</code>.</p></div>
   <div class="card"><span class="n">PROTOCOL</span><h4>Binary messages</h4><p>A second protocol of fixed-width structs. Teaches: byte layout, <code>std::span</code>, <code>std::memcpy</code>, byte order.</p></div>
   <div class="card"><span class="n">BOTS</span><h4>Traders in C++</h4><p>A market maker, a momentum trader and a noise trader, each a separate program talking to the exchange. Teaches: sockets, inheritance and virtual functions (one <code>Strategy</code> interface, three strategies), random numbers.</p></div>
+  <div class="card"><span class="n">PEOPLE</span><h4>A command line made of words</h4><p>A small program in front of the exchange that takes <code>BUY 10 PEN AT 10.00 AS LEMON</code>, chooses the order id itself, knows accounts by name, and sends the engine the positional line. Teaches: a second program that owns a child process, pipes, a tiny parser, <code>std::unordered_map</code> from names to ids.</p></div>
   <div class="card"><span class="n">PLATFORM</span><h4>An interface for other programs</h4><p>Let a program in any language place orders over the network. Then users, logins and permissions on the web side.</p></div>
 </div>
 </section>
@@ -894,6 +919,7 @@ All tests passed (117476 assertions in 78 test cases)
 <p class="lede">The engine reads one command per line and writes one event per line.</p>
 <p>The engine knows accounts by number. In every example here, account 1 is Lemon and account 2 is Sol.</p>
 <p>Prices and cash are written in pounds: <code>10.05</code>, <code>10.5</code> or <code>10</code>. Quantities are whole shares. The parser turns pounds into whole pence the moment a line arrives, and the formatter turns them back on the way out; nothing in between ever sees a decimal point. <code>10.005</code>, <code>-10</code> and <code>1e3</code> are refused, never rounded.</p>
+<p>Each line is a row of fields, and the meaning of each field is its position; Session 0, step 4, takes one apart. <code>orderbook --help</code> prints the same list. At a terminal the exchange answers in bold and colour, with a line under each answer saying what it means: green for done, red for refused, yellow for an order that left the book without trading, cyan for a trade. When its output goes to another program or a file, it prints the bare lines shown here and nothing else.</p>
 <div class="term-out"><b>$ reference/build/orderbook --journal exchange.journal</b></div>
 <table class="term">
   <tr><th>Command</th><th>Meaning</th></tr>

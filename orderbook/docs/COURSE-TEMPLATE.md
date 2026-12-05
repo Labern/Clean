@@ -73,6 +73,9 @@ Notes from building OrderBook();, kept so the next course (a game engine, say) s
 - Every tool explained where it occurs. "This course should have me using C++ like a pro"; "I should know how all
   of it works and be able to git clone" other people's code.
 - He writes the build file himself.
+- "Where CLI puts output, it should be clear to read." A program a person types into answers in colour and in
+  words, and tells its input from its output; a program reading it gets the bare format. And every command in the
+  guide is explained at the moment it is typed: he created a stock without knowing it.
 - An optional first step that proves the learner's machine: copy the finished code, run the checker on the copy.
 - "This whole course design is glorious, should be saved, and used."
 

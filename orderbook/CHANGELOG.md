@@ -27,10 +27,20 @@ dynamic libraries; the three moments an error can happen (compile, link, run) an
 in; writing a Makefile; driving CMake; starting your build file; the debugger; layout; and a field guide to building
 and reading a project you have just cloned.
 
+**A command line a person can read**
+- At a terminal the engine answers in bold and colour (green done, red refused, yellow left the book, cyan a
+  trade), with a dimmed line under each answer saying what it means and what each field is. Through a pipe it prints
+  the same bare lines as before, byte for byte: programs read those. `check.py` tests both.
+- The guide explains every line of every session at the moment you type it, takes `BUY 1 1 PEN 10 10.00` apart field
+  by field, and says why the format is positional. A command line made of words is a challenge card.
+
 **Fixed**
 - The course would have stopped its learner at file 8: the order book's tests included a header from Session 2.
   The audit now lives in `tests/audit.h`. `check_journey.py` walks the whole course from an empty folder and proves
   every stage of it builds, tests and passes.
+- Found by an independent read of every file: the benchmark called price levels "orders resting" and counted
+  cancels as trades; four comments said something the code does not do; a dozen files used a standard header they
+  did not include. All corrected.
 - The guide's walkthrough (notes beside the code, lines lighting up) now stays side by side on an iPad, and narrow
   screens get the navigation as a bar across the top.
 

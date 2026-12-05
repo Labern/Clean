@@ -548,6 +548,19 @@ NOTES = {
          "appears at once and never lands in the middle of the event stream."),
     ],
     "src/main.cpp": [
+        ("constexpr std::string_view green", "constexpr std::string_view normal", "Talking to the terminal",
+         "A terminal does not print these characters: it obeys them. Each begins with the escape character, written "
+         "<code>\\033</code>, then <code>[</code>, some numbers and an <code>m</code>. <code>1</code> is bold, "
+         "<code>2</code> is dim, <code>32</code> is green, <code>0</code> undoes everything. They are named once, here, "
+         "so the rest of the file says <code>green</code> and not a string of punctuation."),
+        ("struct Presentation", "};", "One row of a table",
+         "How one kind of event is shown to a person: its first word, its colour, and a few words saying what it means "
+         "and what each field is. Three <code>std::string_view</code> members: views of text that lives in the program "
+         "itself, so nothing is copied or allocated."),
+        ("constexpr std::array<Presentation, 10> presentations", "}};", "A table, not ten ifs",
+         "The whole policy for showing events is this table: add a kind of event and you add a row. "
+         "<code>constexpr</code>, so it is built by the compiler and costs nothing when the program starts. The double "
+         "braces are one pair for the <code>std::array</code> and one for the plain array inside it."),
         ("struct Options", "};", "The program's settings",
          "A plain struct with defaults. <code>std::filesystem::path</code> is the standard type for a file name."),
         ("for (int i = 1; i < argc; ++i)", "throw std::invalid_argument", "Reading the command line",
@@ -558,13 +571,26 @@ NOTES = {
          "The operating system calls this when you press Ctrl-C. Inside it almost nothing is safe to call. Closing "
          "standard input is, and it makes the read loop end the ordinary way. <code>::close</code> with leading "
          "colons means the global function, not one of ours."),
+        ("void show(std::string_view events)", "start = end + 1;\n    }\n}", "Showing the answer to a person",
+         "The answer may hold many lines, so this walks it a line at a time. <code>find</code> gives the position of "
+         "the next line end; <code>substr</code> on a view makes another view. The first word picks the row of the "
+         "table with <code>std::find_if</code> and a lambda. The event is printed in its colour, then its meaning "
+         "underneath, dimmed. A line whose first word is not in the table is still printed, in bold."),
+        ("void send(std::string& out, bool to_terminal)", "out.clear();\n}", "Two kinds of reader",
+         "A person gets colour and words. A program gets the bare events, byte for byte the wire format, because a "
+         "program reading <code>ACCEPTED 1 1 PEN BUY 10 10.00</code> must not find colour codes in it. This is why "
+         "<code>ls</code> shows colour on your screen and none when its output goes into a file."),
         ("if (std::ifstream saved{options.journal})", "engine.attach(*journal);", "Replay, then start journalling",
          "The file is opened in the <code>if</code>: true if it exists. Then the journal is constructed in place with "
          "<code>emplace</code> and attached. Order matters: replay first, or every replayed line would be written again."),
         ("std::signal(SIGINT, stop_reading);", "std::signal(SIGTERM, stop_reading);", "Asking to be told",
          "Ctrl-C sends <code>SIGINT</code>; <code>kill</code> sends <code>SIGTERM</code>. Both now call our handler "
          "instead of ending the program on the spot."),
-        ("while (std::getline(std::cin, line))", "out.clear();\n        }\n    }", "The read loop",
+        ("const bool to_terminal = ::isatty(STDOUT_FILENO) == 1;", None, "Who is reading?",
+         "<code>isatty</code> asks the operating system whether a stream is a terminal. Standard output is a terminal "
+         "when you run the program by hand, and a pipe when another program runs it or you send its output to a file. "
+         "Asked once, before the loop."),
+        ("while (std::getline(std::cin, line))", "send(out, to_terminal);\n        }\n    }", "The read loop",
          "Read a line, handle it, and when no more input is waiting, flush the journal and then write the answers. "
          "The loop ends when <code>getline</code> fails: end of input."),
         ("try\n    {", "return EXIT_FAILURE;", "One place where exceptions end",

@@ -11,7 +11,9 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstddef>
+#include <optional>
 #include <string>
+#include <vector>
 
 using namespace orderbook;
 using namespace orderbook::test;

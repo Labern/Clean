@@ -17,11 +17,13 @@ class PriceLevel;
 /// the only code that writes to it.
 ///
 /// The queue links live inside the order itself (an "intrusive" list). The order is
-/// its own list node, so joining or leaving a queue allocates nothing and removing
-/// an order from the middle is three pointer writes.
+/// its own list node, so joining or leaving a queue allocates nothing, and removing
+/// an order from the middle is five pointer writes: two to join its neighbours to
+/// each other, three to clear its own links.
 ///
 /// Members run from widest to narrowest. The compiler must place each member at an
-/// address that is a multiple of its own size, and fills any gap with padding;
+/// address that is a multiple of its alignment, which for these members is their
+/// size, and fills any gap with padding;
 /// ordering by size leaves one gap, at the end. Written as side, id, remaining,
 /// price, account and then the pointers, the same members take 64 bytes, not 56.
 struct Order

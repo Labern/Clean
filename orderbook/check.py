@@ -32,7 +32,9 @@ from __future__ import annotations
 import json
 import os
 import platform
+import pty
 import re
+import select
 import shutil
 import subprocess
 import sys
@@ -85,7 +87,7 @@ STEPS = [
       "replay": ["price_level", "order_book", "balance", "account", "exchange", "protocol", "journal", "engine"]}),
     ("include/orderbook/log.h", "one line to standard error", None),
     ("src/log.cpp", "levels and a timestamp", None),
-    ("src/main.cpp", "options, signals, the read loop", "program"),
+    ("src/main.cpp", "options, signals, the read loop, output a person can read", "program"),
 ]
 PARTS = ["price_level", "order_book", "balance", "account", "exchange", "protocol", "journal", "engine", "log"]
 
@@ -207,7 +209,7 @@ def check_program() -> tuple[int, int, str]:
     if stale(program, *objects):
         done = run([CXX, *objects, "-o", program])
         if done.returncode != 0:
-            return 0, 4, "the program would not link:\n" + first_errors(done.stderr)
+            return 0, 5, "the program would not link:\n" + first_errors(done.stderr)
 
     def session(lines: list[str], *arguments: str) -> subprocess.CompletedProcess:
         return run([program, "--quiet", *arguments], input="\n".join(lines) + "\n", timeout=20)
@@ -239,7 +241,39 @@ def check_program() -> tuple[int, int, str]:
         passed += 1
     else:
         problems.append("end of input should be a clean exit with code 0")
-    return passed, 4, "\n      ".join(problems)
+
+    # The same program with a terminal for its output, the way a person runs it.
+    shown = at_a_terminal(program, "SYMBOL PEN 0.01\n")
+    lines = shown.split(b"\n")
+    if lines[0] == b"\033[1;32mSYMBOL PEN 0.01\033[0m" and len(lines) > 1 and lines[1].startswith(b"\033[2m  "):
+        passed += 1
+    else:
+        problems.append("at a terminal each event should be bold and coloured (\\033[1;32m … \\033[0m for one that "
+                        "succeeded) with a dimmed line under it saying what it means; through a pipe, bare text.\n"
+                        "        At a terminal your program printed " + repr(shown)[1:])
+    return passed, 5, "\n      ".join(problems)
+
+
+def at_a_terminal(program: Path, typed: str) -> bytes:
+    """Runs the program with a terminal as its standard output and returns what it printed there."""
+    terminal, programs_end = pty.openpty()
+    running = subprocess.Popen([str(program), "--quiet"], stdin=subprocess.PIPE, stdout=programs_end,
+                               stderr=subprocess.DEVNULL)
+    os.close(programs_end)
+    running.stdin.write(typed.encode())
+    running.stdin.close()
+    printed = b""
+    try:
+        running.wait(timeout=20)
+        while select.select([terminal], [], [], 0.5)[0]:
+            piece = os.read(terminal, 4096)
+            if not piece:
+                break
+            printed += piece
+    except (OSError, subprocess.TimeoutExpired):
+        running.kill()
+    os.close(terminal)
+    return printed.replace(b"\r\n", b"\n")
 
 
 def check_build(written: list[str], tests: list[str], finished: bool) -> tuple[int, int, str]:

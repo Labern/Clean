@@ -6,6 +6,7 @@
 #include "orderbook/exchange.h"
 #include "orderbook/types.h"
 
+#include <cstddef>
 #include <expected>
 #include <string>
 #include <string_view>
@@ -25,9 +26,9 @@ namespace orderbook
 ///
 /// Prices and cash are written in pounds: 10.05, 10.5 or 10. They are turned into
 /// whole pence here, at the boundary, and nothing beyond this file ever sees a decimal
-/// point. Text, because a person can type it and read the
-/// journal with their own eyes. Simplified: real exchanges use fixed-width binary
-/// messages, which are faster to read and write but cannot be typed by hand.
+/// point. Text, because a person can type it and read the journal with their own
+/// eyes. Simplified: real exchanges use fixed-width binary messages, which are faster
+/// to read and write but cannot be typed by hand.
 ///
 /// This is the boundary of the system. Everything that arrives here is untrusted, so
 /// this is where every field is checked for shape: the right number of fields, and

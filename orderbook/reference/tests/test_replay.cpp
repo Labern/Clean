@@ -8,8 +8,10 @@
 
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <random>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -19,7 +21,7 @@ namespace
 {
 
 /// A few thousand lines of believable trading, the same every run: three stocks,
-/// eight accounts, limit and market orders around a drifting price, and cancels.
+/// eight accounts, limit and market orders around a steady price, and cancels.
 /// Some orders are deliberately bad, because rejections must replay too.
 std::vector<std::string> random_session(std::size_t orders)
 {

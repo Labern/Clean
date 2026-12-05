@@ -1,7 +1,9 @@
 #include "orderbook/exchange.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <utility>
+#include <variant>
 
 namespace orderbook
 {

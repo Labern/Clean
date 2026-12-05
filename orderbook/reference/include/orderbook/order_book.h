@@ -33,7 +33,7 @@ namespace orderbook
 ///   PriceLevel    the first-in, first-out queue at one price, linked through the
 ///                 orders themselves.
 ///
-/// The book knows nothing about money, accounts' balances, files or sockets. It is
+/// The book knows nothing about accounts, balances, files or sockets. It is
 /// handed an order, and it appends what happened to a list of events. Given the same
 /// orders in the same sequence it always produces the same events.
 class OrderBook

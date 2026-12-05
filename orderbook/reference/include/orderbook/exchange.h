@@ -55,7 +55,7 @@ public:
     /// Credits cash or shares to an account, opening the account if it is new.
     std::expected<void, RejectReason> deposit(const Deposit& deposit);
 
-    /// Checks, reserves, matches and settles one order. On success, appends an
+    /// Validates, reserves, matches and settles one order. On success, appends an
     /// OrderAccepted and everything that followed from it to `events`.
     std::expected<OrderStatus, RejectReason> submit(const NewOrder& order,
                                                     std::vector<Event>& events);
