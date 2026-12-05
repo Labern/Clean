@@ -347,7 +347,7 @@ def _added(*files: str) -> str:
 
 # When each part of the build file is written. `after` is the step that triggers it.
 GROWTH = [
-    dict(when="Now, in Session 0",
+    dict(when="Session 0",
          add="The top of the file: from <code>cmake_minimum_required</code> down to the <code>endif()</code> that "
              "closes <code>if(ORDERBOOK_SANITIZE)</code>",
          then="Nothing to build yet. CMake reads the file and accepts it."),

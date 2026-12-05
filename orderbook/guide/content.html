@@ -48,7 +48,7 @@
 <div class="lab" id="lab">
   <div>
     <h5>Place an order</h5>
-    <div class="field"><label for="la">Account</label><select id="la"><option value="1">1 (you)</option><option value="2">2</option><option value="3">3</option></select></div>
+    <div class="field"><label for="la">Account</label><select id="la"><option value="1">1 · Lemon</option><option value="2">2 · Sol</option><option value="3">3</option></select></div>
     <div class="field"><label for="lq">Quantity</label><input id="lq" value="50" inputmode="numeric"></div>
     <div class="field"><label for="lp">Price</label><input id="lp" value="10.01" title="A price in pounds, or the word MARKET"></div>
     <div class="sides"><button class="buy" id="lbuy">Buy</button><button class="sell" id="lsell">Sell</button></div>
@@ -602,7 +602,7 @@ Process 9936 stopped
 <b>(lldb) next</b>
 <b>(lldb) continue</b>
 <b>(lldb) quit</b></div>
-<table class="term">
+<table class="term said">
   <tr><th>Command</th><th>Short</th><th>What it does</th></tr>
   <tr><td><code>breakpoint set --file order_book.cpp --line {{lineof reference/src/order_book.cpp|reason = CancelReason::NoLiquidity;}}</code></td><td><code>b order_book.cpp:{{lineof reference/src/order_book.cpp|reason = CancelReason::NoLiquidity;}}</code></td><td>Stop when the program reaches that line. <code>b OrderBook::cancel</code> stops at a function instead.</td></tr>
   <tr><td><code>run</code></td><td><code>r</code></td><td>Start the program. What follows <code>run</code> is passed to it: here, which tests to run.</td></tr>

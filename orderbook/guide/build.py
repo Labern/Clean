@@ -152,7 +152,7 @@ def steps_html() -> str:
 def growth_html() -> str:
     """The schedule for the build file: what to add, and when."""
     rows = "".join(f'<tr><td>{row["when"]}</td><td>{row["add"]}</td><td>{row["then"]}</td></tr>' for row in GROWTH)
-    return ('<table><tr><th>When</th><th>Add to <code>CMakeLists.txt</code></th>'
+    return ('<table class="growth"><tr><th>When you finish</th><th>Add to <code>CMakeLists.txt</code></th>'
             f'<th>What the build then gives you</th></tr>{rows}</table>')
 
 
