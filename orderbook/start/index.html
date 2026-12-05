@@ -38,7 +38,7 @@ h1 i{font-style:normal;color:var(--idle)}
 .ticker b{color:var(--ink);font-weight:500}.ticker .up{color:var(--buy)}.ticker .down{color:var(--sell)}
 
 /* the four things */
-.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 .card{display:flex;flex-direction:column;gap:10px;border:1px solid var(--line);border-radius:16px;padding:20px;transition:border-color .15s,transform .15s,background .15s;min-height:220px}
 .card:hover{border-color:var(--ink);transform:translateY(-3px);background:#0a0a0a}
 .card .n{font:500 11.5px var(--mono);color:var(--muted);letter-spacing:.06em}
@@ -109,34 +109,44 @@ footer{margin-top:110px;padding-top:18px;border-top:1px solid var(--line);font-s
   <h1>OrderBook<i>();</i></h1>
   <p class="lede">A stock exchange in C++, in pounds sterling. You write every line of it; this is everything you need to start.</p>
   <div class="facts">
-    <div><b>23</b><span>files, in writing order</span></div>
-    <div><b>1,568</b><span>lines of code to write</span></div>
+    <div><b>24</b><span>files, in writing order</span></div>
+    <div><b>1,572</b><span>lines of C++ to write</span></div>
     <div><b>78</b><span>tests that examine your version</span></div>
-    <div><b>9 million</b><span>orders and cancels a second</span></div>
+    <div><b>7 million</b><span>orders and cancels a second, or more</span></div>
   </div>
 </section>
 
 <section id="open">
   <h2><span>01</span>Open</h2>
   <div class="cards">
-    <a class="card key" href="https://claude.ai/artifact/8YozVS42w8fS4n7YghR5SH" target="_blank" rel="noopener">
+    <a class="card key" href="https://labern.github.io/Clean/orderbook/guide/" target="_blank" rel="noopener">
       <span class="n">READ FIRST</span><h3>The guide</h3>
-      <p>The market, the toolchain, the design, then all 23 files with walkthroughs: notes on the left, code on the right, lit up as you hover and scroll.</p>
+      <p>The market, the whole toolchain in eleven steps at the keyboard, the design, then all 24 files, each with a walkthrough.</p>
       <span class="go">Open the guide <i>→</i></span>
     </a>
-    <a class="card" href="https://github.com/Labern/Clean/blob/claude/exciting-archimedes-et5npr/orderbook/guide/OrderBook-Guide-Short.pdf" target="_blank" rel="noopener">
+    <a class="card key" href="https://labern.github.io/Clean/orderbook/guide/#step0" target="_blank" rel="noopener">
+      <span class="n">NOTES BESIDE THE CODE</span><h3>The walkthrough</h3>
+      <p>Opens straight into the first one. Notes on the left, code on the right; scroll or tap a note and the lines it is about light up. Works on the iPad.</p>
+      <span class="go">Open a walkthrough <i>→</i></span>
+    </a>
+    <a class="card" href="https://labern.github.io/Clean/orderbook/guide/OrderBook-Guide-Short.pdf" target="_blank" rel="noopener">
       <span class="n">FOR THE IPAD</span><h3>Short PDF</h3>
-      <p>31 pages: every lesson, without the full listings. Opens in the browser; Share, then Books, to keep it.</p>
+      <p>@@SHORT@@ pages: every lesson, without the full listings. Opens in the browser; Share, then Books, to keep it.</p>
       <span class="go">Read the short PDF <i>→</i></span>
     </a>
-    <a class="card" href="https://github.com/Labern/Clean/blob/claude/exciting-archimedes-et5npr/orderbook/guide/OrderBook-Guide.pdf" target="_blank" rel="noopener">
+    <a class="card" href="https://labern.github.io/Clean/orderbook/guide/OrderBook-Guide.pdf" target="_blank" rel="noopener">
       <span class="n">THE WHOLE THING</span><h3>Full PDF</h3>
-      <p>154 pages: every file, every walkthrough note and every test, on paper.</p>
+      <p>@@FULL@@ pages: every file, every walkthrough note and every test, on paper.</p>
       <span class="go">Read the full PDF <i>→</i></span>
+    </a>
+    <a class="card" href="https://labern.github.io/Clean/orderbook/drills/" target="_blank" rel="noopener">
+      <span class="n">WARM UP</span><h3>Drills</h3>
+      <p>Twenty short programs, one idea each, with a page that checks every key as you type them.</p>
+      <span class="go">Open the drills <i>→</i></span>
     </a>
     <a class="card" href="https://github.com/Labern/Clean/tree/claude/exciting-archimedes-et5npr/orderbook" target="_blank" rel="noopener">
       <span class="n">ON GITHUB</span><h3>The code</h3>
-      <p>The finished engine in <code>reference/</code>, the checker, the drills, the attacks and the web platform.</p>
+      <p>The finished engine in <code>reference/</code>, the checker, the drills, the attacks and the web platform. This is version 2.</p>
       <span class="go">Browse the code <i>→</i></span>
     </a>
   </div>
@@ -144,6 +154,10 @@ footer{margin-top:110px;padding-top:18px;border-top:1px solid var(--line);font-s
 
 <section id="film">
   <h2><span>02</span>Watch it work</h2>
+  <div class="film"><video src="media/walkthrough.mp4" poster="media/walkthrough-poster.jpg" controls muted playsinline preload="metadata"></video></div>
+  <div class="caption" style="margin-bottom:34px">
+    <span>The guide's walkthrough: notes beside the code. Read down the notes and the lines each one is about light up; tap a note or a line of code to jump between them. <a href="https://labern.github.io/Clean/orderbook/guide/#step0" target="_blank" rel="noopener" style="color:inherit">Open it yourself.</a></span>
+  </div>
   <div class="film"><video id="video" src="media/demo.mp4" poster="media/poster.jpg" controls muted playsinline preload="metadata"></video></div>
   <div class="caption">
     <span>The real engine, recorded running here: six weeks of history, two orders placed by hand, then a live flash crash.</span>
@@ -154,7 +168,7 @@ footer{margin-top:110px;padding-top:18px;border-top:1px solid var(--line);font-s
 <section id="look">
   <h2><span>03</span>What it looks like</h2>
   <div class="gallery">
-    <figure class="wide"><img src="media/guide-walkthrough.jpg" alt="A walkthrough in the guide: notes on the left, code on the right with the described lines lit"><figcaption><b>The walkthrough</b>Each note lights the lines it describes. Hover over the code and its note lights instead.</figcaption></figure>
+    <figure class="wide"><img src="media/guide-walkthrough.jpg" alt="A walkthrough in the guide: notes on the left, code on the right with the described lines lit"><figcaption><b>The walkthrough</b>Each note lights the lines it describes. Tap a line of code and its note lights instead.</figcaption></figure>
     <figure><img src="media/guide-market.jpg" alt="The live order book in the guide"><figcaption><b>The market, live</b>A small book in the guide to try every term on, before any C++.</figcaption></figure>
     <figure><img src="media/drills.jpg" alt="The drills typing trainer"><figcaption><b>Drills</b>Twenty short programs to read, then type, with the cursor checking every key.</figcaption></figure>
     <figure><img src="media/ui-history.jpg" alt="The trading page showing daily candles"><figcaption><b>Six weeks of history</b>RAN follows the Dow through the 2010 Flash Crash, built from real trades in the engine.</figcaption></figure>
@@ -173,14 +187,20 @@ footer{margin-top:110px;padding-top:18px;border-top:1px solid var(--line);font-s
 <span class="k">git</span> clone <span class="f">--branch</span> claude/exciting-archimedes-et5npr https://github.com/Labern/Clean.git ~/Clean</div></li>
     <li><h4>Install the tools, once</h4><p>Apple's compiler, plus four tools from Homebrew.</p>
 <div class="term"><button class="copy">Copy</button><span class="k">xcode-select</span> <span class="f">--install</span>
-<span class="k">brew</span> install cmake ninja catch2 clang-format</div></li>
-    <li><h4>Read the guide's first four sections</h4><p>The market, the plan, Session 0 (build the finished engine by hand with <code>clang++</code>, one command at a time), and the design.</p></li>
+<span class="k">brew</span> install cmake ninja catch2 clang-format
+
+<span class="c"># optional: prove your machine. Copy the finished code and check the copy: 24 of 24.</span>
+<span class="k">cd</span> ~/Clean/orderbook
+<span class="k">cp</span> <span class="f">-R</span> reference sanitycheck <span class="o">&amp;&amp;</span> <span class="k">python3</span> check.py sanitycheck <span class="o">&amp;&amp;</span> <span class="k">rm</span> <span class="f">-rf</span> sanitycheck</div></li>
+    <li><h4>Read the guide's first sections, and do Session 0</h4><p>The market, the plan, then Session 0 at the keyboard: build the finished engine by hand with <code>clang++</code>, write a Makefile, drive CMake, start your own build file, use the debugger. Then the design.</p></li>
     <li><h4>Open two VS Code windows</h4><p>The finished code on the left, your empty folder on the right.</p>
 <div class="term"><button class="copy">Copy</button><span class="k">cd</span> ~/Clean/orderbook
-<span class="k">code</span> reference                        <span class="c"># window one: finished</span>
+<span class="k">code</span> reference                                 <span class="c"># window one: finished</span>
 <span class="k">mkdir</span> <span class="f">-p</span> mine/include/orderbook mine/src
-<span class="k">code</span> mine                             <span class="c"># window two: yours</span></div></li>
-    <li><h4>Write the 23 files, in order</h4><p>Start with <code>mine/include/orderbook/types.h</code>. After each file, run the checker: it compiles your file with every warning on, runs the finished code's tests against yours, and names the next file.</p>
+<span class="k">cp</span> <span class="f">-R</span> reference/tests reference/bench mine/    <span class="c"># the tests and the benchmark</span>
+<span class="k">cp</span> reference/.clang-format mine/               <span class="c"># the layout rules</span>
+<span class="k">code</span> mine                                      <span class="c"># window two: yours</span></div></li>
+    <li><h4>Write the 24 files, in order</h4><p>The first is your build file, <code>mine/CMakeLists.txt</code>, started in Session 0; then <code>mine/include/orderbook/types.h</code> and the other 22 files of C++. After each file, run the checker: it compiles your file with every warning on, runs the finished code's tests against yours, checks your build file has kept up, and names the next file.</p>
 <div class="term"><button class="copy">Copy</button><span class="k">python3</span> check.py</div></li>
     <li><h4>Send me each file</h4><p>With your comments and questions. I check it against the reference and explain the design: the choice, the alternatives, what each costs.</p></li>
     <li><h4>Then rebuild it from memory</h4><p>Exam mode in the guide hides every listing. Write it again in <code>again/</code> and run <code>python3 check.py again</code>.</p></li>
@@ -193,7 +213,7 @@ footer{margin-top:110px;padding-top:18px;border-top:1px solid var(--line);font-s
     <div>
       <p>The web page runs your engine as a live program, so it runs on your Mac, not on a link. Start it, then open:</p>
       <p class="address"><span class="dot"></span>127.0.0.1:8000</p>
-      <p style="color:var(--muted);font-size:14px">Today it runs the finished engine. When your 23 files pass, point it at yours and the same page runs your C++.</p>
+      <p style="color:var(--muted);font-size:14px">Today it runs the finished engine. When your 24 files pass, point it at yours and the same page runs your C++. You trade as Lemon or Sol.</p>
     </div>
 <div class="term"><button class="copy">Copy</button><span class="k">cd</span> ~/Clean/orderbook
 <span class="k">cmake</span> <span class="f">-S</span> reference <span class="f">-B</span> reference/build <span class="f">-G</span> Ninja
@@ -202,8 +222,7 @@ footer{margin-top:110px;padding-top:18px;border-top:1px solid var(--line);font-s
 <span class="k">python3</span> platform/gateway.py <span class="f">--history</span> 6
 
 <span class="c"># later, on your own engine:</span>
-<span class="k">cmake</span> <span class="f">-S</span> reference <span class="f">-B</span> mine/build <span class="f">-G</span> Ninja <span class="f">-DORDERBOOK_ENGINE_DIR</span>=../mine
-<span class="k">cmake</span> <span class="f">--build</span> mine/build
+<span class="k">cmake</span> <span class="f">--build</span> mine/build                 <span class="c"># your own build file</span>
 <span class="k">python3</span> platform/gateway.py <span class="f">--engine</span> mine/build/orderbook <span class="f">--history</span> 6</div>
   </div>
 </section>

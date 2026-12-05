@@ -7,7 +7,7 @@ content.html is the text of the guide. Wherever it needs a listing or a number i
 says so with a marker, and this script fills the marker from the engine itself, so
 the guide can never quote code that is not the code.
 
-    {{code engine/src/price_level.cpp}}    a highlighted listing
+    {{code reference/src/price_level.cpp}}    a highlighted listing (add `keep` to print it in the short PDF too)
     {{lines 1}}  {{code_lines total}}       line counts per session or in total
     {{steps}}                               the writing order: the build file, then 23 files of C++
     {{growth}}                              when each line of the build file is added
@@ -43,14 +43,14 @@ def count(path: Path) -> tuple[int, int]:
     return len(lines), sum(1 for line in lines if line.strip() and not line.strip().startswith(comment))
 
 
-def listing(relative: str, open_: bool = False, title: str | None = None) -> str:
+def listing(relative: str, open_: bool = False, title: str | None = None, keep: bool = False) -> str:
     path = ROOT / relative
     source = path.read_text().rstrip("\n")
     total, code = count(path)
     numbers = "\n".join(str(i) for i in range(1, total + 1))
     name = title or relative
     painted = highlight.cmake(source) if is_cmake(path) else highlight.cpp(source)
-    return (f'<details class="listing"{" open" if open_ else ""}><summary><b>{name}</b>'
+    return (f'<details class="listing{" keep" if keep else ""}"{" open" if open_ else ""}><summary><b>{name}</b>'
             f'<span>{total} lines · {code} of code</span></summary>'
             f'<div class="code"><button class="copy" type="button">Copy</button>'
             f'<pre class="nums">{numbers}</pre><pre class="src"><code>{painted}</code></pre></div></details>')
@@ -153,7 +153,7 @@ def growth_html() -> str:
     """The schedule for the build file: what to add, and when."""
     rows = "".join(f'<tr><td>{row["when"]}</td><td>{row["add"]}</td><td>{row["then"]}</td></tr>' for row in GROWTH)
     return ('<table><tr><th>When</th><th>Add to <code>CMakeLists.txt</code></th>'
-            f'<th>What <code>cmake --build build</code> then gives you</th></tr>{rows}</table>')
+            f'<th>What the build then gives you</th></tr>{rows}</table>')
 
 
 def layout_html() -> str:
@@ -199,7 +199,7 @@ def fill(text: str) -> str:
             return str(count(ROOT / words[1])[0])
         key, arguments = words[0], words[1:]
         if key == "code":
-            return listing(arguments[0], open_="open" in arguments)
+            return listing(arguments[0], open_="open" in arguments, keep="keep" in arguments)
         if key in ("files", "lines", "code_lines"):
             which = arguments[0]
             value = counts["total" if which == "total" else int(which)][("files", "lines", "code_lines").index(key)]

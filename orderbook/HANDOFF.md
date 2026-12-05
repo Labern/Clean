@@ -2,9 +2,12 @@
 
 Paste this into a new chat to carry on. Part 1 is all you need to use it. Part 2 is how it was built, for reference.
 
-Start here: https://claude.ai/artifact/1xhhmkrPRtUmPE6YVcoaYU
-Guide: https://claude.ai/artifact/8YozVS42w8fS4n7YghR5SH
+Start here: https://labern.github.io/Clean/orderbook/
+Guide: https://labern.github.io/Clean/orderbook/guide/
+Short PDF: https://labern.github.io/Clean/orderbook/guide/OrderBook-Guide-Short.pdf
 Repository: https://github.com/Labern/Clean/tree/claude/exciting-archimedes-et5npr/orderbook
+
+This is version 2 (5 December 2026). `orderbook/CHANGELOG.md` lists what changed from version 1.
 
 Owed: when I finish, a page I can show others: what it is, what I built, why it is impressive.
 
@@ -21,12 +24,13 @@ A stock exchange in C++23 that I (Labern) am writing by hand as a course. In ord
 | Path | What |
 |---|---|
 | `orderbook/guide/index.html` | The guide. Read first. Open in a browser. |
-| `orderbook/guide/OrderBook-Guide-Short.pdf` | The short guide, 31 pages: the lessons without the listings. |
-| `orderbook/guide/OrderBook-Guide.pdf` | The full guide, 144 pages, every listing and note. |
+| `orderbook/guide/OrderBook-Guide-Short.pdf` | The short guide, @@SHORT@@ pages: the lessons without the listings. |
+| `orderbook/guide/OrderBook-Guide.pdf` | The full guide, @@FULL@@ pages, every listing and note. |
 | `orderbook/drills/index.html` | 20 short drills to read and type. |
 | `orderbook/reference/` | The finished C++, a complete project: `CMakeLists.txt`, `include/orderbook/`, `src/`, `tests/`, `bench/`. Open in one VS Code window. |
 | `orderbook/mine/` | My version: a folder I make from scratch, same shape, open in a second VS Code window. Not committed. |
-| `orderbook/check.py` | Checks my version, file by file. |
+| `orderbook/check.py` | Checks my version, file by file: the build file, then 23 files of C++. |
+| `orderbook/check_journey.py` | Walks the whole course in an empty folder and proves every stage of it works. |
 | `orderbook/attacks/` | Scripts that try to break the engine and the gateway. |
 | `orderbook/platform/` | The web side: Python gateway, PostgreSQL schema, trading page, simulator. Parked until the C++ is done. |
 
@@ -41,8 +45,12 @@ reference/build/orderbook_tests      # 78 tests
 reference/build/orderbook_bench      # speed
 reference/build/orderbook     # type commands; Ctrl-D to stop
 
+python3 check.py reference            # the checker on the finished code: 24 of 24
+
 code reference                        # VS Code window one: the finished code
 mkdir -p mine/include/orderbook mine/src
+cp -R reference/tests reference/bench mine/   # the tests and the benchmark, to read and to build against
+cp reference/.clang-format mine/              # the layout rules
 code mine                             # VS Code window two: mine, from scratch
 ```
 
@@ -51,18 +59,19 @@ code mine                             # VS Code window two: mine, from scratch
 Order: **code, then the command line, then the web page.**
 
 1. Read the guide's market section (bid, ask, spread, depth, volume, maker, taker).
-2. Session 0: build the reference by hand with `clang++`, one command at a time.
-3. Write 23 files in this order, in my own folder (`mine/include/orderbook/` for `.h`, `mine/src/` for `.cpp`):
+2. Session 0, eleven steps at the keyboard: build the reference by hand with `clang++`, look inside an object file, link it, cause an error at compile time, link time and run time, write a Makefile, drive CMake, start my own build file, use the debugger, and read the field guide to other people's projects.
+3. Write 24 files in this order, in my own folder (`mine/CMakeLists.txt`, `mine/include/orderbook/` for `.h`, `mine/src/` for `.cpp`):
+   - **Session 0, the build file:** `CMakeLists.txt`. I write its top in Session 0 and add a line each time a source file is finished; the guide has the schedule, and the checker says when it has fallen out of step.
    - **Session 1, the order book:** `types.h`, `order.h`, `price_level.h`, `price_level.cpp`, `command.h`, `event.h`, `order_book.h`, `order_book.cpp`
    - **Session 2, accounts and risk:** `balance.h`, `balance.cpp`, `account.h`, `account.cpp`, `exchange.h`, `exchange.cpp`
    - **Session 3, the command line:** `protocol.h`, `protocol.cpp`, `journal.h`, `journal.cpp`, `engine.h`, `engine.cpp`, `log.h`, `log.cpp`, `main.cpp`
-4. After each file: `python3 check.py`. It compiles my file with warnings as errors, runs the reference tests against my code, and names the next file.
+4. After each file: add it to my build file if it is a source file, `cmake --build build` inside `mine`, then `python3 check.py`. The checker compiles my file with warnings as errors, runs the reference tests against my code, checks my build file is in step, and names the next file. At the end it builds everything with my own build file.
 5. I send each file with my comments and questions. The assistant checks it against the reference and explains the design: the choice, the alternatives, what each costs.
-6. Then I rebuild all 23 from memory (Exam mode in the guide hides the listings; `python3 check.py again` checks a folder called `again/`).
+6. Then I rebuild all 24 from memory (Exam mode in the guide hides the listings; `python3 check.py again` checks a folder called `again/`).
 7. **Session 4, harden it:** five weaknesses were left in for me to fix (see below).
 8. Then challenges: order pool, flat price ladder, a journal thread, strong types, more order types, circuit breakers, binary protocol, bots in C++, an interface other programs can call.
 
-**Where I am now:** 0 of 23 files written.
+**Where I am now:** 0 of 24 files written.
 
 ### How the assistant should work with me
 
@@ -114,18 +123,20 @@ One real bug was found and fixed with my permission: repeated huge deposits over
 It runs, and uses whatever engine binary it is pointed at, so my own build becomes the real backend:
 
 ```
-cmake -S reference -B mine/build -G Ninja -DORDERBOOK_ENGINE_DIR=../mine && cmake --build mine/build
+cmake -S mine -B mine/build -G Ninja && cmake --build mine/build     # my own build file
 pip install -r platform/requirements.txt
 python3 platform/gateway.py --engine mine/build/orderbook --history 6 --database postgresql://localhost/orderbook
 ```
 
-Stocks: PEN, MIS, RAN, BIG against GBP. `--history 6` trades six weeks of simulated history through the engine first, each stock following a real episode (Nvidia May 2023, GameStop January 2021, the 2010 Flash Crash, SVB March 2023). Simple and full views; chart views from live to daily. Still to come when I ask: polish, users and logins, an interface for other programs.
+The page trades as Lemon (account 1) or Sol (account 2). Stocks: PEN, MIS, RAN, BIG against GBP. `--history 6` trades six weeks of simulated history through the engine first, each stock following a real episode (Nvidia May 2023, GameStop January 2021, the 2010 Flash Crash, SVB March 2023). Simple and full views; chart views from live to daily. Still to come when I ask: polish, users and logins, an interface for other programs.
 
 ---
 
 ## Part 2: how it was built (reference only)
 
-- **Reference engine:** 23 files, 2,172 lines, 1,568 of code. Builds with every warning as an error on GCC 13 and on Clang 18 with libc++; all 78 tests pass, including under address and undefined-behaviour sanitizers. About 9.5 million operations a second in process, 2.5 million as text.
+- **Reference engine:** 23 files of C++, 2,207 lines, 1,572 of code, and a 77-line build file. Builds with every warning as an error on GCC 13 and on Clang 18 with libc++; all 78 tests pass, including under address and undefined-behaviour sanitizers. Measured at 6.5 to 9.5 million operations a second in process and 1.2 to 2.5 million as text, on a shared cloud machine on a busy and a quiet day; the figure moves with the machine.
+- **Version 2 against version 1:** `attacks/compare_engines.py` fed both engines the same 2,352,280 command lines; all 153 MB of output matched byte for byte, a stop and replay from the journal included. The one intended difference: a 65,536th stock is now refused as `TOO_MANY_SYMBOLS`.
+- **The course itself is tested:** `check_journey.py` starts from an empty folder, adds the files in writing order, grows the build file by the guide's schedule, and checks that every stage builds, passes its tests and passes the checker.
 - **Tests:** Catch2, written to read as a specification. Storm tests audit the whole exchange after every order of a flash crash, a squeeze and a cancel storm. Replay test journals 5,000 random orders and rebuilds from the file.
 - **Attacks:** `attacks/attack_engine.py` gives 11 held, 5 weak, 0 broken. `attacks/attack_gateway.py` is written but has not been run to completion.
 - **Guide:** built by `python3 guide/build.py` from `guide/content.html`, `language.html`, `steps.py` and `notes.py`. Every listing and line count is read from the source, and the build fails if a note no longer matches the code. `node guide/pdf.js` renders the full PDF and `node guide/pdf.js --short` the short one.

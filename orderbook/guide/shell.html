@@ -234,7 +234,7 @@ figure{margin:22px 0}figure svg{display:block;width:100%;height:auto}figcaption{
   .hero .facts{margin-top:60mm}
   section>h2{font-size:22pt}h3{font-size:14pt;break-after:avoid}h4,h5{break-after:avoid}
   .lede{font-size:13pt}
-  .card,.note,tr,dl.terms div,.bytes,figure{break-inside:avoid}
+  .card,.note,tr,dl.terms div,.bytes,figure,.code.small,.term-out{break-inside:avoid}
   .step>header{grid-template-columns:30px minmax(150px,220px) 1fr;break-after:avoid;border-top:1px solid var(--ink);margin-top:18px}
   .step header em{display:block!important}
   .step{border:0}.tour{display:block!important;animation:none}.notes{padding:0}.note{opacity:1}
@@ -243,7 +243,7 @@ figure{margin:22px 0}figure svg{display:block;width:100%;height:auto}figcaption{
   .code pre{font-size:8pt;white-space:pre-wrap}.code{overflow:visible}.term-out{font-size:8pt;white-space:pre-wrap}
   details.listing>.code{display:flex}
   /* the short edition: the lessons without the listings and line-by-line notes */
-  body.short .pane,body.short .note,body.short details.listing,body.short .notes>h5,body.short .notes>ul,
+  body.short .pane,body.short .note,body.short details.listing:not(.keep),body.short .notes>h5,body.short .notes>ul,
   body.short #language,body.short #streams,body.short #tests,body.short #speed,body.short .notes .learn{display:none!important}
   body.short section{break-before:auto;padding-top:12mm}body.short section.hero{padding-top:50mm;break-after:page}
   body.short .step{break-inside:avoid}body.short .tour{padding:0 0 4px}body.short h3.session{margin-top:10mm}

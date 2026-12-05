@@ -22,7 +22,10 @@ For GT7 Endgame:
 OrderBook(); (C++ exchange course):
 - Start here (public, works on the iPad): https://labern.github.io/Clean/orderbook/
 - Guide: https://labern.github.io/Clean/orderbook/guide/
+- The walkthrough (notes beside the code): https://labern.github.io/Clean/orderbook/guide/#step0
+- Drills: https://labern.github.io/Clean/orderbook/drills/
 - Short PDF: https://labern.github.io/Clean/orderbook/guide/OrderBook-Guide-Short.pdf
+- Full PDF: https://labern.github.io/Clean/orderbook/guide/OrderBook-Guide.pdf
 - Start here (Claude artifact): https://claude.ai/artifact/1xhhmkrPRtUmPE6YVcoaYU
 - The guide: https://claude.ai/artifact/8YozVS42w8fS4n7YghR5SH
 - Short PDF: https://github.com/Labern/Clean/blob/claude/exciting-archimedes-et5npr/orderbook/guide/OrderBook-Guide-Short.pdf
@@ -92,10 +95,11 @@ no build step, no dependencies.
   shop, decorating, friends, bakery, growth, day/night/rain). Single-file PWA,
   live at `labern.github.io/Clean/ribbit/`. See `ribbit/CLAUDE.md`.
 
-- `orderbook/` — OrderBook();: a stock exchange in C++23 that Labern hand-writes as a course. `reference/` is the
-  finished C++ (matching engine, accounts, text protocol, journal; `cmake -S orderbook/reference -B
-  orderbook/reference/build && cmake --build orderbook/reference/build`); `mine/` is his own, from scratch. See
-  `orderbook/CLAUDE.md`. `platform/` is the Python gateway, PostgreSQL schema, trading page
+- `orderbook/` — OrderBook();: a stock exchange in C++23 that Labern hand-writes as a course (version 2, see
+  `orderbook/CHANGELOG.md`). `reference/` is the finished C++ (matching engine, accounts, text protocol, journal;
+  `cmake -S orderbook/reference -B orderbook/reference/build && cmake --build orderbook/reference/build`); `mine/`
+  is his own, from scratch: 24 files, the build file included. After any change run
+  `python3 orderbook/check_journey.py`. See `orderbook/CLAUDE.md`. `platform/` is the Python gateway, PostgreSQL schema, trading page
   and market simulator around it. `attacks/` tries to break both. Rule from the owner: add no code to the
   reference without his permission; it must stay pure, human, professional C++.
 
