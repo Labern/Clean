@@ -1,0 +1,1051 @@
+=== text
+## `std::format`, properly
+
+`std::format` takes a pattern and some values and returns a `std::string`. Each pair of braces in the pattern is a hole. An empty pair takes the next value and prints it in the default way. Inside the braces, after a colon, you can say how.
+
+The part after the colon is read in a fixed order, and every piece is optional: a fill character and an alignment, a sign, a `#` for a prefix, a `0` for zero padding, a width, a precision after a full stop, and last a letter for the kind of output. `>` aligns right, `<` left, `^` centre. `x` is hexadecimal, `b` binary, `f` fixed decimal places, `e` scientific.
+
+The pattern is checked while compiling. If a hole asks for something its value cannot do, or there are more holes than values, the program does not build. That is the main thing it has over `printf`, where the same mistake is undefined behaviour at run time.
+
+@prog deep_text_format
+#include <format>     // std::format: builds text from a pattern
+#include <iostream>   // std::cout: prints text to the terminal
+#include <string>     // std::string: text that owns its own memory
+
+int main()
+{
+    std::string car {"Model S"};
+    int lapNumber {7};
+    double seconds {91.8};
+    int priceInPence {1005};
+
+    std::cout << std::format("{} lap {} took {} s\n", car, lapNumber, seconds);   //#plain
+    std::cout << std::format("[{:>10}] [{:<10}] [{:^10}]\n", car, car, car);   //#align
+    std::cout << std::format("[{:03}] [{:5}] [{:<5}]\n", lapNumber, lapNumber, lapNumber);   //#numbers
+    std::cout << std::format("[{:.1f}] [{:8.3f}] [{:e}]\n", seconds, seconds, seconds);   //#precision
+    std::cout << std::format("[{:x}] [{:#x}] [{:b}] [{:#010b}]\n", 202, 202, 202, 202);   //#bases
+    std::cout << std::format("GBP {}.{:02}\n", priceInPence / 100, priceInPence % 100);   //#pence
+    std::cout << std::format("{1} then {0} then {1}\n", "first", "second");   //#positions
+    std::cout << std::format("{{braces}} are doubled\n");   //#escape
+    return 0;
+}
+@end
+@note plain
+Three empty holes, three values, in order.
+@note align
+A width of ten, aligned right, left, and centred. Text aligns left by default.
+@note numbers
+A number padded with zeros to three digits, then in a width of five. Numbers align right by default.
+@note precision
+One decimal place. Three decimal places in a width of eight. Scientific form.
+@note bases
+The number 202 in hexadecimal, hexadecimal with its `0x` prefix, binary, and binary with prefix padded to ten characters. This is the form you want when reading flags and addresses.
+@note pence
+A price held as whole pence, printed as pounds and pence. The second hole is padded to two digits so that five pence prints as `05`.
+@note positions
+A number before the colon picks a value by position. Values can be used twice or out of order.
+@note escape
+A literal brace is written twice.
+@watch
+- `std::print` and `std::println`, new in C++23, are `std::format` and the output in one call. Use them where your standard library has them.
+- To make your own type printable with `{}`, you write a specialisation of `std::formatter`. A stream `operator<<` does not do it.
+- `std::format` builds a new string on every call. In a hot loop, `std::format_to` writes into a buffer you already have.
+@card engine
+Unreal has its own in the same style: `FString::Printf(TEXT("%s has %d lives"), *Name, Lives)` in the `printf` tradition, and `UE_LOG` on top of it. The `*` in front of an `FString` there gives the raw characters the pattern wants.
+
+## Turning text into numbers without trusting it
+
+Text that arrives from outside the program is the least trustworthy input there is. A command typed by a person, a line from a file, a message from the network: any of them can be malformed, and code that reads them must refuse cleanly.
+
+Two tools make that cheap. **`std::string_view`** is two things in one small object: the address of some characters and a count. It owns nothing. Taking a piece of one with `substr` makes another view of the same characters. So a line can be split into words without copying a single character.
+
+**`std::from_chars`** converts characters to a number. It does not skip spaces, does not use the machine's language settings, does not allocate and does not throw. It returns a small struct with two members: `ec`, an error code that is empty on success, and `ptr`, the address of the first character it did not use. Checking both tells you whether the whole word was a number.
+
+`find` on a view returns the position of a character, or the special value `npos` when it is not there.
+
+@prog deep_text_parse
+#include <charconv>       // std::from_chars: turns text into a number and reports failure without throwing
+#include <iostream>       // std::cout: prints text to the terminal
+#include <string>         // std::string: text that owns its own memory
+#include <string_view>    // std::string_view: a view of text owned by something else
+#include <system_error>   // std::errc: the error codes std::from_chars reports
+#include <vector>         // std::vector: a growable array
+
+std::vector<std::string_view> splitOnSpaces(std::string_view line)   //#split
+{
+    std::vector<std::string_view> words;
+    std::size_t start {0};
+    while (start < line.size())
+    {
+        std::size_t end {line.find(' ', start)};   //#find
+        if (end == std::string_view::npos)
+        {
+            end = line.size();
+        }
+        if (end > start)
+        {
+            words.push_back(line.substr(start, end - start));   //#substr
+        }
+        start = end + 1;
+    }
+    return words;
+}
+
+bool toInt(std::string_view text, int& result)   //#toint
+{
+    const char* first {text.data()};
+    const char* last {text.data() + text.size()};
+    std::from_chars_result outcome {std::from_chars(first, last, result)};   //#fromchars
+    return outcome.ec == std::errc {} && outcome.ptr == last;   //#check
+}
+
+int main()
+{
+    std::string command {"BUY PEN 10 1005"};
+    std::vector<std::string_view> words {splitOnSpaces(command)};
+
+    int quantity {0};
+    int price {0};
+    if (words.size() == 4 && toInt(words[2], quantity) && toInt(words[3], price))   //#use
+    {
+        std::cout << words[0] << ' ' << words[1] << ' ' << quantity * price << '\n';
+    }
+
+    int unused {0};
+    std::cout << toInt("12abc", unused) << toInt("", unused) << toInt("99999999999", unused) << '\n';   //#refuse
+    return 0;
+}
+@end
+@note split+find+substr
+Splitting without copying. Each word in the vector is a view into `command`.
+@note toint+fromchars
+`from_chars` takes the first and one-past-last addresses of the characters and a variable to fill.
+@note check
+Success means two things: no error, and every character was used. `std::errc {}` is the empty error code.
+@note use
+The command is accepted only if it has four words and both numbers convert.
+@note refuse
+Three refusals: letters after the digits, an empty word, and a number too big for an `int`.
+@watch
+- The views are only good while `command` is alive and unchanged. Return them from a function whose string was a local, and they dangle.
+- A `string_view` is not guaranteed to end in a zero byte. Never hand its `data()` to a C function that expects one.
+- `std::stoi` throws on bad input and accepts leading spaces and trailing rubbish. Fine for a quick tool, wrong for input you do not control.
+@card tesla
+Messages on a car's network are fixed-size binary frames, not text, but the discipline is the same: check the length, check each field's range, and reject the frame without acting on any of it if one check fails.
+@card you
+Your exchange's command line and journal are exactly this function: split, check the word count, convert, refuse with a reason.
+
+=== errors
+## What a `throw` leaves behind, and why moves must promise not to
+
+When a function throws part-way through, something has usually been half done. How much damage that leaves is described by three levels, and every function you read offers one of them.
+
+**The basic guarantee:** if I throw, nothing is leaked and every object is still valid, though its value may have changed. **The strong guarantee:** if I throw, everything is exactly as it was before the call. **The no-throw guarantee:** I never throw. A function marked `noexcept` makes that last promise, and if it breaks it the program is stopped.
+
+The strong guarantee is what makes `std::vector` interesting. When a vector grows, it must get its elements into a new block. Moving them is cheap, but if the third move throws, two elements are already gone from the old block and the vector cannot put things back. Copying is slower, but if a copy throws the old block is untouched.
+
+So the vector checks. If the element's move constructor is marked `noexcept`, it moves. If not, it copies, to keep its strong guarantee. A move constructor without `noexcept` therefore makes every growing vector of that type copy its contents, silently.
+
+`noexcept(expression)` with something in the brackets is a different use of the word: a question, answered while compiling, *could this expression throw?*
+
+@prog deep_errors_noexcept
+#include <iostream>   // std::cout: prints text to the terminal
+#include <utility>    // std::move: marks an object as one whose insides may be taken
+#include <vector>     // std::vector: a growable array
+
+struct CarefulBowl
+{
+    CarefulBowl() = default;
+
+    CarefulBowl(const CarefulBowl&)
+    {
+        std::cout << "    CarefulBowl copied\n";
+    }
+
+    CarefulBowl(CarefulBowl&&)   //#mightthrow
+    {
+        std::cout << "    CarefulBowl moved\n";
+    }
+};
+
+struct PromisingBowl
+{
+    PromisingBowl() = default;
+
+    PromisingBowl(const PromisingBowl&)
+    {
+        std::cout << "    PromisingBowl copied\n";
+    }
+
+    PromisingBowl(PromisingBowl&&) noexcept   //#promise
+    {
+        std::cout << "    PromisingBowl moved\n";
+    }
+};
+
+int main()
+{
+    std::vector<CarefulBowl> carefulShelf;
+    carefulShelf.reserve(1);
+    carefulShelf.emplace_back();
+    std::cout << "the careful shelf grows\n";
+    carefulShelf.emplace_back();   //#growcopy
+
+    std::vector<PromisingBowl> promisingShelf;
+    promisingShelf.reserve(1);
+    promisingShelf.emplace_back();
+    std::cout << "the promising shelf grows\n";
+    promisingShelf.emplace_back();   //#growmove
+
+    std::cout << noexcept(CarefulBowl {std::move(carefulShelf[0])}) << ' '
+              << noexcept(PromisingBowl {std::move(promisingShelf[0])}) << '\n';   //#ask
+    return 0;
+}
+@end
+@note mightthrow c
+A move constructor with no promise. As far as the compiler knows, it might throw.
+@note promise c
+The same constructor marked `noexcept`.
+@note growcopy
+The shelf has room for one and gets a second. The existing bowl has to reach the new block, and the output says *copied*.
+@note growmove
+The same line for the other type. The output says *moved*.
+@note ask
+The question form. 0 for the first type, 1 for the second. This is the test the vector makes.
+@watch
+- Mark move constructors and move assignments `noexcept`. The compiler-written ones already are, when every member's is. This is another reason for the rule of zero.
+- Destructors are `noexcept` without being marked. An exception escaping a destructor ends the program.
+- `emplace_back()` builds a new element in place from the arguments given. With no arguments it uses the default constructor.
+
+## Errors without exceptions
+
+A large part of the C++ world does not use exceptions at all. The F-35 rulebook forbids them. So does Google's style guide, and so do LLVM's coding standards. Unreal builds its modules with them switched off unless a module asks otherwise. The reasons differ, but they share one: an exception is a hidden path through every function between the `throw` and the `catch`, and for code that must be reviewed line by line or must run in bounded time, a hidden path is the wrong tool.
+
+What those codebases do is put the failure in the return type, where the caller cannot miss it. The oldest form is a status code. The modern form is `std::expected<Value, Error>`, added in C++23: an object that holds either the value the function produced, or the reason it could not.
+
+It has one member that makes a chain of steps readable. `and_then(nextStep)` says: *if I hold a value, call `nextStep` with it and return what that returns. If I hold an error, skip `nextStep` and pass the error along.* A sequence of checks becomes a list, and the first failure falls through to the end.
+
+`[[nodiscard]]` on a function tells the compiler to warn when a caller ignores what it returned.
+
+@prog deep_errors_expected gxx23
+#include <expected>   // std::expected and std::unexpected: a value, or the reason there is none
+#include <iostream>   // std::cout: prints text to the terminal
+#include <string>     // std::string: text that owns its own memory
+
+enum class OrderError
+{
+    BadQuantity,
+    BadPrice,
+    NotEnoughCash
+};
+
+struct Order
+{
+    int quantity;
+    int price;
+};
+
+std::expected<Order, OrderError> checkQuantity(Order order)   //#step
+{
+    if (order.quantity <= 0)
+    {
+        return std::unexpected {OrderError::BadQuantity};
+    }
+    return order;
+}
+
+std::expected<Order, OrderError> checkPrice(Order order)
+{
+    if (order.price <= 0)
+    {
+        return std::unexpected {OrderError::BadPrice};
+    }
+    return order;
+}
+
+std::expected<int, OrderError> reserveCash(Order order)   //#laststep
+{
+    int cost {order.quantity * order.price};
+    if (cost > 50000)
+    {
+        return std::unexpected {OrderError::NotEnoughCash};
+    }
+    return cost;
+}
+
+[[nodiscard]] std::expected<int, OrderError> place(Order order)   //#chain
+{
+    return checkQuantity(order)   //#chain
+        .and_then(checkPrice)   //#chain
+        .and_then(reserveCash);   //#chain
+}
+
+std::string describe(OrderError error)
+{
+    switch (error)
+    {
+        case OrderError::BadQuantity:
+            return "bad quantity";
+        case OrderError::BadPrice:
+            return "bad price";
+        case OrderError::NotEnoughCash:
+            return "not enough cash";
+    }
+    return "unknown";
+}
+
+void report(std::expected<int, OrderError> outcome)
+{
+    if (outcome.has_value())   //#check
+    {
+        std::cout << "  placed, cost " << outcome.value() << '\n';
+    }
+    else
+    {
+        std::cout << "  refused: " << describe(outcome.error()) << '\n';   //#error
+    }
+}
+
+int main()
+{
+    report(place(Order {10, 1005}));
+    report(place(Order {0, 1005}));
+    report(place(Order {10, -5}));
+    report(place(Order {100, 1005}));
+    return 0;
+}
+@end
+@note step
+One check. It returns the order on success, or an error wrapped in `std::unexpected`.
+@note laststep
+The last step returns a different value type, an `int`, with the same error type.
+@note chain
+Three steps in a row. Each runs only if the one before it succeeded.
+@note check+error
+The caller must look before using the value. `error()` gives the reason.
+@watch
+- `value()` on an `expected` that holds an error throws. `*outcome` on one is undefined behaviour. Check first.
+- Keep the error type small and specific: an `enum class` per area of the program. A string is for people, not for code that must decide what to do next.
+- Exceptions are still right for failures that cannot be handled near where they happen, in programs that are allowed to use them. The two styles can live in one program: `expected` inside, one `try` at the outer edge.
+@card plane
+AV Rule 208 of the F-35 rulebook: C++ exceptions shall not be used. Every function that can fail reports it in what it returns, and the caller's handling of each case can be read on the page.
+@card giants
+Google: *We do not use C++ exceptions.* LLVM: *Do not use RTTI or Exceptions*. LLVM has its own `Expected<T>` class, older than the standard one. In builds with its checks switched on, it stops the program if an error is dropped without being looked at.
+@card you
+A refused order is the commonest thing that happens on an exchange, thousands of times a day. It is not exceptional, so it is a returned `expected` and never a `throw`.
+
+=== building
+## What may go in a header, and what the linker says when it goes wrong
+
+The **one definition rule** says that across the whole program, every function and every variable outside a function is defined exactly once. It may be *declared* as often as you like.
+
+A header is pasted into every source file that includes it. So anything in a header appears once per source file, and the rule decides what a header may hold. **Declarations** are always fine. **A plain function definition** is not: two source files would each define it, and the linker would refuse. Four kinds of definition are allowed to repeat, as long as every copy is identical: anything marked `inline`, anything `constexpr`, a class definition with its member functions written inside, and a template.
+
+`inline` therefore has nothing to do with speed any more. On a function or a variable it means *this definition may appear in many source files, and they are all the same one*.
+
+The program puts everything a header may contain into one file so that it can be run. Under it are the two messages you will meet when the rule is broken, captured from the linker on the test machine. On your Mac the wording is slightly different: *Undefined symbols* and *duplicate symbol*.
+
+@prog deep_building_header
+#include <iostream>   // std::cout: prints text to the terminal
+
+int gramsPerMeal(int gramsPerDay, int mealsEachDay);   //#declaration
+
+class Cat;   //#forward
+
+inline int mealsPerDay()   //#inlinefn
+{
+    return 3;
+}
+
+inline int catsFedToday {0};   //#inlinevar
+
+constexpr int maximumCats {4};   //#constexpr
+
+template<typename T>
+T larger(T first, T second)   //#template
+{
+    if (first < second)
+    {
+        return second;
+    }
+    return first;
+}
+
+void feed(const Cat& cat);   //#usesforward
+
+class Cat   //#classdef
+{
+public:
+    int lives() const
+    {
+        return 9;
+    }
+};
+
+int gramsPerMeal(int gramsPerDay, int mealsEachDay)   //#definition
+{
+    return gramsPerDay / mealsEachDay;
+}
+
+void feed(const Cat& cat)
+{
+    catsFedToday = catsFedToday + 1;
+    std::cout << "fed a cat with " << cat.lives() << " lives\n";
+}
+
+int main()
+{
+    Cat misato;
+    feed(misato);
+    std::cout << gramsPerMeal(120, mealsPerDay()) << ' ' << larger(maximumCats, catsFedToday) << '\n';
+    return 0;
+}
+@end
+@note declaration
+A function declaration. Header material.
+@note forward+usesforward
+A forward declaration: *there is a class called Cat*. It is enough to declare a function that takes a Cat by reference or pointer, because the compiler does not need the size. It saves including the whole header.
+@note inlinefn+inlinevar
+An inline function and, since C++17, an inline variable. Both may sit in a header.
+@note constexpr+template+classdef
+Three more things that may repeat across source files.
+@note definition
+An ordinary function definition. This is the one line here that must live in exactly one source file.
+@report The function was declared and called, and no source file defines it
+main.o: in function `main':
+main.cpp: undefined reference to `gramsPerMeal(int, int)'
+collect2: error: ld returned 1 exit status
+@end
+@report A plain function was defined in a header that two source files include
+main.o: in function `mealsPerDay()':
+main2.cpp: multiple definition of `mealsPerDay()'; cat.o:cat.cpp: first defined here
+collect2: error: ld returned 1 exit status
+@end
+@watch
+- These are linker errors. They come after every file has compiled, they name object files and not lines, and they mean the code is fine and the build is wrong.
+- An *undefined reference* to a template's member usually means its body was put in a source file. It has to be in the header.
+- The cure for the second message is one word: `inline`.
+
+## A build file, read line by line
+
+Nobody types compiler commands for a real project. A build tool reads a description of the project and runs the commands, rebuilding only what changed. The one you will meet most is CMake. It does not build anything itself: it writes the input for another tool that does, such as Ninja or Make, and can also write a project for an editor.
+
+CMake's file is always called `CMakeLists.txt`, and it is a list of commands. This one builds the three-file cat program from the start of this part. It was run on the test machine, and what the build printed is under the notes.
+
+@prog deep_building_cmake text name=CMakeLists.txt
+cmake_minimum_required(VERSION 3.20)   //#minimum
+project(cats LANGUAGES CXX)   //#project
+
+set(CMAKE_CXX_STANDARD 20)   //#standard
+set(CMAKE_CXX_STANDARD_REQUIRED ON)   //#standard
+set(CMAKE_CXX_EXTENSIONS OFF)   //#standard
+
+add_executable(cats main.cpp cat.cpp)   //#target
+target_compile_options(cats PRIVATE -Wall -Wextra)   //#options
+@end
+@note minimum
+The oldest version of CMake this file is written for.
+@note project
+The project's name, and the languages it uses. `CXX` is CMake's spelling of C++.
+@note standard
+Build as C++20. Fail if the compiler cannot. Do not switch on the compiler's own extensions to the language.
+@note target
+One program called `cats`, made from two source files. Headers are not listed: they are found through the `#include` lines. Each thing CMake builds is called a target.
+@note options
+Compiler flags for that target. `-Wall -Wextra` switch on the warnings every program in this guide was built with. `PRIVATE` means the flags apply to this target only.
+@report The two commands, and what they printed
+$ cmake -S . -B build -G Ninja
+-- Build files have been written to: build
+$ cmake --build build
+[1/3] Building CXX object CMakeFiles/cats.dir/cat.cpp.o
+[2/3] Building CXX object CMakeFiles/cats.dir/main.cpp.o
+[3/3] Linking CXX executable cats
+@end
+The first command reads `CMakeLists.txt` from the current folder and writes build files into a folder called `build`. The second runs the build. Two compile steps and one link step: exactly the three commands from the start of this part.
+@watch
+- `add_library` makes a library in place of a program, and `target_link_libraries(cats PRIVATE name)` links one in. Those two commands and the five above are most of what a small project needs.
+- Keep the build folder out of the source folder, and never edit what is in it.
+- C++20 added *modules*, a replacement for headers in which a file says `export` on what it offers and other files `import` it. Compiler and build-tool support arrived slowly, and most code you will read still uses headers.
+@card engine
+Unreal does not use CMake. Each module has a `.Build.cs` file, written in C#, that lists the modules it depends on, and Epic's own tool, the Unreal Build Tool, turns those into compiler commands. The idea is the same: a description of targets and their dependencies.
+@card you
+The OrderBook guide already has you write a Makefile and drive CMake by hand. A `CMakeLists.txt` of this size is all any single-program project of yours needs.
+
+=== machine
+## Undefined behaviour, and how to stay off it
+
+The C++ standard describes what a correct program does. For certain mistakes it says nothing at all: the behaviour is **undefined**. That does not mean *the result is some unknown value*. It means the compiler is allowed to assume the mistake never happens, and to rearrange the program on that assumption. The symptom can appear somewhere else, at another time, or only in the optimised build.
+
+The list every C++ programmer carries is short. Reading or writing past the end of an array. Following a null or dangling pointer. Reading a variable that was never given a value. Overflowing a signed whole number. Shifting by as many bits as the type has, or more. Two threads touching the same variable when at least one writes. Using an object as a type it is not.
+
+The defence is a check *before* the operation, never after it. Once the overflow has happened it is too late to test for it. The program shows the check for each of four cases, and takes the safe path every time. Under it is the report from a second program that performs the overflow, built with the checker for undefined behaviour: `-fsanitize=undefined`.
+
+@prog deep_machine_undefined
+#include <array>      // std::array: a fixed-size array that knows its length
+#include <iostream>   // std::cout: prints text to the terminal
+#include <limits>     // std::numeric_limits: the smallest and largest value of a type
+
+bool addWouldOverflow(int left, int right)   //#check
+{
+    if (right > 0)
+    {
+        return left > std::numeric_limits<int>::max() - right;
+    }
+    return left < std::numeric_limits<int>::min() - right;
+}
+
+int main()
+{
+    int odometerMetres {std::numeric_limits<int>::max()};
+
+    if (addWouldOverflow(odometerMetres, 1))   //#guard
+    {
+        std::cout << "adding one more metre would overflow\n";
+    }
+
+    std::array<int, 3> cellTemperatures {21, 22, 23};
+    std::size_t wantedCell {3};
+    if (wantedCell < cellTemperatures.size())   //#bounds
+    {
+        std::cout << cellTemperatures[wantedCell] << '\n';
+    }
+    else
+    {
+        std::cout << "there is no cell " << wantedCell << '\n';
+    }
+
+    const int* maybeNothing {nullptr};
+    if (maybeNothing != nullptr)   //#null
+    {
+        std::cout << *maybeNothing << '\n';
+    }
+
+    int shiftAmount {40};
+    if (shiftAmount < 32)   //#shift
+    {
+        std::cout << (1 << shiftAmount) << '\n';
+    }
+    std::cout << "every check passed without touching undefined behaviour\n";
+    return 0;
+}
+@end
+@note check+guard
+The overflow test rearranged so that it cannot itself overflow: compare against the largest value *minus* what is being added.
+@note bounds
+An index tested against the size before it is used. Three cells means indexes 0, 1 and 2.
+@note null
+A pointer tested before it is followed.
+@note shift
+A shift tested against the width of the type. An `int` has 32 bits, so the largest legal shift is 31.
+@report The overflow done for real, under the checker
+overflow.cpp:7:20: runtime error: signed integer overflow: 2147483647 + 1 cannot be represented in type 'int'
+@end
+@watch
+- *It worked when I ran it* is not evidence. Undefined behaviour commonly works in the debug build and fails in the optimised one.
+- Unsigned overflow is defined and wraps. That makes it safe to compute and easy to get wrong, as part 2 showed.
+- C++26 removes one item from the list in common cases: reading an uninitialised local variable has a defined, if wrong, result, and the hardened standard library checks bounds on the most used operations.
+@card plane
+Much of the F-35 rulebook is this list turned into prohibitions. AV Rule 215: pointer arithmetic will not be used. AV Rule 182: type casting from any type to or from pointers shall not be used. AV Rule 213: no dependence shall be placed on C++'s operator precedence rules below arithmetic operators.
+@card tesla
+The car industry's rulebook, MISRA C++, exists for the same reason. A rule that forbids the construct is worth more than a test, because a test can only show the cases somebody thought of.
+@card giants
+At the March 2026 meeting that finished C++26, the convener reported that switching on the hardened library at Google fixed more than a thousand bugs.
+
+## Layout: where the bytes go
+
+A struct's members are stored in the order you declare them, and each one must start at an address that is a multiple of its own alignment. A 64-bit number starts on a multiple of eight. A 32-bit number on a multiple of four. Where the next member cannot start straight away, the compiler leaves unused bytes, called **padding**. The struct's total size is also rounded up, so that an array of them stays aligned.
+
+The order of the members therefore changes the size. Declaring the largest first and the smallest last removes most padding. In a struct that exists a million times, that is real memory, and more of them fit in the processor's cache.
+
+Two more facts matter the moment bytes leave the program. **Byte order.** A four-byte number is stored as four bytes, and machines disagree about which end comes first. Your Mac and every PC store the low byte first, which is called little-endian. Network protocols traditionally send the high byte first. **Looking at the bytes of a value.** The safe ways are `std::memcpy`, which copies raw bytes, and `std::bit_cast`, which gives the same bits back as another type of the same size. Casting a pointer to a different type and reading through it is, with few exceptions, undefined behaviour.
+
+`offsetof(Type, member)` gives the distance in bytes from the start of the struct to a member.
+
+@prog deep_machine_layout
+#include <bit>        // std::bit_cast: the same bits as another type; std::endian: this machine's byte order
+#include <cstddef>    // offsetof: where a member sits inside its struct
+#include <cstdint>    // std::uint8_t, std::uint32_t, std::uint64_t: whole numbers of an exact size
+#include <cstring>    // std::memcpy: copies raw bytes
+#include <iostream>   // std::cout: prints text to the terminal
+
+struct Wasteful   //#wasteful
+{
+    std::uint8_t side;
+    std::uint64_t price;
+    std::uint8_t flags;
+    std::uint32_t quantity;
+};
+
+struct Packed   //#packed
+{
+    std::uint64_t price;
+    std::uint32_t quantity;
+    std::uint8_t side;
+    std::uint8_t flags;
+};
+
+int main()
+{
+    std::cout << sizeof(Wasteful) << ' ' << sizeof(Packed) << '\n';   //#sizes
+    std::cout << offsetof(Wasteful, side) << ' ' << offsetof(Wasteful, price) << ' '
+              << offsetof(Wasteful, flags) << ' ' << offsetof(Wasteful, quantity) << '\n';   //#offsets
+
+    float lapSeconds {91.8f};
+    std::uint32_t lapBits {std::bit_cast<std::uint32_t>(lapSeconds)};   //#bitcast
+    std::cout << std::hex << lapBits << std::dec << '\n';
+
+    std::uint32_t cellMillivolts {4200};
+    unsigned char wireBytes [4] {};
+    std::memcpy(wireBytes, &cellMillivolts, sizeof(cellMillivolts));   //#memcpy
+    std::cout << static_cast<int>(wireBytes[0]) << ' ' << static_cast<int>(wireBytes[1]) << ' '
+              << static_cast<int>(wireBytes[3]) << ' ' << (std::endian::native == std::endian::little) << '\n';   //#endian
+
+    std::uint32_t readBack {0};
+    std::memcpy(&readBack, wireBytes, sizeof(readBack));   //#readback
+    std::cout << readBack << '\n';
+    return 0;
+}
+@end
+@note wasteful+packed+sizes
+The same four members in two orders. Twenty-four bytes against sixteen.
+@note offsets
+Where each member of the wasteful one starts: 0, 8, 16, 20. Seven bytes are wasted after `side` and three after `flags`.
+@note bitcast
+The 32 bits of a `float`, as a whole number, printed in hexadecimal.
+@note memcpy+endian
+4200 is 0x1068. Copied out byte by byte, the first byte is 0x68, which is 104, and the second is 0x10, which is 16. Low byte first: little-endian, and the last value printed confirms it.
+@note readback
+The bytes copied back into a number.
+@watch
+- Never write a struct straight to a file or a socket and expect another machine or another compiler to read it. Padding and byte order are not part of your format unless you make them so. Write each field.
+- `#pragma pack` and `alignas` change the rules for one struct. Packed structs can be slower, and on some processors reading a misaligned number is a fault.
+- C++23 has `std::byteswap` for reversing the bytes of a whole number.
+@card tesla
+A cell voltage on the car's network is a documented number of bits at a documented position in a frame, in a documented byte order. The decoding code shifts and masks each field out by hand, because that is the only form that is the same on every chip in the car.
+@card engine
+Engines reorder members by hand in their hottest structs and put the data touched every frame side by side. Unreal's reflected properties are laid out as ordinary members, so the order you declare `UPROPERTY` members in is the order they sit in memory.
+@card you
+The OrderBook guide makes this a check: a `static_assert` on `sizeof(Order)`, so that adding a member carelessly stops the build.
+
+=== threads
+## A data race, seen and fixed
+
+Two threads may read the same variable for ever without trouble. The moment one of them writes, with no coordination, the program has a **data race**, and a data race is undefined behaviour.
+
+The reason is that `count = count + 1` is three steps for the processor: read the value, add one, write it back. Two threads can both read 41, both add one, and both write 42. One increment has vanished. Worse, the compiler is allowed to assume no other thread is touching the variable, and may keep it in a register for the whole loop.
+
+Under this paragraph are five real results from a program where two threads each add one to a plain `int` a hundred thousand times. The right answer is 200,000. Then the report from the thread checker, `-fsanitize=thread`, on the same program.
+
+There are two fixes. **`std::atomic<int>`** makes each single operation on the value indivisible. It is the right tool for one counter or one flag. **A mutex** lets only one thread at a time into a stretch of code. It is the right tool when several values must change together. `std::lock_guard` is an object that locks the mutex in its constructor and unlocks it in its destructor: part 10 again.
+
+@report Two threads, one plain int, five runs
+147563  155214  114894  134780  133877
+@end
+@report What the thread checker said
+WARNING: ThreadSanitizer: data race
+  Read of size 4 by thread T2:
+    #0 countUnprotected() race.cpp:10
+  Previous write of size 4 by thread T1:
+    #0 countUnprotected() race.cpp:10
+  Location is global 'plainLaps' of size 4
+@end
+@prog deep_threads_race threads
+#include <atomic>     // std::atomic: a value that several threads may change safely
+#include <iostream>   // std::cout: prints text to the terminal
+#include <mutex>      // std::mutex and std::lock_guard: one thread at a time
+#include <thread>     // std::thread: a second line of execution
+
+std::atomic<int> atomicLaps {0};   //#atomic
+int guardedLaps {0};
+std::mutex lapsLock;   //#mutex
+
+void countWithAtomic()
+{
+    for (int lap {0}; lap < 100000; ++lap)
+    {
+        ++atomicLaps;   //#atomicadd
+    }
+}
+
+void countWithLock()
+{
+    for (int lap {0}; lap < 100000; ++lap)
+    {
+        std::lock_guard<std::mutex> hold {lapsLock};   //#lock
+        guardedLaps = guardedLaps + 1;   //#guarded
+    }   //#unlock
+}
+
+int main()
+{
+    std::thread first {countWithAtomic};
+    std::thread second {countWithAtomic};
+    first.join();
+    second.join();
+
+    std::thread third {countWithLock};
+    std::thread fourth {countWithLock};
+    third.join();
+    fourth.join();
+
+    std::cout << atomicLaps << ' ' << guardedLaps << '\n';
+    return 0;
+}
+@end
+@note atomic+atomicadd
+An atomic counter. `++` on it is one indivisible step.
+@note mutex+lock+guarded+unlock
+A plain `int` protected by a mutex. The guard is created at the top of the loop body and destroyed at its closing brace, so the lock is held for exactly one addition.
+@watch
+- Making each variable atomic does not make a sequence of operations safe. *Check the balance, then subtract* is two steps, and another thread can run between them. That needs a mutex.
+- Every variable shared between threads needs an answer to one question: which lock protects it? Write the answer beside the declaration.
+- Hold a lock for as short a time as possible, and never while calling code you did not write.
+@card tesla
+A car has many small computers and each runs several tasks. Shared sensor values are handed between tasks through queues or protected copies, never through a bare global.
+@card engine
+An engine has a game thread, a render thread and a pool of workers. Unreal's rule of thumb is that actors and their components are touched only from the game thread, and work sent elsewhere gets copies of what it needs.
+@card you
+Your exchange's matching engine is the classic answer to all this: one thread owns the book, and everything else talks to it through a queue. No lock is ever needed inside the matcher.
+
+## Waiting for work: a queue between two threads
+
+The commonest arrangement of threads is one that produces work and one that does it, with a queue between them. The worker must sleep when the queue is empty and wake when something arrives. Checking in a loop would burn a processor. The tool for sleeping until told is `std::condition_variable`.
+
+A condition variable is always used with a mutex and a condition. The waiting thread locks the mutex and calls `wait`, passing the lock and a function that says whether there is anything to do. `wait` unlocks the mutex and sleeps. When another thread calls `notify_one`, the sleeper wakes, locks the mutex again, and tests the condition. If it is false it goes back to sleep. If it is true, `wait` returns with the mutex locked.
+
+The condition is tested every time because a sleeper can wake without being told, and because another worker may have taken the work first.
+
+`std::unique_lock` is a lock guard that can be unlocked early and locked again, which `wait` needs. `std::queue` is first in, first out: `push` adds at the back, `front` looks at the oldest, `pop` removes it.
+
+@prog deep_threads_queue threads
+#include <condition_variable>   // std::condition_variable: lets a thread sleep until it is told to look again
+#include <iostream>             // std::cout: prints text to the terminal
+#include <mutex>                // std::mutex, std::unique_lock, std::lock_guard: one thread at a time
+#include <queue>                // std::queue: first in, first out
+#include <thread>               // std::thread: a second line of execution
+
+std::queue<int> pendingOrders;
+std::mutex queueLock;
+std::condition_variable somethingChanged;   //#condition
+bool noMoreOrders {false};
+
+void matcher()   //#worker
+{
+    int matched {0};
+    while (true)
+    {
+        std::unique_lock<std::mutex> hold {queueLock};   //#uniquelock
+        somethingChanged.wait(hold, []()   //#wait
+        {
+            return pendingOrders.empty() == false || noMoreOrders;
+        });
+        if (pendingOrders.empty())   //#done
+        {
+            break;
+        }
+        int order {pendingOrders.front()};
+        pendingOrders.pop();
+        hold.unlock();   //#unlock
+        matched = matched + order;
+    }
+    std::cout << "matched a total of " << matched << '\n';
+}
+
+int main()
+{
+    std::thread worker {matcher};
+
+    for (int order {1}; order <= 5; ++order)
+    {
+        {
+            std::lock_guard<std::mutex> hold {queueLock};   //#produce
+            pendingOrders.push(order * 10);
+        }
+        somethingChanged.notify_one();   //#notify
+    }
+
+    {
+        std::lock_guard<std::mutex> hold {queueLock};
+        noMoreOrders = true;   //#finish
+    }
+    somethingChanged.notify_one();
+
+    worker.join();
+    return 0;
+}
+@end
+@note condition
+The condition variable. It holds no data. It is only a place to sleep and be woken.
+@note uniquelock+wait
+Lock, then wait until there is an order or there will be no more. While asleep, the mutex is unlocked so the producer can get in.
+@note done
+Awake with nothing in the queue: that can only mean there will be no more. The loop ends.
+@note unlock
+The order has been taken out, so the lock is released before the work is done. The producer is never held up by the matching.
+@note produce+notify
+The producer locks only long enough to push, then wakes one sleeper.
+@note finish
+The flag that ends the worker is changed under the same lock as the queue.
+@watch
+- Always pass the condition to `wait`. The form without one returns on any wake-up, including ones nobody sent.
+- Two threads that each hold one lock and want the other's wait for ever. That is a deadlock. `std::scoped_lock` takes several mutexes in one step and cannot deadlock against another `scoped_lock`.
+- `std::jthread` with its stop token is the standard way to ask a worker to finish. The flag here shows what that does underneath.
+
+=== dialects
+## Dating code by what it uses
+
+C++ has been revised every three years since 2011, and code is almost always written in the dialect that was current when its project began. Recognising the dialect tells you what the authors had available, and why something that looks clumsy was the best tool at the time.
+
+**1998.** Classes, templates, exceptions, namespaces, the containers and algorithms. Everything before is called pre-standard. Typical signs: `typedef`, `NULL`, raw `new` and `delete`, iterator types written out in full.
+
+**2011.** The largest change. `auto`, range-for, lambdas, `nullptr`, move and `&&`, `unique_ptr` and `shared_ptr`, brace initialisation, `enum class`, `override`, `= default` and `= delete`, `constexpr`, threads. Code from 2011 on is called modern C++.
+
+**2014.** Small. `std::make_unique`, lambdas with `auto` parameters, the digit separator.
+
+**2017.** Structured bindings, `std::optional`, `std::variant`, `std::string_view`, `if` with a starting statement, inline variables, guaranteed elision, and leaving the angle brackets off when a class template can work them out.
+
+**2020.** The second largest. Concepts, ranges, `<=>`, `std::format`, `std::span`, `std::jthread`, designated initialisers, modules, coroutines.
+
+**2023.** `std::expected`, `std::print`, more ranges, `std::move_only_function`.
+
+**2026.** Reflection, contracts, a hardened standard library, and a standard model for asynchronous work. The committee finished its technical work in March 2026. The approval ballot came back with comments, and the work was finished a second time in November 2026.
+
+The compiler will tell you which one it is building. `__cplusplus` is a number it defines: the year and month of the standard in use. `#if` tests it while compiling.
+
+@prog deep_dialects_standard
+#include <iostream>   // std::cout: prints text to the terminal
+
+int main()
+{
+    std::cout << __cplusplus << '\n';   //#macro
+
+#if __cplusplus >= 202002L   //#test
+    std::cout << "built as C++20 or later\n";
+#else
+    std::cout << "built as something older\n";
+#endif
+    return 0;
+}
+@end
+@note macro
+202002: February 2020. The values for the others are 199711, 201103, 201402, 201703 and 202302.
+@note test
+The preprocessor chose one of the two lines before the compiler saw either.
+@watch
+- A project's dialect is set in its build file, not in its source. Look for `-std=` or `CMAKE_CXX_STANDARD`.
+- A compiler supports a standard feature by feature. *We use C++20* in practice means *the parts our oldest supported compiler has*.
+- The F-35 rulebook fixes its dialect in its eighth rule: all code shall conform to ISO C++ 2002, the 1998 standard with corrections.
+
+## One function, six dialects
+
+The same job written the way each era would write it. Count how many cats ate less than a hundred grams.
+
+Reading these side by side is the quickest way to learn to read old code, because nothing differs except the idiom. The first five are in one program and print the same answer. The sixth is Unreal's dialect.
+
+`auto` as a return type lets the compiler work it out from the `return` line. The two counting algorithms return a signed count type, not an `int`, and `auto` saves naming it.
+
+@prog deep_dialects_six
+#include <algorithm>   // std::count_if and std::ranges::count_if: count the elements that satisfy a rule
+#include <cstdio>      // std::printf: C's print function
+#include <iostream>    // std::cout: prints text to the terminal
+#include <vector>      // std::vector: a growable array
+
+int countHungryCStyle(const int* grams, int count)   //#c
+{
+    int hungry = 0;
+    int i;
+    for (i = 0; i < count; i++)
+    {
+        if (grams[i] < 100)
+        {
+            hungry++;
+        }
+    }
+    return hungry;
+}
+
+int countHungryOlder(const std::vector<int>& grams)   //#older
+{
+    int hungry = 0;
+    for (std::vector<int>::const_iterator it = grams.begin(); it != grams.end(); ++it)
+    {
+        if (*it < 100)
+        {
+            ++hungry;
+        }
+    }
+    return hungry;
+}
+
+int countHungryEleven(const std::vector<int>& grams)   //#eleven
+{
+    int hungry {0};
+    for (int eaten : grams)
+    {
+        if (eaten < 100)
+        {
+            hungry = hungry + 1;
+        }
+    }
+    return hungry;
+}
+
+auto countHungryAlgorithm(const std::vector<int>& grams)   //#algorithm
+{
+    return std::count_if(grams.begin(), grams.end(), [](int eaten)
+    {
+        return eaten < 100;
+    });
+}
+
+auto countHungryTwenty(const std::vector<int>& grams)   //#twenty
+{
+    return std::ranges::count_if(grams, [](int eaten)
+    {
+        return eaten < 100;
+    });
+}
+
+int main()
+{
+    std::vector<int> gramsEaten {125, 80, 140, 95};
+
+    std::printf("%d ", countHungryCStyle(gramsEaten.data(), static_cast<int>(gramsEaten.size())));
+    std::cout << countHungryOlder(gramsEaten) << ' ' << countHungryEleven(gramsEaten) << ' '
+              << countHungryAlgorithm(gramsEaten) << ' ' << countHungryTwenty(gramsEaten) << '\n';
+    return 0;
+}
+@end
+@note c
+C style. A pointer and a separate count, variables declared at the top, `=` to initialise, `i++`.
+@note older
+1998. A vector by `const` reference, and the iterator's full type written out. `it` is the traditional name.
+@note eleven
+2011. Range-for and braces.
+@note algorithm
+2011 with the algorithm. No loop to get wrong, and a name that says what is being done.
+@note twenty
+2020. The range version takes the container itself.
+@prog deep_dialects_unreal fragment
+int32 CountHungry(const TArray<int32>& GramsEaten)   //#signature
+{
+    int32 Hungry = 0;   //#equals
+    for (int32 Eaten : GramsEaten)   //#loop
+    {
+        if (Eaten < 100)
+        {
+            ++Hungry;
+        }
+    }
+    return Hungry;
+}
+@end
+@note signature
+Unreal. `int32` for `int`, `TArray` for `std::vector`, and every name starting with a capital, parameters and locals included.
+@note equals+loop
+Epic's code initialises with `=`. Range-for works on `TArray` as it does on a vector.
+@watch
+- None of the six is wrong. In a codebase, write the dialect the codebase is written in.
+- The oldest style has the most places for a mistake: a count that can disagree with the array, and an index that can run past the end.
+
+=== realcode
+## Two declarations from the standard library, read aloud
+
+The declarations in the standard library are the densest C++ you will read, and they yield to the method from part 1: find the name, then work outwards.
+
+The fragment below shows two, laid out as the standard itself writes them, inside enough of their surroundings to be valid. The first is the search algorithm `find`. The second is `emplace_back`, a member of `vector`.
+
+Three pieces of notation need a word first. The library writes `class` where this guide writes `typename` inside a template line. They mean the same. `Args...` with three dots is a **parameter pack**: any number of types, which part 13 called a variadic template. And `Args&&` on a template parameter is the forwarding reference from part 5: it accepts both things with names and things about to disappear, and passes each on as what it was.
+
+@prog deep_realcode_std fragment
+namespace std
+{
+    template<class InputIt, class T>   //#findtemplate
+    constexpr InputIt find(InputIt first, InputIt last, const T& value);   //#find
+
+    template<class T, class Allocator = allocator<T>>   //#vectortemplate
+    class vector
+    {
+    public:
+        using reference = T&;   //#alias
+
+        template<class... Args>   //#pack
+        constexpr reference emplace_back(Args&&... args);   //#emplace
+    };
+}
+@end
+@note findtemplate
+A template with two type parameters. `InputIt` is only a name, chosen to tell you the least the iterator has to be able to do: be read from and stepped forward.
+@note find
+The name is `find`. To its right: it takes two iterators and a value by `const` reference. To its left: it returns an iterator, and it may be run while compiling. Aloud: *find takes a start, an end and a value to look for, and returns the position where it found it*.
+@note vectortemplate
+`vector` has two parameters. The second has a default, which is why you write `std::vector<int>` and never see it.
+@note alias
+An alias inside the class. `reference` means `T&`.
+@note pack
+A template line on a member. This member is itself a template, inside a class that is a template.
+@note emplace
+The name is `emplace_back`. It takes any number of arguments of any types, each by forwarding reference. It returns a reference to an element. Aloud: *emplace_back takes whatever a T's constructor would take, builds a T from it at the end of the vector, and returns a reference to the new element*.
+@watch
+- The library's own source code is harder still, because every name in it begins with underscores to keep clear of yours. Read the declaration on a reference site, not the header.
+- When a declaration defeats you, cover everything but the name and the brackets after it. Then uncover the return type. Then the template line.
+
+## A famous line, unpacked
+
+Older C and C++ prized compression. The line below copies a piece of text and is printed, in one form or another, in half the books on your shelf. It is correct. It is also five separate actions and a test, written as one expression with an empty loop body.
+
+Unpacking it is the method from this part applied at full strength. Each operator is an action. `*source` reads a character. `*destination = ...` writes one. The `++` after each pointer steps it forward *after* its old value has been used. The value of an assignment is the value that was assigned, and `while` tests it. A piece of C text ends in a zero byte, and zero is false, so the loop stops after copying the zero.
+
+The program has the compressed form and the same thing written out with one action per line. They produce the same result.
+
+@prog deep_realcode_unpack
+#include <iostream>   // std::cout: prints text to the terminal
+
+void copyTextCompressed(char* d, const char* s)   //#compressed
+{
+    while ((*d++ = *s++))   //#compressed
+    {
+    }
+}
+
+void copyTextSpelledOut(char* destination, const char* source)   //#spelled
+{
+    while (true)
+    {
+        char character {*source};   //#read
+        *destination = character;   //#write
+        source = source + 1;   //#step
+        destination = destination + 1;   //#step
+        if (character == '\0')   //#stop
+        {
+            return;
+        }
+    }
+}
+
+int main()
+{
+    char first [8] {};
+    char second [8] {};
+
+    copyTextCompressed(first, "Misato");
+    copyTextSpelledOut(second, "Misato");
+
+    std::cout << first << ' ' << second << '\n';
+    return 0;
+}
+@end
+@note compressed
+The whole function is one condition. The loop body is empty.
+@note read
+`*s`: read the character the source pointer is at.
+@note write
+`*d = ...`: write it where the destination pointer is.
+@note step
+The two `++`: move both pointers on by one.
+@note stop
+The `while`: the character just copied was the value of the assignment. If it was the zero byte, stop.
+@watch
+- Neither version checks that the destination is big enough. That missing check is the most exploited mistake in the history of C. In C++ you write `destination = source;` with two `std::string`s.
+- When you unpack a line like this, do it on paper once, then trust the pattern the next time you see it.
+- Your own code should read like the second version. Reading other people's will mean reading the first.

@@ -1,0 +1,878 @@
+=== inheritance
+## How a virtual call finds its function
+
+A call to an ordinary function is decided when the program is compiled. A call to a virtual function is decided while the program runs, from the real type of the object. The mechanism is small, and you already know every piece of it from C.
+
+For each class that has virtual functions, the compiler builds one table of function addresses. It is called the virtual function table. Every object of such a class carries one hidden pointer, at the start of the object, to its class's table. A virtual call reads that pointer, looks up the function's slot in the table, and calls through the address it finds there.
+
+So the cost is exact. Each object is one pointer bigger. Each virtual call is two memory reads and an indirect call, where a normal call is a direct jump. And the compiler usually cannot inline a virtual call, because it does not know which function will run.
+
+The program shows the size difference, makes a real virtual call, and then builds the same mechanism by hand with a struct of function pointers, which is how C programs have always done it.
+
+@prog deep_inheritance_table
+#include <iostream>   // std::cout: prints text to the terminal
+
+struct PlainCar
+{
+    int wheelCount {4};
+};
+
+struct VirtualCar
+{
+    int wheelCount {4};
+
+    virtual ~VirtualCar() = default;
+
+    virtual const char* fuel() const
+    {
+        return "petrol";
+    }
+};
+
+struct VirtualModelS : VirtualCar
+{
+    const char* fuel() const override
+    {
+        return "electricity";
+    }
+};
+
+struct HandBuiltCar;
+
+struct FunctionTable   //#table
+{
+    const char* (*fuel)(const HandBuiltCar* car);
+};
+
+struct HandBuiltCar   //#handbuilt
+{
+    const FunctionTable* table;
+    int wheelCount;
+};
+
+const char* petrolFuel(const HandBuiltCar*)
+{
+    return "petrol";
+}
+
+const char* electricFuel(const HandBuiltCar*)
+{
+    return "electricity";
+}
+
+const FunctionTable e92Table {petrolFuel};   //#tables
+const FunctionTable modelSTable {electricFuel};   //#tables
+
+int main()
+{
+    std::cout << sizeof(PlainCar) << ' ' << sizeof(VirtualCar) << '\n';   //#sizes
+
+    VirtualModelS modelS;
+    const VirtualCar& anyCar {modelS};
+    std::cout << anyCar.fuel() << '\n';   //#virtualcall
+
+    HandBuiltCar handE92 {&e92Table, 4};
+    HandBuiltCar handModelS {&modelSTable, 4};
+    const HandBuiltCar* anyHandCar {&handModelS};
+    std::cout << anyHandCar->table->fuel(anyHandCar) << ' ' << handE92.table->fuel(&handE92) << '\n';   //#handcall
+    return 0;
+}
+@end
+@note sizes
+One `int` is four bytes. Add a virtual function and the object is sixteen: an eight-byte hidden pointer, the `int`, and padding.
+@note virtualcall
+A reference to the base type, a derived object behind it. The derived function runs.
+@note table+tables
+The hand-built version of the table. One struct of function pointers, and one filled-in table per kind of car.
+@note handbuilt
+The hand-built object. Its first member is a pointer to a table: the hidden pointer, made visible.
+@note handcall
+The hand-built virtual call. Follow the object's table pointer, take the `fuel` entry, call it, and pass the object itself as the argument. That last argument is `this`.
+@watch
+- The hidden pointer is set by the constructor. That is one reason a class with virtual functions cannot be filled in with `memset` or copied with `memcpy`.
+- `final` on a class or function tells the compiler nothing can replace it further down. Calls through that type can then be direct.
+- The table belongs to the class, not the object. A million objects share one table.
+@card tesla
+In a control loop that runs every few milliseconds, a virtual call costs a fixed, known amount, and that is acceptable. What is checked is that the set of classes is fixed when the car is built. Nothing is loaded and nothing new can appear in the table while driving.
+@card engine
+An engine calls `Tick` on thousands of objects every frame, each through its table. Engines keep that affordable by not ticking what does not need it. In Unreal you switch an actor's tick off with `PrimaryActorTick.bCanEverTick = false` in its constructor.
+
+## Slicing, construction order, and owning through a base pointer
+
+Three things go wrong with inheritance in ways the compiler does not report. All three follow from one fact: a derived object is a base object with more added on the end.
+
+**Slicing.** If a function takes a base class *by value*, and you pass a derived object, the parameter is a new base object copied from the base part of yours. The derived part is cut off. The copy is a pure base object, and virtual calls on it run the base versions. Pass by reference or pointer and the whole object is seen.
+
+**Construction order.** The base part is built first, then the derived part. While the base constructor is running, the derived part does not exist yet, and the object's hidden table pointer still points at the base class's table. So a virtual function called from a base constructor runs the base version. Destruction is the same in reverse.
+
+**Destroying through a base pointer.** If a pointer to the base type is used to delete a derived object, the base destructor must be virtual. Otherwise only the base destructor runs and the derived part is never cleaned up. This matters the moment a `std::unique_ptr<Car>` owns an `E92`.
+
+@prog deep_inheritance_traps
+#include <iostream>   // std::cout: prints text to the terminal
+#include <memory>     // std::unique_ptr and std::make_unique: one owner for a heap object
+
+class Car
+{
+public:
+    Car()
+    {
+        std::cout << "  Car constructor, sound is: " << sound() << '\n';   //#ctorcall
+    }
+
+    Car(const Car& other) = default;
+
+    virtual ~Car()   //#virtualdtor
+    {
+        std::cout << "  Car destructor\n";
+    }
+
+    virtual const char* sound() const
+    {
+        return "generic hum";
+    }
+};
+
+class E92 : public Car
+{
+public:
+    E92()
+    {
+        std::cout << "  E92 constructor, sound is: " << sound() << '\n';   //#derivedctor
+    }
+
+    ~E92() override
+    {
+        std::cout << "  E92 destructor\n";
+    }
+
+    const char* sound() const override
+    {
+        return "straight six";
+    }
+};
+
+void describeByValue(Car carCopy)   //#byvalue
+{
+    std::cout << "  by value: " << carCopy.sound() << '\n';
+}
+
+void describeByReference(const Car& anyCar)   //#byref
+{
+    std::cout << "  by reference: " << anyCar.sound() << '\n';
+}
+
+int main()
+{
+    std::cout << "E92 coupe;\n";
+    E92 coupe;   //#order
+
+    std::cout << "describeByValue(coupe);\n";
+    describeByValue(coupe);   //#slice
+
+    std::cout << "describeByReference(coupe);\n";
+    describeByReference(coupe);   //#whole
+
+    std::cout << "a unique_ptr<Car> that owns an E92\n";
+    {
+        std::unique_ptr<Car> inTheGarage {std::make_unique<E92>()};   //#owner
+    }   //#ownerdies
+
+    std::cout << "the closing brace of main\n";
+    return 0;
+}
+@end
+@note order+ctorcall+derivedctor c
+Car's constructor runs first and, inside it, `sound()` is the base version: *generic hum*. Then E92's constructor runs, and the same call now gives *straight six*.
+@note byvalue+slice
+A Car parameter by value. The E92 is sliced: the copy says *generic hum*, and one Car destructor runs when the copy dies.
+@note byref+whole
+A reference. The whole E92 is seen.
+@note owner+ownerdies+virtualdtor d
+A `unique_ptr<Car>` holding an E92. At the closing brace both destructors run, E92 first and then Car, because Car's destructor is virtual.
+@watch
+- A class meant to be a base should not be copyable by accident. Delete its copy functions, or make them protected, and slicing cannot be written.
+- Never call a virtual function from a constructor or destructor expecting the derived version.
+- AV Rule 78 of the F-35 rulebook: all base classes with a virtual function shall define a virtual destructor.
+@card engine
+Unreal has a stricter version of the construction rule. An actor's C++ constructor runs when the engine builds a template copy of the class, before any world exists. Game logic goes in `BeginPlay`, which runs once the actor is in a level.
+
+=== functions
+## What a lambda really is
+
+A lambda looks like new syntax. It is shorthand for something you met in part 9: a struct with `operator()`.
+
+When the compiler sees a lambda it writes a small unnamed class. Each captured variable becomes a data member of that class. The lambda's body becomes the class's `operator()`. The lambda expression itself creates one object of the class, filling in the members from the variables you captured.
+
+That explains everything about captures. **Capture by value** means the member is a copy, taken at the moment the lambda is created. Changing the original afterwards does not affect it. **Capture by reference** means the member is a reference. It sees later changes, and it dangles if the original dies first. **No captures** means the class has no members at all, and such a lambda can turn into a plain function pointer.
+
+The program writes the class by hand, then the lambda, and shows they behave the same.
+
+@prog deep_functions_lambda
+#include <iostream>   // std::cout: prints text to the terminal
+
+struct AtLeast   //#byhand
+{
+    int minimumGrams;
+
+    bool
+    operator()(int gramsEaten) const
+    {
+        return gramsEaten >= minimumGrams;
+    }
+};
+
+int main()
+{
+    int dailyTarget {100};
+
+    AtLeast handWritten {dailyTarget};   //#makebyhand
+    auto asLambda {[dailyTarget](int gramsEaten)   //#lambda
+    {
+        return gramsEaten >= dailyTarget;
+    }};
+
+    std::cout << handWritten(120) << asLambda(120) << handWritten(80) << asLambda(80) << '\n';   //#same
+
+    dailyTarget = 200;   //#changed
+    std::cout << asLambda(120) << '\n';   //#stillold
+
+    auto byReference {[&dailyTarget](int gramsEaten)   //#reflambda
+    {
+        return gramsEaten >= dailyTarget;
+    }};
+    std::cout << byReference(120) << '\n';   //#seesnew
+
+    auto noCapture {[](int gramsEaten)   //#empty
+    {
+        return gramsEaten > 0;
+    }};
+    bool (*plainPointer)(int) {noCapture};   //#decay
+
+    std::cout << sizeof(asLambda) << ' ' << sizeof(byReference) << ' ' << sizeof(noCapture) << ' '
+              << plainPointer(5) << '\n';   //#sizes
+    return 0;
+}
+@end
+@note byhand+makebyhand
+The class the compiler would write, written by you: one member, one `operator()`. Creating it copies `dailyTarget` in.
+@note lambda+same
+The same thing as a lambda. `[dailyTarget]` is the member. The four calls print the same answers in pairs.
+@note changed+stillold
+The variable changes to 200. The lambda still holds 100, so 120 is still enough.
+@note reflambda+seesnew
+A second lambda that captures by reference. It sees 200, and 120 is no longer enough.
+@note empty+decay
+No captures. This lambda converts to an ordinary function pointer.
+@note sizes
+The lambda objects' sizes: four bytes for a copied `int`, eight for a reference, one for nothing. A lambda is exactly as big as what it captured.
+@watch
+- Each lambda has its own unnamed type. Two lambdas with identical text are two different types. That is why you store them with `auto`.
+- `[=]` and `[&]` capture everything the body uses, by copy or by reference. Naming each capture is clearer and catches mistakes.
+- Inside a member function, a lambda that uses a member has really captured `this`, a pointer. If the lambda outlives the object, it dangles.
+
+## Three ways to accept a callback
+
+A function that takes another function as a parameter has three ways to declare it. They differ in what they accept and what they cost.
+
+**A function pointer.** `void (*onLap)(int)`. It accepts plain functions and lambdas with no captures. It is one pointer, and it is what C libraries take.
+
+**A template parameter.** The function is a template, and the parameter's type is whatever was passed. Part 13 covers templates. For now: the compiler writes a separate copy of the function for each callable you pass, with the call built straight in. It accepts anything callable, costs nothing at run time, and its code must live in a header. This is how every standard algorithm takes its rule.
+
+**`std::function`.** A class that can hold any callable with a given shape: plain function, lambda with captures, object with `operator()`. All of them become the same type, so they can be stored in a member or kept in a vector. It costs more: the call goes through an indirection, and a large capture is put on the heap.
+
+Use a template when the callback is used during the call. Use `std::function` when it has to be kept for later. The loop `for (const Type& item : collection)` used below runs its body once for each element.
+
+@prog deep_functions_callbacks
+#include <functional>   // std::function: a box for anything callable with a given shape
+#include <iostream>     // std::cout: prints text to the terminal
+#include <vector>       // std::vector: a growable array
+
+void announceLap(int milliseconds)
+{
+    std::cout << "  lap: " << milliseconds << " ms\n";
+}
+
+void runWithPointer(void (*onLap)(int))   //#pointer
+{
+    onLap(91800);
+}
+
+template<typename Callable>
+void runWithTemplate(Callable onLap)   //#template
+{
+    onLap(92400);
+}
+
+class LapTimer
+{
+private:
+    std::vector<std::function<void(int)>> listeners_;   //#list
+
+public:
+    void onLapFinished(std::function<void(int)> listener)   //#subscribe
+    {
+        listeners_.push_back(listener);
+    }
+
+    void finishLap(int milliseconds)   //#fire
+    {
+        for (const std::function<void(int)>& listener : listeners_)
+        {
+            listener(milliseconds);
+        }
+    }
+};
+
+int main()
+{
+    int bestSoFar {99999};
+
+    runWithPointer(announceLap);   //#usepointer
+    runWithTemplate([&bestSoFar](int milliseconds)   //#usetemplate
+    {
+        if (milliseconds < bestSoFar)
+        {
+            bestSoFar = milliseconds;
+        }
+    });
+
+    LapTimer timer;
+    timer.onLapFinished(announceLap);   //#addfunction
+    timer.onLapFinished([&bestSoFar](int milliseconds)   //#addlambda
+    {
+        if (milliseconds < bestSoFar)
+        {
+            bestSoFar = milliseconds;
+        }
+    });
+
+    timer.finishLap(91200);
+    timer.finishLap(93000);
+    std::cout << "  best so far: " << bestSoFar << '\n';
+    return 0;
+}
+@end
+@note pointer+usepointer
+The C way. Only a plain function fits.
+@note template+usetemplate
+The template way. A lambda with a capture is passed, which a function pointer could not accept.
+@note list+subscribe
+A vector of `std::function<void(int)>`: anything callable with one `int` that returns nothing. A plain function and a capturing lambda sit side by side in it.
+@note addfunction+addlambda
+Two listeners of two different kinds.
+@note fire
+Finishing a lap calls every listener in turn.
+@watch
+- A stored callback that captured by reference is a dangling reference waiting to happen. The timer here outlives nothing it refers to, because both live in `main`.
+- Calling an empty `std::function` throws `std::bad_function_call`. Test it like a pointer first if it may be empty.
+- C++23 adds `std::move_only_function` for callables that cannot be copied, and C++26 adds `std::function_ref`, a cheap non-owning view for the *used during the call* case.
+@card engine
+Unreal's version is the delegate. `DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam` declares a list of listeners with one parameter, `AddDynamic` subscribes a member function, and `Broadcast` calls them all. An overlap event on a collision box is a delegate of this kind, which is why you bind a function to `OnComponentBeginOverlap`.
+@card you
+Your exchange already has this shape: the book announces each trade, and a logger, a position tracker and a web socket each listen. One list of `std::function`, filled at start-up.
+
+=== templates
+## One pattern, many separate classes
+
+A template is not a class. It is a pattern from which the compiler writes classes. `Counter<int>` and `Counter<std::string>` are two unrelated classes that happen to have been written from the same pattern. Writing each one out is called **instantiation**, and it happens the first time your code uses the template with that type.
+
+Two facts make this visible. A static member belongs to a class, so each instantiation has its own. And the size of an object depends on the type that was filled in.
+
+This is also why templates live in header files. To write `Counter<int>`, the compiler needs the whole pattern in front of it at the place where `Counter<int>` is first used. A declaration alone is not enough. So the pattern, bodies and all, goes in the header, and every source file that uses it includes it.
+
+For function templates there is one more convenience. You rarely write the angle brackets, because the compiler works out the type from the arguments. That is called deduction.
+
+@prog deep_templates_instances
+#include <iostream>   // std::cout: prints text to the terminal
+#include <string>     // std::string: text that owns its own memory
+
+template<typename T>
+class Counter   //#pattern
+{
+public:
+    static int valuesRecorded;   //#static
+    T lastValue {};
+
+    void record(T value)
+    {
+        lastValue = value;
+        valuesRecorded = valuesRecorded + 1;
+    }
+};
+
+template<typename T>
+int Counter<T>::valuesRecorded {0};   //#staticdef
+
+template<typename T>
+T twice(T value)   //#function
+{
+    return value + value;
+}
+
+int main()
+{
+    Counter<int> lapCounter;   //#intversion
+    Counter<int> pitCounter;   //#intversion
+    Counter<std::string> nameCounter;   //#stringversion
+
+    lapCounter.record(91800);
+    pitCounter.record(3);
+    nameCounter.record("Misato");
+
+    std::cout << Counter<int>::valuesRecorded << ' ' << Counter<std::string>::valuesRecorded << '\n';   //#separate
+    std::cout << sizeof(Counter<int>) << ' ' << sizeof(Counter<double>) << '\n';   //#sizes
+
+    std::cout << twice(21) << ' ' << twice(1.5) << ' ' << twice(std::string {"Pen "}) << '\n';   //#deduce
+    return 0;
+}
+@end
+@note pattern+static+staticdef
+The pattern, with a static member. The definition outside the class repeats the template line and names the class as `Counter<T>`.
+@note intversion+stringversion
+Two objects of the class `Counter<int>`, one of the class `Counter<std::string>`.
+@note separate
+Two recordings went through `Counter<int>` and one through `Counter<std::string>`. Two counters, because two classes.
+@note sizes
+`Counter<int>` holds one `int`. `Counter<double>` holds one `double`. The static member is not inside any object.
+@note function+deduce
+One function pattern, three versions written: for `int`, for `double`, for `std::string`. No angle brackets at the calls.
+@watch
+- Every instantiation is real code in the program. A large template used with fifty types is fifty copies. This is the usual cause of slow builds and large programs in heavily templated code.
+- A template's body is only fully checked when it is instantiated. A mistake in a member function nobody calls can sit unnoticed.
+- Two source files that both use `Counter<int>` each compile their own copy, and the linker keeps one.
+
+## Members defined outside a class template
+
+This is the syntax you asked about before any of this guide existed, so here it is on its own.
+
+A member function of a class template can be defined inside the class, like every example so far. It can also be declared inside and defined outside, and the outside form has three parts that all have to be there.
+
+First, the template line again: `template<typename T>`. Without it, `T` means nothing. Second, the class name *with its parameter*: `Vector<T>::`. The class is not called `Vector`. It is called `Vector<T>`, for whichever `T`. Third, the member's own name. For a constructor that is `Vector`, with no angle brackets, because the constructor's name is the plain name of the class.
+
+So the constructor defined outside is `Vector<T>::Vector(int size)`. The part before the colons says whose member. The part after is the member.
+
+Inside the class's own braces, the bare word `Vector` is allowed and means `Vector<T>`. That is why the copy functions inside the class say `const Vector&` with no angle brackets.
+
+And when you *use* the class, none of this appears. You name a type and create an object: `Vector<int> mealGrams (3);`. The colons are only for defining members outside.
+
+@prog deep_templates_outside
+#include <iostream>   // std::cout: prints text to the terminal
+
+template<typename T>
+class Vector
+{
+private:
+    int size_ {0};
+    T* elements_ {nullptr};
+
+public:
+    explicit Vector(int size);   //#declctor
+    ~Vector();   //#decldtor
+
+    Vector(const Vector& other) = delete;   //#inside
+
+    Vector&
+    operator=(const Vector& other) = delete;   //#inside
+
+    T& at(int index);   //#declat
+    int size() const;   //#declsize
+};
+
+template<typename T>
+Vector<T>::Vector(int size)   //#defctor
+    : size_ {size}
+    , elements_ {new T [size] {}}
+{
+}
+
+template<typename T>
+Vector<T>::~Vector()   //#defdtor
+{
+    delete[] elements_;
+}
+
+template<typename T>
+T& Vector<T>::at(int index)   //#defat
+{
+    return elements_[index];
+}
+
+template<typename T>
+int Vector<T>::size() const   //#defsize
+{
+    return size_;
+}
+
+int main()
+{
+    Vector<int> mealGrams (3);   //#useint
+    Vector<double> lapSeconds (2);   //#usedouble
+
+    mealGrams.at(0) = 40;
+    lapSeconds.at(1) = 91.8;
+
+    std::cout << mealGrams.size() << ' ' << mealGrams.at(0) << ' ' << lapSeconds.at(1) << '\n';
+    return 0;
+}
+@end
+@note declctor+defctor c
+Declared inside as `Vector(int size);`. Defined outside as `Vector<T>::Vector(int size)`. Read it as: *in the class `Vector<T>`, the member named `Vector`*, which is the constructor.
+@note decldtor+defdtor d
+The same for the destructor: `Vector<T>::~Vector()`.
+@note declat+defat
+An ordinary member. The return type comes first, then `Vector<T>::`, then the name.
+@note declsize+defsize
+A `const` member. The `const` stays at the end in both places.
+@note inside
+Inside the class, plain `Vector` means `Vector<T>`.
+@note useint+usedouble
+Using it. A type with its angle brackets, a name, and a size in round brackets.
+@watch
+- These outside definitions still belong in the header, for the reason in the section before this one.
+- If the return type is itself a member of the template, such as an iterator type, it needs the word `typename` in front: `typename Vector<T>::iterator`. The compiler cannot know that name is a type until `T` is filled in.
+
+## Saying what a type must be able to do, and computing while compiling
+
+Two features turn templates from a source of unreadable errors into something precise.
+
+**A concept** is a named requirement on a type. `std::integral` is satisfied by the whole-number types. `std::floating_point` by `float` and `double`. You can combine them into your own with `&&` and `||`. Putting a concept's name where `typename` would go restricts the template to types that satisfy it. Hand it anything else and the error names the concept that failed, at your call, and stops there.
+
+**`constexpr`** on a function means it may be run by the compiler, while compiling, when its arguments are known at that point. The result can then be used wherever the language demands a value known in advance: the size of an array, a `static_assert`, another `constexpr`. The same function can still be called normally with values only known when the program runs.
+
+`static_assert` is an assert the compiler checks. If the condition is false the program does not build, and the message is printed as the error.
+
+@prog deep_templates_concepts
+#include <concepts>   // std::integral, std::floating_point: ready-made requirements on a type
+#include <iostream>   // std::cout: prints text to the terminal
+
+template<typename T>
+concept Number = std::integral<T> || std::floating_point<T>;   //#concept
+
+template<Number T>
+T average(T first, T second)   //#constrained
+{
+    return (first + second) / 2;
+}
+
+constexpr int gramsPerDay(int mealsPerDay, int gramsPerMeal)   //#constexprfn
+{
+    return mealsPerDay * gramsPerMeal;
+}
+
+constexpr int kittenDailyGrams {gramsPerDay(3, 40)};   //#compiletime
+static_assert(kittenDailyGrams == 120, "three meals of forty grams is 120");   //#assert
+
+int main()
+{
+    int weekOfMeals [kittenDailyGrams / 40 * 7] {};   //#arraysize
+
+    std::cout << average(40, 50) << ' ' << average(91.8, 92.4) << '\n';   //#use
+    // std::cout << average("Misato", "Pen Pen");      does not compile: text is not a Number   //#refused
+
+    int mealsToday {4};
+    std::cout << gramsPerDay(mealsToday, 35) << ' ' << sizeof(weekOfMeals) / sizeof(int) << '\n';   //#runtime
+    return 0;
+}
+@end
+@note concept
+A concept made from two standard ones. `Number<T>` is true when `T` is a whole-number type or a fraction type.
+@note constrained+use
+`Number T` in place of `typename T`. Two calls, one with `int` and one with `double`.
+@note refused
+The call that is refused. The compiler's real message for it is under these notes.
+@note constexprfn+compiletime+assert
+A function the compiler can run. It is run here while compiling, and the result is checked on the next line, also while compiling.
+@note arraysize
+An array whose length comes from that value. An ordinary variable could not be used here.
+@note runtime
+The same function called with a value known only at run time. It runs as a normal function.
+@report What the compiler said about the refused call
+error: no matching function for call to 'average'
+note: candidate template ignored: constraints not satisfied [with T = const char *]
+note: because 'const char *' does not satisfy 'Number'
+note: because 'const char *' does not satisfy 'integral'
+@end
+@watch
+- Without the concept, the same mistake would be reported from inside the function body, at the line with the division, and for a real library template from several files deep.
+- `consteval` is the stricter relative of `constexpr`: the function may *only* run while compiling.
+- `requires` clauses and `requires` expressions let you state requirements no ready-made concept covers, such as *has a member called `price`*.
+@card plane
+The F-35 rulebook's AV Rule 97 says arrays shall not be used in interfaces, and that an Array class should be used instead. A bare pointer and a length passed side by side are replaced by one checked class. In C++ such a class is naturally a template with the element type and the size as parameters, which is what `std::array` is.
+@card engine
+Unreal's containers are templates with the size or type filled in: `TArray<AActor*>`, `TMap<FName, int32>`, `TStaticArray<float, 4>`.
+
+=== containers
+## When an address into a container goes bad
+
+Every container has rules for when a pointer, reference or iterator to one of its elements stops being valid. This is called **invalidation**, and it is the container-shaped version of the dangling pointer.
+
+For `std::vector` the rules follow from how it is built. **Adding** an element invalidates everything if the vector had to move to a bigger block, and nothing if it had room. **Erasing** an element invalidates everything from that position to the end, because the later elements slide down. `reserve` asks for room in advance, and guarantees no move until that room is used up.
+
+The classic mistake is erasing inside a loop. After `erase`, the iterator you were holding is dead. `erase` returns a fresh iterator to the element that slid into the gap, and the loop must continue from that. And when an element was erased, you do not step forward, because the next element has come to you.
+
+An iterator, for a vector, behaves like a pointer to an element: `*position` is the element, `++position` moves to the next. Its type is `std::vector<int>::iterator`. Since C++20 the whole loop can be replaced by one call, `std::erase_if`.
+
+@prog deep_containers_invalid
+#include <iostream>   // std::cout: prints text to the terminal
+#include <vector>     // std::vector: a growable array, and std::erase_if: removes every element that matches
+
+int main()
+{
+    std::vector<int> lapTimes {91800, 95000, 91200, 97000, 92400};
+
+    std::vector<int>::iterator position {lapTimes.begin()};   //#iterator
+    while (position != lapTimes.end())   //#loop
+    {
+        if (*position > 94000)
+        {
+            position = lapTimes.erase(position);   //#erase
+        }
+        else
+        {
+            ++position;   //#advance
+        }
+    }
+    std::cout << lapTimes.size() << '\n';
+
+    std::vector<int> mealGrams {40, 0, 35, 0, 50};
+    std::erase_if(mealGrams, [](int grams)   //#eraseif
+    {
+        return grams == 0;
+    });
+    std::cout << mealGrams.size() << '\n';
+
+    std::vector<int> queue {1, 2, 3};
+    queue.reserve(8);   //#reserve
+    int& front {queue[0]};   //#ref
+    queue.push_back(4);   //#safe
+    std::cout << front << ' ' << queue.capacity() << '\n';
+    return 0;
+}
+@end
+@note iterator+loop
+An iterator at the first element, and a loop that runs until it reaches `end()`, the position one past the last.
+@note erase
+Erasing returns the next valid position. Storing it back into `position` is the whole fix.
+@note advance
+Step forward only when nothing was erased.
+@note eraseif
+The same job in one call, with a lambda saying which elements go.
+@note reserve+ref+safe
+Room for eight was reserved, so adding a fourth element cannot move the vector. The reference taken before the `push_back` is still good. Without the `reserve` it would not be.
+@watch
+- `std::map` and `std::set` are kinder: adding never invalidates anything, and erasing invalidates only the erased element. That is one reason an order book keeps its price levels in a map.
+- `std::unordered_map` keeps references to elements valid when it grows, but not iterators.
+- A range-for loop holds iterators for you. Adding to or erasing from the container inside one is the same mistake, hidden.
+
+## Choosing a container, and an order book in two maps
+
+The choice of container is a choice of guarantees. Each one is fast at some things and slow at others, and the right one is whichever is fast at what your code does most.
+
+**`std::vector`**: elements side by side in memory. Fastest to walk through, fast to add at the end, slow to insert in the middle. The default, and right far more often than its simplicity suggests, because modern processors are very fast at walking through memory in order.
+
+**`std::map`**: keys kept sorted, in a tree. Finding, adding and removing each take time that grows slowly with size, and walking it visits the keys in order. The smallest key is always at `begin()`.
+
+**`std::unordered_map`**: a hash table. Finding and adding are faster than a map on average, and there is no order.
+
+**`std::set`**: a map with keys only. Each value appears once, kept sorted.
+
+A map's order can be changed by naming a different rule as a third item in the angle brackets. `std::greater<int>` puts the largest key first. An order book needs exactly this: the best bid is the highest price, and the best ask is the lowest.
+
+Three ways to add to a map differ in a way that matters. `m[key]` creates the entry if it is missing and then gives you a reference. `emplace` builds a new entry and does nothing if the key exists. `try_emplace` is the same and promises not to touch its arguments when the key exists.
+
+@prog deep_containers_choose
+#include <functional>      // std::greater: a ready-made rule that puts the bigger value first
+#include <iostream>        // std::cout: prints text to the terminal
+#include <map>             // std::map: keys kept in sorted order
+#include <set>             // std::set: values kept sorted, each one once
+#include <string>          // std::string: text that owns its own memory
+#include <unordered_map>   // std::unordered_map: a hash table
+
+int main()
+{
+    std::map<int, int, std::greater<int>> bids;   //#bids
+    std::map<int, int> asks;   //#asks
+
+    bids[1000] = 70;
+    bids[998] = 120;
+    bids[999] = 90;
+    asks[1004] = 50;
+    asks[1002] = 40;
+    asks[1003] = 80;
+
+    std::cout << "best bid " << bids.begin()->first << ", best ask " << asks.begin()->first << '\n';   //#best
+
+    for (const auto& [price, quantity] : bids)   //#walk
+    {
+        std::cout << "  bid " << price << " x " << quantity << '\n';
+    }
+
+    std::unordered_map<std::string, int> gramsByCat;
+    gramsByCat.emplace("Misato", 125);   //#emplace
+    gramsByCat.try_emplace("Misato", 999);   //#tryemplace
+    gramsByCat["Ranni"] = gramsByCat["Ranni"] + 140;   //#createthenadd
+
+    std::cout << gramsByCat.at("Misato") << ' ' << gramsByCat.contains("Big Man") << ' '
+              << gramsByCat.size() << '\n';   //#lookup
+
+    std::set<std::string> catsFedToday {"Ranni", "Misato", "Ranni"};   //#set
+    std::cout << catsFedToday.size() << ' ' << *catsFedToday.begin() << '\n';
+    return 0;
+}
+@end
+@note bids+asks
+Two maps from price to quantity. The bids are sorted highest first. The asks use the default, lowest first.
+@note best
+`begin()` is the first entry in each map's own order, so it is the best price on each side. `->first` is the key.
+@note walk
+Walking the bids visits them from the best price down, whatever order they were added in.
+@note emplace+tryemplace
+Misato is added with 125. The second line finds the key already there and changes nothing.
+@note createthenadd
+`[]` on a missing key creates it with a value of zero, then the addition stores 140. Useful for counting. A trap when you only meant to look.
+@note lookup
+`at` returns the value and throws if the key is missing. `contains` only answers yes or no, and creates nothing.
+@note set
+Three names given, two kept, in alphabetical order.
+@watch
+- `[]` cannot be used on a `const` map, because it might have to create an entry. Use `at` or `find`.
+- A key type for `std::map` needs `<`. A key type for `std::unordered_map` needs `==` and a hash. For your own struct, default the comparison and you have the first.
+- When in doubt, use a vector and measure. A sorted vector searched with `std::lower_bound` beats a map for data that is read much more than it is changed.
+@card you
+This is the heart of the OrderBook: bids in a map sorted highest first, asks in one sorted lowest first, and an `unordered_map` from order number to where that order sits, so that a cancel is a lookup and not a search.
+@card giants
+LLVM's programmer's manual has a long section on picking the right container and supplies its own, such as `SmallVector`, which keeps its first few elements inside the object and only goes to the heap when it outgrows them.
+
+=== algorithms
+## Sorting by your own rule
+
+`std::sort` needs to know what *comes before* means. For numbers it uses `<`. For your own struct, you give it a rule: a callable that takes two elements and returns true when the first should come before the second.
+
+The range versions, in `std::ranges`, take the container itself and add a shortcut called a **projection**: instead of writing a rule that compares two laps by their time, you say *sort by this member*. The member is named with `&Lap::milliseconds`, which is the address of a member within its class and reads as *the milliseconds of a Lap*.
+
+Sorting has one property you need to know by name. A **stable** sort keeps elements that compare equal in the order they were already in. `std::sort` does not promise that. `std::stable_sort` does. The usual use is sorting by two things: sort by the less important one first, then stable-sort by the more important one.
+
+@prog deep_algorithms_sort
+#include <algorithm>    // std::sort, std::ranges::sort, std::ranges::stable_sort: sorting
+#include <functional>   // std::ranges::greater: a ready-made rule that puts the bigger value first
+#include <iostream>     // std::cout: prints text to the terminal
+#include <string>       // std::string: text that owns its own memory
+#include <vector>       // std::vector: a growable array
+
+struct Lap
+{
+    std::string car;
+    int milliseconds;
+};
+
+void print(const std::vector<Lap>& laps)
+{
+    for (const Lap& lap : laps)
+    {
+        std::cout << "  " << lap.car << ' ' << lap.milliseconds;
+    }
+    std::cout << '\n';
+}
+
+int main()
+{
+    std::vector<Lap> laps {{"E92", 92400}, {"Model S", 91800}, {"E92", 91900}, {"Model S", 91200}};
+
+    std::sort(laps.begin(), laps.end(), [](const Lap& left, const Lap& right)   //#rule
+    {
+        return left.milliseconds < right.milliseconds;
+    });
+    print(laps);
+
+    std::ranges::sort(laps, std::ranges::greater {}, &Lap::milliseconds);   //#descending
+    print(laps);
+
+    std::ranges::sort(laps, {}, &Lap::milliseconds);   //#projection
+    std::ranges::stable_sort(laps, {}, &Lap::car);   //#stable
+    print(laps);
+    return 0;
+}
+@end
+@note rule
+The classic form. Two iterators and a lambda that says which of two laps comes first.
+@note descending
+The range form. The container, a rule, and a projection. `std::ranges::greater {}` is *bigger first*.
+@note projection
+Empty braces for the rule mean the default, *smaller first*. Sort by time.
+@note stable
+Then stable-sort by car. Laps for the same car stay in the time order the line before gave them. The result is grouped by car and fastest first within each car.
+@watch
+- The rule must be a strict *comes before*. If it returns true for two equal elements, using `<=` where `<` was meant, the behaviour is undefined, and in practice `std::sort` can run off the end of the array.
+- `std::sort` needs to jump around in the container, so it works on `vector`, `array` and `deque`. A `std::list` has its own `sort` member.
+- To take the best few without sorting everything, `std::partial_sort` and `std::nth_element` do less work.
+
+## Remove, transform, search: what the names really mean
+
+Three algorithms have names that mislead on first reading.
+
+**`std::remove_if` removes nothing.** An algorithm works through iterators and cannot change a container's size. What it does is shuffle the elements you are keeping to the front and return an iterator to where the leftovers begin. The container is the same length. You then call the container's own `erase` on that tail. The pair is known as erase-remove. `std::erase_if`, which you saw in part 14, does both.
+
+**`std::transform` does not change the input.** It calls your function on each element and writes the results to a destination, which must already have room.
+
+**`std::lower_bound` is a search that needs sorted data.** It returns the first position whose element is *not less than* the value. It halves the range at every step, so a million elements take about twenty comparisons.
+
+The last block is a **view pipeline**. Each view wraps the one before it, and nothing is computed until the loop asks for the next value. No intermediate container is ever built.
+
+@prog deep_algorithms_names
+#include <algorithm>   // std::remove_if, std::transform, std::sort, std::lower_bound: ready-made loops
+#include <iostream>    // std::cout: prints text to the terminal
+#include <ranges>      // std::views::filter, std::views::transform, std::views::take: lazy views
+#include <vector>      // std::vector: a growable array
+
+int main()
+{
+    std::vector<int> lapTimes {91800, 95000, 91200, 97000, 92400};
+
+    std::vector<int>::iterator leftovers {std::remove_if(lapTimes.begin(), lapTimes.end(), [](int lap)   //#remove
+    {
+        return lap > 94000;
+    })};
+    std::cout << lapTimes.size() << '\n';   //#stillfive
+    lapTimes.erase(leftovers, lapTimes.end());   //#erase
+    std::cout << lapTimes.size() << '\n';
+
+    std::vector<double> lapSeconds (lapTimes.size());   //#room
+    std::transform(lapTimes.begin(), lapTimes.end(), lapSeconds.begin(), [](int lap)   //#transform
+    {
+        return lap / 1000.0;
+    });
+    std::cout << lapSeconds[0] << ' ' << lapSeconds[2] << '\n';
+
+    std::sort(lapTimes.begin(), lapTimes.end());
+    std::vector<int>::iterator firstNotFaster {std::lower_bound(lapTimes.begin(), lapTimes.end(), 92000)};   //#lowerbound
+    std::cout << *firstNotFaster << " at position " << firstNotFaster - lapTimes.begin() << '\n';   //#distance
+
+    for (int seconds : lapTimes
+                       | std::views::filter([](int lap) { return lap < 92000; })
+                       | std::views::transform([](int lap) { return lap / 1000; })
+                       | std::views::take(2))   //#pipeline
+    {
+        std::cout << seconds << ' ';
+    }
+    std::cout << '\n';
+    return 0;
+}
+@end
+@note remove+stillfive
+After `remove_if` the vector still has five elements. The three being kept are at the front.
+@note erase
+The container's own `erase`, given the start of the leftovers and the end. Now it has three.
+@note room+transform
+A destination with three zeroed elements, made with round brackets because a size is being given. `transform` fills it.
+@note lowerbound+distance
+The first lap that is not faster than 92 seconds. Subtracting two iterators gives the distance between them.
+@note pipeline
+Laps under 92 seconds, turned into whole seconds, the first two only. Read the bars left to right.
+@watch
+- Reading the leftover elements after `remove_if` gives unspecified values. Erase them and move on.
+- `lower_bound` on unsorted data returns a wrong answer without complaint.
+- A view holds a reference to the container it came from. Do not return a view of a local container from a function.
+@card tesla
+*Find the hottest cell, count the cells out of range, check they are all above a threshold*: `std::max_element`, `std::count_if`, `std::all_of` over a fixed array. Each is a loop that has been reviewed once, with a name that says what it is for.
+@card you
+The matching function: `lower_bound` into a sorted level to find where an order goes, and `erase_if` to clear filled orders at the end of a sweep.

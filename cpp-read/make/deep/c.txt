@@ -1,0 +1,1092 @@
+=== special
+## The book's vector, every function traced
+
+This is the class that started this guide: the vector from *Programming: Principles and Practice*, which owns an array of `double` on the heap. It has eight functions that create, copy, take over, overwrite or destroy. Each one is written out here and prints its name, and `main` has one line for each.
+
+Sort them before reading them. Five have no return type and are named after the class, with or without a tilde. Those are four constructors and the destructor. Three begin with `Vector&` on its own line and are named `operator=`. Those are operator functions. They are never constructors, whatever is inside their brackets.
+
+Then pair them. A constructor and an `operator=` that take the same thing do the same job in two different situations. The constructor does it for an object that is being born and has nothing yet. The `operator=` does it for an object that already exists and already owns an array, so it has one extra duty: get rid of the old array.
+
+`std::copy(first, last, destination)` copies a run of elements. `first` and `last` are addresses marking the run. It is the standard library's version of a copying loop.
+
+@prog deep_special_vector
+#include <algorithm>          // std::copy: copies a run of elements
+#include <initializer_list>   // std::initializer_list: the type a brace list becomes
+#include <iostream>           // std::cout: prints text to the terminal
+#include <utility>            // std::move: marks an object as one whose insides may be taken
+
+class Vector
+{
+private:
+    int size_ {0};
+    double* elements_ {nullptr};
+
+public:
+    explicit Vector(int size)   //#sizector
+        : size_ {size}
+        , elements_ {new double [size] {}}
+    {
+        std::cout << "  constructor taking a size\n";
+    }
+
+    Vector(std::initializer_list<double> values)   //#listctor
+        : size_ {static_cast<int>(values.size())}
+        , elements_ {new double [values.size()]}
+    {
+        std::copy(values.begin(), values.end(), elements_);
+        std::cout << "  list constructor\n";
+    }
+
+    Vector(const Vector& other)   //#copyctor
+        : size_ {other.size_}
+        , elements_ {new double [other.size_]}
+    {
+        std::copy(other.elements_, other.elements_ + other.size_, elements_);
+        std::cout << "  copy constructor\n";
+    }
+
+    Vector(Vector&& dying)   //#movector
+        : size_ {dying.size_}
+        , elements_ {dying.elements_}
+    {
+        dying.size_ = 0;
+        dying.elements_ = nullptr;
+        std::cout << "  move constructor\n";
+    }
+
+    ~Vector()   //#dtor
+    {
+        delete[] elements_;
+        std::cout << "  destructor\n";
+    }
+
+    Vector&
+    operator=(const Vector& other)   //#copyassign
+    {
+        double* fresh {new double [other.size_]};
+        std::copy(other.elements_, other.elements_ + other.size_, fresh);
+        delete[] elements_;
+        elements_ = fresh;
+        size_ = other.size_;
+        std::cout << "  copy assignment\n";
+        return *this;
+    }
+
+    Vector&
+    operator=(Vector&& dying)   //#moveassign
+    {
+        delete[] elements_;
+        elements_ = dying.elements_;
+        size_ = dying.size_;
+        dying.elements_ = nullptr;
+        dying.size_ = 0;
+        std::cout << "  move assignment\n";
+        return *this;
+    }
+
+    Vector&
+    operator=(std::initializer_list<double> values)   //#listassign
+    {
+        double* fresh {new double [values.size()]};
+        std::copy(values.begin(), values.end(), fresh);
+        delete[] elements_;
+        elements_ = fresh;
+        size_ = static_cast<int>(values.size());
+        std::cout << "  list assignment\n";
+        return *this;
+    }
+
+    int size() const
+    {
+        return size_;
+    }
+};
+
+int main()
+{
+    std::cout << "Vector lapTimes (3);\n";
+    Vector lapTimes (3);   //#usesize
+
+    std::cout << "Vector mealGrams {40.0, 35.0, 50.0};\n";
+    Vector mealGrams {40.0, 35.0, 50.0};   //#uselist
+
+    std::cout << "Vector mealCopy = mealGrams;\n";
+    Vector mealCopy = mealGrams;   //#usecopy
+
+    std::cout << "Vector mealTaken {std::move(mealCopy)};\n";
+    Vector mealTaken {std::move(mealCopy)};   //#usemove
+
+    std::cout << "lapTimes = mealGrams;\n";
+    lapTimes = mealGrams;   //#usecopyassign
+
+    std::cout << "lapTimes = std::move(mealTaken);\n";
+    lapTimes = std::move(mealTaken);   //#usemoveassign
+
+    std::cout << "lapTimes = {91.8, 92.4};\n";
+    lapTimes = {91.8, 92.4};   //#uselistassign
+
+    std::cout << lapTimes.size() << ' ' << mealGrams.size() << ' ' << mealCopy.size() << '\n';
+    std::cout << "the closing brace of main\n";
+    return 0;
+}
+@end
+@note sizector+usesize c
+Takes a count. Gets an array of that many and zeroes it. Round brackets at the call, because a size is being given and not a list.
+@note listctor+uselist c
+Takes a brace list. Gets an array as long as the list and copies the values in.
+@note copyctor+usecopy c
+Takes another Vector to read. Gets its own array of the same length and copies every element. The line that runs it has an equals sign and a type in front: creation.
+@note movector+usemove c
+Takes a Vector that is about to disappear. Copies the *address* of its array, which is one pointer, and then empties the dying one so that its destructor frees nothing.
+@note copyassign+usecopyassign o
+The same job as the copy constructor, for a Vector that already exists. New array first, copy into it, then free the old one, then take the new one.
+@note moveassign+usemoveassign o
+The same job as the move constructor, for a Vector that already exists. Free the old array, take the dying one's, empty the dying one.
+@note listassign+uselistassign o
+The same job as the list constructor, for a Vector that already exists.
+@note dtor d
+Frees the array. It runs four times at the end, once for each Vector, including the two that were emptied. `delete[]` on a null pointer does nothing, which is why emptying a moved-from object is safe.
+@watch
+- In the copy assignment the new array is made before the old one is freed. If `new` fails, the Vector still has its old contents.
+- Every `operator=` ends with `return *this;` and returns `Vector&`, so that `a = b = c;` works the way it does for numbers.
+- The moved-from Vector reports a size of 0. That is this class's choice. The language only requires that a moved-from object can be destroyed and assigned to.
+
+## When the compiler writes them for you, and when it stops
+
+If a class declares none of the special member functions, the compiler writes all of them. Each of its versions does the obvious thing to every member in turn: copy each member, move each member, destroy each member. For a class whose members look after themselves, that is exactly right.
+
+The moment you declare one of them yourself, the compiler changes what it provides for the others. The rules are not obvious, and they explain behaviour that otherwise looks random.
+
+**Declare any constructor,** and the compiler no longer writes a default constructor. **Declare a destructor, a copy constructor or a copy assignment,** and the compiler no longer writes the two move functions. Nothing fails to compile. A request to move is quietly served by the copy constructor, because a copy is always an acceptable substitute for a move. **Declare a move constructor or a move assignment,** and the two copy functions are deleted. The class can be moved and cannot be copied.
+
+The standard library can report what a class is able to do. `std::is_copy_constructible_v<Type>` is true if an object of that type can be created as a copy of another. `std::is_move_constructible_v<Type>` is true if one can be created from an object that is about to disappear, whether by a real move or by a copy standing in for one.
+
+@prog deep_special_rules
+#include <iostream>      // std::cout: prints text to the terminal
+#include <string>        // std::string: text that owns its own memory
+#include <type_traits>   // std::is_copy_constructible_v, std::is_move_constructible_v: questions the compiler answers
+#include <utility>       // std::move: marks an object as one whose insides may be taken
+
+struct Plain   //#plain
+{
+    std::string name;
+};
+
+struct CopyWritten   //#copywritten
+{
+    std::string name;
+
+    CopyWritten() = default;   //#bringback
+
+    CopyWritten(const CopyWritten& other)
+        : name {other.name}
+    {
+        std::cout << "  CopyWritten was copied\n";
+    }
+};
+
+struct MoveOnly   //#moveonly
+{
+    std::string name;
+
+    MoveOnly() = default;
+    MoveOnly(MoveOnly&& dying) = default;
+};
+
+int main()
+{
+    std::cout << "Plain        " << std::is_copy_constructible_v<Plain> << ' '
+              << std::is_move_constructible_v<Plain> << '\n';   //#askplain
+    std::cout << "CopyWritten  " << std::is_copy_constructible_v<CopyWritten> << ' '
+              << std::is_move_constructible_v<CopyWritten> << '\n';   //#askcopy
+    std::cout << "MoveOnly     " << std::is_copy_constructible_v<MoveOnly> << ' '
+              << std::is_move_constructible_v<MoveOnly> << '\n';   //#askmove
+
+    CopyWritten first;
+    first.name = "Misato";
+    std::cout << "CopyWritten second {std::move(first)};\n";
+    CopyWritten second {std::move(first)};   //#fallback
+    std::cout << "  first still holds " << first.name << '\n';   //#stillthere
+
+    MoveOnly onlyOne;
+    onlyOne.name = "Pen Pen";
+    MoveOnly taken {std::move(onlyOne)};   //#realmove
+    // MoveOnly copied {taken};      does not compile: declaring a move constructor deleted the copy   //#nocopy
+
+    std::cout << second.name << ' ' << taken.name << '\n';
+    return 0;
+}
+@end
+@note plain+askplain
+Nothing declared. Copies and moves: 1 and 1.
+@note copywritten+bringback
+A copy constructor is declared. That removed the default constructor, so `= default` asks for it back. It also stopped the compiler writing a move constructor.
+@note askcopy+fallback+stillthere
+The compiler still answers 1 to *can it be moved*. The traced line shows what really happens: `std::move` was written and the copy constructor ran. The original still holds its name.
+@note moveonly+askmove+realmove+nocopy
+A move constructor is declared. Copy: 0. Move: 1. The commented line is the one that no longer compiles.
+@watch
+- A class that declares a destructor only to print or log has silently lost its fast moves. Either declare nothing, or declare all five and write `= default` on the ones you want.
+- The compiler-written copy of a class with a raw pointer member copies the pointer. That is the shallow copy from the start of this part. The compiler does not know the pointer means ownership.
+- `= delete` can be put on any function, not only these. It is how a class refuses one particular conversion or call.
+
+## When no function runs at all
+
+There is a case where an object is handed from one place to another and neither the copy constructor nor the move constructor runs. It is called **copy elision**, and it is why returning an object from a function is not expensive.
+
+When a function returns a temporary, the language requires the compiler to build that object directly in the place where the caller wants it. There is one object, built once. This has been guaranteed since C++17.
+
+When a function returns a named local variable, the compiler is allowed to do the same and nearly always does. If it does not, the local is treated as about to disappear, so the move constructor runs. A copy is never the first choice.
+
+Passing by value is the mirror image. The parameter is a new object. What builds it depends on what was passed: a copy for something with a name, a move for something marked with `std::move`, and nothing at all for a temporary.
+
+@prog deep_special_elision
+#include <iostream>   // std::cout: prints text to the terminal
+#include <utility>    // std::move: marks an object as one whose insides may be taken
+
+struct Bowl
+{
+    int grams {0};
+
+    explicit Bowl(int startingGrams)
+        : grams {startingGrams}
+    {
+        std::cout << "  constructor taking an int\n";
+    }
+
+    Bowl(const Bowl& other)
+        : grams {other.grams}
+    {
+        std::cout << "  copy constructor\n";
+    }
+
+    Bowl(Bowl&& dying)
+        : grams {dying.grams}
+    {
+        dying.grams = 0;
+        std::cout << "  move constructor\n";
+    }
+};
+
+Bowl fill(int grams)
+{
+    return Bowl {grams};   //#returntemp
+}
+
+Bowl fillAndCheck(int grams)
+{
+    Bowl freshBowl {grams};
+    return freshBowl;   //#returnlocal
+}
+
+void serve(Bowl bowlToServe)   //#byvalue
+{
+    std::cout << "  served " << bowlToServe.grams << '\n';
+}
+
+int main()
+{
+    std::cout << "Bowl misatoBowl {fill(50)};\n";
+    Bowl misatoBowl {fill(50)};   //#elided
+
+    std::cout << "Bowl penPenBowl {fillAndCheck(70)};\n";
+    Bowl penPenBowl {fillAndCheck(70)};   //#named
+
+    std::cout << "serve(misatoBowl);\n";
+    serve(misatoBowl);   //#copyin
+
+    std::cout << "serve(std::move(penPenBowl));\n";
+    serve(std::move(penPenBowl));   //#movein
+
+    std::cout << "serve(fill(30));\n";
+    serve(fill(30));   //#straightin
+    return 0;
+}
+@end
+@note returntemp+elided c
+A temporary is returned and used to create `misatoBowl`. One line of output: the constructor taking an int. The Bowl was built in `misatoBowl` from the start.
+@note returnlocal+named c
+A named local is returned. On the test machine the output is again one constructor. The language permits a move here and forbids nothing else.
+@note byvalue+copyin c
+A named Bowl passed by value. The parameter is a copy.
+@note movein c
+The same call with `std::move`. The parameter is built by the move constructor, and `penPenBowl` is emptied.
+@note straightin c
+A temporary passed by value. Built once, directly as the parameter.
+@watch
+- Do not write `return std::move(freshBowl);`. It prevents the elision and forces a move where nothing needed to run.
+- Because of elision, a constructor or destructor that prints or counts may run fewer times than you expect. Never put logic that must happen in a copy constructor.
+- Return objects by value. Returning a pointer to avoid a copy solves a cost that is not there and creates an ownership question that was not.
+
+## Assigning an object to itself
+
+`a = a;` looks like something nobody would write. It happens all the time in a form nobody sees: `cats[i] = cats[j];` when `i` and `j` happen to be equal, or `*left = *right;` when both pointers hold the same address.
+
+A copy assignment written in the obvious order breaks in that case. *Free my memory, then copy from the other object* is fatal when the other object is this object: the copy reads memory that was freed one line earlier.
+
+There are two defences, and good code often has both. The first is a check: if the address of the other object is the same as `this`, return immediately. The second is an order of work that cannot go wrong: build a complete copy of the other object first, then exchange insides with that copy, then let the copy die, taking the old insides with it. This is called **copy and swap**. It is also safe if the copy fails, because nothing in the object has been touched yet.
+
+`std::swap(a, b)` exchanges two values.
+
+@prog deep_special_self
+#include <iostream>   // std::cout: prints text to the terminal
+#include <utility>    // std::swap: exchanges two values
+
+class Bowl
+{
+private:
+    int* grams_;
+
+public:
+    explicit Bowl(int startingGrams)
+        : grams_ {new int {startingGrams}}
+    {
+    }
+
+    Bowl(const Bowl& other)
+        : grams_ {new int {*other.grams_}}
+    {
+    }
+
+    ~Bowl()
+    {
+        delete grams_;
+    }
+
+    void swapWith(Bowl& other)   //#swap
+    {
+        std::swap(grams_, other.grams_);
+    }
+
+    Bowl&
+    operator=(const Bowl& other)   //#assign
+    {
+        if (this == &other)   //#selfcheck
+        {
+            return *this;
+        }
+        Bowl copyOfOther {other};   //#copyfirst
+        swapWith(copyOfOther);   //#thenswap
+        return *this;
+    }   //#olddies
+
+    int grams() const
+    {
+        return *grams_;
+    }
+};
+
+int main()
+{
+    Bowl misatoBowl {50};
+    Bowl penPenBowl {70};
+    Bowl& alsoMisatoBowl {misatoBowl};
+
+    misatoBowl = alsoMisatoBowl;   //#self
+    std::cout << misatoBowl.grams() << '\n';
+
+    misatoBowl = penPenBowl;   //#normal
+    std::cout << misatoBowl.grams() << ' ' << penPenBowl.grams() << '\n';
+
+    Bowl ranniBowl {30};
+    ranniBowl = misatoBowl = penPenBowl;   //#chain
+    std::cout << ranniBowl.grams() << '\n';
+    return 0;
+}
+@end
+@note selfcheck+self o
+`this` is the address of the object on the left of the equals sign. `&other` is the address of the one on the right. Here they are the same Bowl under two names, and the function returns without doing anything.
+@note copyfirst c
+A whole new Bowl, copied from the right-hand side by the copy constructor. If this fails, nothing has changed.
+@note swap+thenswap
+The two Bowls exchange pointers. The left-hand Bowl now has the new memory. The local copy has the old memory.
+@note olddies d
+At the closing brace the local copy is destroyed, and the old memory goes with it. Nobody wrote `delete` in this function.
+@note chain o
+Assignment groups from the right: `misatoBowl = penPenBowl` runs first and returns `misatoBowl`, which is then assigned to `ranniBowl`. That only works because `operator=` returns a reference to the object.
+@watch
+- AV Rule 81 of the F-35 rulebook: the assignment operator shall handle self-assignment correctly.
+- A move assignment needs the same care. `a = std::move(a);` must leave `a` usable.
+- Copy and swap always allocates, even when the existing memory was big enough. `std::vector` does not use it for that reason. Correct first, then fast.
+
+## The rule of zero
+
+The cleanest way to get all of this right is to write none of it. If every member of a class already knows how to copy, move and destroy itself, the compiler's versions are correct, and the class needs no destructor, no copy functions and no move functions. That is the **rule of zero**.
+
+The standard library exists to make this possible. A `std::string` member owns text. A `std::vector` member owns an array. Part 10 introduces `std::unique_ptr`, a member that owns one heap object and can be moved but not copied. A class built from these gets the right behaviour from its members.
+
+So the special member functions are written in very few places: inside the handful of low-level classes that manage a raw resource directly. Your Vector is one of those. A class that merely *has* a Vector is not.
+
+@prog deep_special_zero
+#include <iostream>      // std::cout: prints text to the terminal
+#include <memory>        // std::unique_ptr and std::make_unique: one owner for a heap object
+#include <string>        // std::string: text that owns its own memory
+#include <type_traits>   // std::is_copy_constructible_v, std::is_move_constructible_v: questions the compiler answers
+#include <utility>       // std::move: marks an object as one whose insides may be taken
+#include <vector>        // std::vector: a growable array
+
+struct Cat   //#zero
+{
+    std::string name;
+    std::vector<int> mealGrams;
+};
+
+struct Microchip
+{
+    long serial {0};
+};
+
+struct ChippedCat   //#unique
+{
+    std::string name;
+    std::unique_ptr<Microchip> chip;
+};
+
+int main()
+{
+    Cat misato {"Misato", {40, 35, 50}};
+    Cat misatoCopy {misato};   //#copy
+    misatoCopy.mealGrams.push_back(60);
+    std::cout << misato.mealGrams.size() << ' ' << misatoCopy.mealGrams.size() << '\n';   //#deep
+
+    Cat misatoMoved {std::move(misato)};   //#move
+    std::cout << misatoMoved.name << ' ' << misatoMoved.mealGrams.size() << '\n';
+
+    ChippedCat penPen {"Pen Pen", std::make_unique<Microchip>()};
+    penPen.chip->serial = 985112004;
+    std::cout << std::is_copy_constructible_v<ChippedCat> << ' '
+              << std::is_move_constructible_v<ChippedCat> << '\n';   //#traits
+
+    ChippedCat penPenMoved {std::move(penPen)};   //#moveonly
+    std::cout << penPenMoved.chip->serial << ' ' << (penPen.chip == nullptr) << '\n';
+    return 0;
+}
+@end
+@note zero
+A class with a string and a vector, and nothing else written.
+@note copy+deep c
+The compiler's copy constructor copied each member, and each member's own copy is deep. Adding a meal to the copy leaves the original with three.
+@note move c
+The compiler's move constructor moved each member. No element was copied.
+@note unique+traits
+One member that cannot be copied makes the whole class uncopyable. Copy: 0. Move: 1. Nothing was declared to make that happen.
+@note moveonly c
+Moved. The chip changed hands and the old Cat's pointer is empty.
+@watch
+- If you find yourself writing a destructor, ask which member is a raw resource, and whether a standard library type could hold it.
+- The one common exception: a base class meant to be inherited from needs a virtual destructor. Part 11.
+@card you
+Your Vector follows the rule of five because it is the thing that owns the raw array. Every class in your exchange that holds orders in a `std::vector` or a `std::map` follows the rule of zero.
+@card giants
+The C++ Core Guidelines give both as numbered rules: C.20, if you can avoid defining default operations, do; and C.21, if you define or delete any of them, define or delete them all.
+
+=== operators
+## What `a + b` is rewritten to
+
+An operator on your own type is a function call written with punctuation. The compiler rewrites it in one of two ways, and knowing both removes the mystery.
+
+If the operator function is **a member** of the left-hand object's class, `a + b` becomes `a.operator+(b)`. The left-hand side is the object the function is called on. The right-hand side is the one argument.
+
+If it is **a free function**, outside any class, `a + b` becomes `operator+(a, b)`. Both sides are arguments.
+
+A member version can only be found when the left-hand side is an object of your class. So `fullLap * 3` could be a member, and `3 * fullLap` cannot: the left-hand side is an `int`, and you cannot add members to `int`. That is the main reason some operator functions are written outside the class.
+
+Two operators have special forms. `++` has a version for `++x` and one for `x++`, told apart by a dummy `int` parameter that is never used. And round brackets after an object, `x(10)`, call a member named `operator()`, which makes an object usable as if it were a function.
+
+@prog deep_operators_rewrite
+#include <iostream>   // std::cout: prints text to the terminal
+
+struct LapTime
+{
+    int milliseconds {0};
+
+    LapTime
+    operator+(const LapTime& other) const   //#member
+    {
+        return LapTime {milliseconds + other.milliseconds};
+    }
+
+    LapTime&
+    operator++()   //#prefix
+    {
+        milliseconds = milliseconds + 1;
+        return *this;
+    }
+
+    LapTime
+    operator++(int)   //#postfix
+    {
+        LapTime before {*this};
+        milliseconds = milliseconds + 1;
+        return before;
+    }
+
+    int
+    operator()(int laps) const   //#call
+    {
+        return milliseconds * laps;
+    }
+};
+
+LapTime
+operator*(int laps, const LapTime& lap)   //#free
+{
+    return LapTime {laps * lap.milliseconds};
+}
+
+int main()
+{
+    LapTime sectorOne {30100};
+    LapTime sectorTwo {61700};
+
+    LapTime fullLap {sectorOne + sectorTwo};   //#useplus
+    LapTime sameLap {sectorOne.operator+(sectorTwo)};   //#byname
+
+    LapTime threeLaps {3 * fullLap};   //#usefree
+    LapTime sameThree {operator*(3, fullLap)};   //#freebyname
+
+    LapTime counter {0};
+    LapTime afterPrefix {++counter};   //#useprefix
+    LapTime afterPostfix {counter++};   //#usepostfix
+
+    std::cout << fullLap.milliseconds << ' ' << sameLap.milliseconds << '\n';
+    std::cout << threeLaps.milliseconds << ' ' << sameThree.milliseconds << '\n';
+    std::cout << afterPrefix.milliseconds << ' ' << afterPostfix.milliseconds << ' ' << counter.milliseconds << '\n';
+    std::cout << fullLap(10) << '\n';   //#usecall
+    return 0;
+}
+@end
+@note member+useplus+byname o
+A member. The two lines in `main` are the same call written two ways, and print the same number.
+@note free+usefree+freebyname o
+A free function, because the left-hand side is an `int`. Again the same call written two ways.
+@note prefix+useprefix o
+`++counter`. Adds one and returns the object itself, by reference.
+@note postfix+usepostfix o
+`counter++`. The `int` in the brackets is only a marker. It saves a copy, adds one, and returns the copy: the value from before.
+@note call+usecall o
+An object called like a function. Part 12 shows that a lambda is exactly this.
+@watch
+- An operator function cannot change how many operands an operator takes, its precedence, or its meaning for built-in types.
+- `&&`, `||` and the comma can be given operator functions, and should not be. The built-in versions stop evaluating early. A function call cannot.
+- Prefer `++x` to `x++` when the old value is not needed. For a class, the second one makes a copy.
+
+## Indexing, comparing, printing, and your own literals
+
+Four more operator functions turn up in almost every codebase.
+
+**`operator[]`** makes `session[1]` work. It normally comes in two versions, exactly as `at` did in part 7: one that returns a reference you can assign through, and a `const` one for reading.
+
+**`operator<=>`** is the comparison added in C++20, read aloud as *three-way comparison*. Written with `= default`, it compares the members in order, and the compiler then provides `<`, `<=`, `>`, `>=`, `==` and `!=` from it.
+
+**`operator<<`** for a stream is how your type becomes printable. It is a free function, because the left-hand side is the stream. It returns the stream so that the next `<<` has something to work on.
+
+**`operator""`** followed by a suffix defines a literal of your own. With it, `91'800_ms` in the source is a call to your function with the number 91800. The suffix must begin with an underscore. Suffixes without one are reserved for the standard library, which uses them for things like `2s` for two seconds.
+
+@prog deep_operators_more
+#include <compare>    // std::strong_ordering: what <=> hands back
+#include <cstddef>    // std::size_t: the type of sizes and counts
+#include <iostream>   // std::cout and std::ostream: printing
+
+struct LapTime
+{
+    int milliseconds {0};
+
+    auto
+    operator<=>(const LapTime& other) const = default;   //#spaceship
+};
+
+LapTime
+operator""_ms(unsigned long long count)   //#literal
+{
+    return LapTime {static_cast<int>(count)};
+}
+
+std::ostream&
+operator<<(std::ostream& out, const LapTime& lap)   //#stream
+{
+    out << lap.milliseconds << " ms";
+    return out;
+}
+
+class Session
+{
+private:
+    LapTime laps_ [3] {91'800_ms, 92'400_ms, 91'200_ms};
+
+public:
+    LapTime&
+    operator[](std::size_t index)   //#index
+    {
+        return laps_[index];
+    }
+
+    const LapTime&
+    operator[](std::size_t index) const   //#indexconst
+    {
+        return laps_[index];
+    }
+};
+
+int main()
+{
+    Session practice;
+    const Session& readOnly {practice};
+
+    practice[1] = 90'900_ms;   //#write
+    std::cout << readOnly[1] << '\n';   //#read
+
+    LapTime best {91'200_ms};
+    std::cout << (practice[0] > best) << (practice[2] == best) << (practice[1] <= best) << '\n';   //#compare
+    std::cout << practice[0] << " then " << practice[2] << '\n';   //#chain
+    return 0;
+}
+@end
+@note literal o
+A literal operator. The parameter type for a whole-number literal must be `unsigned long long`.
+@note index+write o
+The version that allows assignment. `practice[1] = ...` is `practice.operator[](1)` returning a reference, followed by an ordinary assignment to it.
+@note indexconst+read o
+The `const` version, chosen because `readOnly` is a `const` reference.
+@note spaceship+compare o
+One defaulted line in the struct. Three different comparisons in `main`, none of which was written by hand.
+@note stream+chain o
+Each `<<` returns the stream. `std::cout << a << " then " << b` is three calls, each on the result of the one before.
+@watch
+- `operator[]` checks nothing unless you write the check. An index past the end is undefined behaviour, as it is for an array.
+- Defaulted comparison compares members in the order they are declared. Reordering the members changes what *less than* means.
+- Give a type an operator only when its meaning is the one a reader would guess. `+` on two lap times is obvious. `+` on two cats is not.
+@card engine
+Unreal's vector type has `operator+`, `operator*` and the rest, so movement code reads as the maths it is: `Location + Velocity * DeltaTime`. Epic's string type uses `operator/` on paths to join them with a slash.
+@card you
+`Price`, `Quantity` and `Millivolts` as small structs with `<=>` defaulted and a literal each: `10'05_p`, `4'200_mV`. The compiler then refuses to compare a price with a voltage.
+
+=== ownership
+## A resource is anything you must give back
+
+Memory is one resource. A file that must be closed is another. So is a lock that must be released, a network connection, a window, a texture on the graphics card. Each has the same shape: an action to acquire it, and a matching action that must happen exactly once when you are finished.
+
+The C way is to write the second action by hand at every exit from the function. Every `return`, every error path. Miss one and the resource leaks.
+
+The C++ way is to put the acquiring action in a constructor and the releasing action in the destructor. Then the object's lifetime *is* the resource's lifetime, and the language already guarantees when destructors run: at the closing brace, on every `return`, and also when a function is left because something went wrong.
+
+That last case needs one new word before part 17 covers it properly. `throw` abandons the current function immediately and keeps abandoning callers until it reaches a `try` block with a matching `catch`. On the way out, every local object in every abandoned function is destroyed. This is called stack unwinding, and it is the reason this technique is not optional in code that uses exceptions.
+
+@prog deep_ownership_resource
+#include <cstdio>      // std::FILE, std::fopen, std::fputs, std::fclose: C's file functions
+#include <iostream>    // std::cout: prints text to the terminal
+#include <stdexcept>   // std::runtime_error: an exception that carries a message
+
+class DiaryFile
+{
+private:
+    std::FILE* file_;
+
+public:
+    explicit DiaryFile(const char* path)
+        : file_ {std::fopen(path, "w")}   //#acquire
+    {
+        std::cout << "  file opened\n";
+    }
+
+    ~DiaryFile()
+    {
+        if (file_ != nullptr)
+        {
+            std::fclose(file_);   //#release
+        }
+        std::cout << "  file closed\n";
+    }
+
+    DiaryFile(const DiaryFile& other) = delete;   //#nocopy
+
+    DiaryFile&
+    operator=(const DiaryFile& other) = delete;   //#nocopy
+
+    void write(const char* line)
+    {
+        if (file_ != nullptr)
+        {
+            std::fputs(line, file_);
+        }
+    }
+};
+
+void normalReturn()
+{
+    DiaryFile diary {"feeding_diary.txt"};
+    diary.write("Misato 40\n");
+}   //#normal
+
+void earlyReturn(bool nothingToWrite)
+{
+    DiaryFile diary {"feeding_diary.txt"};
+    if (nothingToWrite)
+    {
+        return;   //#early
+    }
+    diary.write("Pen Pen 35\n");
+}
+
+void leavesByException()
+{
+    DiaryFile diary {"feeding_diary.txt"};
+    throw std::runtime_error {"the scales are broken"};   //#throw
+}
+
+int main()
+{
+    std::cout << "normalReturn();\n";
+    normalReturn();
+
+    std::cout << "earlyReturn(true);\n";
+    earlyReturn(true);
+
+    std::cout << "leavesByException();\n";
+    try
+    {
+        leavesByException();
+    }
+    catch (const std::runtime_error& problem)
+    {
+        std::cout << "  caught: " << problem.what() << '\n';   //#caught
+    }
+    return 0;
+}
+@end
+@note acquire c
+The constructor opens the file. `std::fopen` is C's function and returns a pointer, or null if the file could not be opened.
+@note release d
+The destructor closes it. This is the only `fclose` in the program.
+@note nocopy
+Two objects holding the same file pointer would both close it. Copying is deleted, so the mistake cannot be written.
+@note normal+early+throw
+Three ways to leave a function: the closing brace, a `return` in the middle, and a `throw`. The output shows *file closed* after each.
+@note caught
+The exception was caught in `main`, after the file was already closed.
+@watch
+- The technique has a name you will meet everywhere: *resource acquisition is initialisation*. The name describes half of it. The half that matters is that release is destruction.
+- A destructor must not let an exception escape. If closing can fail and you need to know, give the class a `close` function to call first, and let the destructor be the safety net.
+- `std::ofstream`, `std::lock_guard`, `std::unique_ptr`, `std::vector` and `std::string` are all this same class with a different resource inside.
+@card plane
+AV Rule 79 of the F-35 rulebook: all resources acquired by a class shall be released by the class's destructor.
+@card tesla
+A controller that takes a lock on shared sensor data, or switches a relay for the length of an operation, has the same requirement in physical form: whatever happens inside, the lock is released and the relay is put back. An object whose destructor does it cannot be skipped by an early return.
+@card engine
+A graphics programmer's resources are buffers and textures on the card. Engine code wraps each in an object, because a frame has hundreds of early exits and the card's memory is the scarcest thing in the machine.
+
+## `unique_ptr` costs nothing, and the four ways to pass one
+
+`std::unique_ptr<Toy>` is a class with one member: a `Toy*`. Its destructor calls `delete` on it. Its copy functions are deleted. Its move functions hand the pointer over and leave null behind. That is all of it, and because there is nothing else inside, it is exactly the size of a raw pointer and using it produces the same machine code.
+
+What it adds is not behaviour at run time. It is information in the type. A function's parameter list now says what the function will do with the object, and there are four cases worth telling apart.
+
+**`const Toy&`**: I will use the toy during this call. I do not care who owns it. **`const Toy*`**: the same, and there may be no toy. **`std::unique_ptr<Toy>` by value**: give it to me. I own it from now on. **Returning a `std::unique_ptr<Toy>`**: I made this, and now you own it.
+
+Most functions are the first kind. A function that merely uses an object should never mention the smart pointer.
+
+@prog deep_ownership_passing
+#include <iostream>   // std::cout: prints text to the terminal
+#include <memory>     // std::unique_ptr and std::make_unique: one owner for a heap object
+#include <string>     // std::string: text that owns its own memory
+#include <utility>    // std::move: marks an object as one whose insides may be taken
+
+struct Toy
+{
+    std::string name;
+
+    explicit Toy(std::string toyName)
+        : name {toyName}
+    {
+    }
+};
+
+void lookAt(const Toy& toy)   //#borrow
+{
+    std::cout << "  looking at the " << toy.name << '\n';
+}
+
+void lookIfThere(const Toy* toy)   //#maybe
+{
+    if (toy == nullptr)
+    {
+        std::cout << "  nothing to look at\n";
+        return;
+    }
+    std::cout << "  looking at the " << toy->name << '\n';
+}
+
+void putInBox(std::unique_ptr<Toy> toy)   //#take
+{
+    std::cout << "  the box now owns the " << toy->name << '\n';
+}   //#boxends
+
+std::unique_ptr<Toy> buy(std::string name)   //#give
+{
+    return std::make_unique<Toy>(name);
+}
+
+int main()
+{
+    std::unique_ptr<Toy> feather {buy("feather")};
+    std::cout << sizeof(feather) << ' ' << sizeof(Toy*) << '\n';   //#size
+
+    lookAt(*feather);   //#useborrow
+    lookIfThere(feather.get());   //#usemaybe
+    lookIfThere(nullptr);
+
+    putInBox(std::move(feather));   //#usetake
+    std::cout << "  back in main, feather is empty: " << (feather == nullptr) << '\n';
+    // putInBox(feather);        does not compile: a unique_ptr cannot be copied   //#nocopy
+    return 0;
+}
+@end
+@note size
+The smart pointer and a raw pointer. The same number of bytes.
+@note borrow+useborrow
+Borrowing. The caller writes `*feather` to pass the toy itself.
+@note maybe+usemaybe
+Borrowing something that may be absent. `get()` gives the raw address without giving up ownership.
+@note take+usetake+boxends
+Handing over. The caller must write `std::move`, so the transfer is visible at the call. The toy is destroyed at the closing brace of `putInBox`, because that is where its only owner dies.
+@note give
+A function that creates and returns. The caller becomes the owner. No `std::move` is needed on a `return`.
+@note nocopy
+The line the type forbids.
+@watch
+- Never build two `unique_ptr`s from the same raw address. Each will delete it.
+- `release()` gives up ownership and returns the raw pointer without deleting. `reset()` deletes now. They are easy to confuse and do opposite things.
+- Chromium's guidance in one line: a raw pointer parameter means borrowing, a `unique_ptr` parameter means transfer of ownership.
+
+## `shared_ptr`: the count, and the cycle that never ends
+
+`std::shared_ptr` is for the less common case where an object truly has several owners and none of them is in charge. Each `shared_ptr` to the same object shares a counter. Copying one adds one to the counter. Destroying one subtracts one. When the counter reaches zero, the object is deleted.
+
+It has costs a `unique_ptr` does not. It is two pointers wide. The counter lives in a separate block on the heap. And changing the counter is done in a way that is safe across threads, which is slower than a plain addition.
+
+It also has one failure a `unique_ptr` cannot have. If object A holds a `shared_ptr` to B, and B holds a `shared_ptr` to A, neither counter can ever reach zero. Both objects live for ever, with nothing in the program able to reach them. It is a leak in a program that never wrote `new`.
+
+`std::weak_ptr` is the fix. It refers to an object owned by `shared_ptr`s and does not add to the counter. To use the object you call `lock()`, which returns a `shared_ptr`: a real one if the object is still alive, an empty one if it has gone.
+
+@prog deep_ownership_shared
+#include <iostream>   // std::cout: prints text to the terminal
+#include <memory>     // std::shared_ptr, std::weak_ptr, std::make_shared: shared ownership
+#include <string>     // std::string: text that owns its own memory
+
+struct Kitten
+{
+    std::string name;
+    std::shared_ptr<Kitten> strongFriend;   //#strong
+    std::weak_ptr<Kitten> weakFriend;   //#weak
+
+    explicit Kitten(std::string kittenName)
+        : name {kittenName}
+    {
+    }
+
+    ~Kitten()
+    {
+        std::cout << "  " << name << " destroyed\n";
+    }
+};
+
+int main()
+{
+    std::cout << "two kittens that hold each other strongly\n";
+    {
+        std::shared_ptr<Kitten> misato {std::make_shared<Kitten>("Misato")};
+        std::shared_ptr<Kitten> penPen {std::make_shared<Kitten>("Pen Pen")};
+        misato->strongFriend = penPen;   //#cycle
+        penPen->strongFriend = misato;   //#cycle
+        std::cout << "  owners of Misato: " << misato.use_count() << '\n';   //#count
+    }   //#leak
+    std::cout << "the block closed, and nothing was destroyed\n";
+
+    std::cout << "two cats that hold each other weakly\n";
+    {
+        std::shared_ptr<Kitten> ranni {std::make_shared<Kitten>("Ranni")};
+        std::shared_ptr<Kitten> bigMan {std::make_shared<Kitten>("Big Man")};
+        ranni->weakFriend = bigMan;   //#weaklink
+        bigMan->weakFriend = ranni;   //#weaklink
+        std::cout << "  owners of Ranni: " << ranni.use_count() << '\n';
+
+        std::shared_ptr<Kitten> friendForNow {ranni->weakFriend.lock()};   //#lock
+        if (friendForNow != nullptr)
+        {
+            std::cout << "  Ranni's friend is " << friendForNow->name << '\n';
+        }
+    }   //#freed
+    std::cout << "the block closed\n";
+    return 0;
+}
+@end
+@note cycle+count
+Each kitten owns the other. Misato has two owners: the variable `misato`, and Pen Pen.
+@note leak
+The two variables die. Each counter drops from two to one. Neither reaches zero, and no destructor runs. The output has no *destroyed* line.
+@note weaklink
+The same links, made weak. The count stays at one.
+@note lock
+To use a weak link, ask for a strong one. It is valid for as long as `friendForNow` lives.
+@note freed
+The variables die, the counters reach zero, and both cats are destroyed.
+@watch
+- Reach for `unique_ptr` first. Shared ownership makes it impossible to say, from reading the code, when an object dies.
+- Links that point *down* a structure, from owner to owned, are strong. Links that point back *up* or *across* are weak or raw.
+- `std::make_shared` puts the object and its counter in one heap block. Building a `shared_ptr` from `new` uses two.
+@card engine
+Unreal has its own versions with the same meaning: `TUniquePtr`, `TSharedPtr`, `TWeakPtr`. They are for plain C++ objects. Anything derived from `UObject` is owned by the engine's garbage collector, and is held in a `TObjectPtr` member marked `UPROPERTY`, or in a `TWeakObjectPtr`.
+@card giants
+Google's style guide says to prefer single, fixed ownership and to use shared ownership only with a very good reason. Chromium's guidance is the same: an object with one owner is held in a `std::unique_ptr`, and a raw pointer means borrowing.
+
+## Any resource, not only memory
+
+A `unique_ptr` normally calls `delete` when it dies. It can be told to call something else. The function it calls is named its **deleter**, and supplying one turns `unique_ptr` into a general-purpose owner for anything that comes as a pointer and has a matching function to give it back. Most C libraries work that way.
+
+The deleter's type is written as a second item inside the angle brackets. For a plain function it is a function pointer type, which part 1 showed how to read: `void (*)(std::FILE*)` is *pointer to a function taking a `FILE*` and returning nothing*.
+
+There is also an array form. `std::unique_ptr<int[]>` owns an array made with `new []`, releases it with `delete[]`, and provides `[]` for indexing. It is the direct replacement for a raw `new int [n]`, for the rare case where a `std::vector` will not do.
+
+@prog deep_ownership_deleter
+#include <cstdio>     // std::FILE, std::fopen, std::fputs, std::fclose: C's file functions
+#include <iostream>   // std::cout: prints text to the terminal
+#include <memory>     // std::unique_ptr and std::make_unique: one owner for a heap object
+
+void closeDiary(std::FILE* file)   //#deleter
+{
+    std::fclose(file);
+    std::cout << "  diary closed by the deleter\n";
+}
+
+int main()
+{
+    std::cout << "a block opens\n";
+    {
+        std::unique_ptr<std::FILE, void (*)(std::FILE*)> diary {std::fopen("feeding_diary.txt", "w"), closeDiary};   //#filehandle
+        if (diary != nullptr)
+        {
+            std::fputs("Ranni 55\n", diary.get());   //#use
+        }
+    }   //#fileends
+    std::cout << "the block closed\n";
+
+    std::unique_ptr<int[]> mealGrams {std::make_unique<int[]>(3)};   //#array
+    mealGrams[0] = 40;   //#index
+    std::cout << mealGrams[0] + mealGrams[2] << '\n';
+
+    std::cout << sizeof(std::unique_ptr<int>) << ' '
+              << sizeof(std::unique_ptr<std::FILE, void (*)(std::FILE*)>) << '\n';   //#cost
+    return 0;
+}
+@end
+@note deleter
+An ordinary function that gives the resource back.
+@note filehandle+use
+An owner for a C file handle. Two things in the braces: the pointer to own, and the function to call on it. `get()` lends the raw pointer to a C function.
+@note fileends
+The block closes, and the deleter's line appears in the output. If `fopen` had returned null, the deleter would not have been called.
+@note array+index
+The array form. `std::make_unique<int[]>(3)` makes three zeroed ints.
+@note cost
+A plain `unique_ptr` is one pointer. One that carries a function pointer as its deleter is two. A deleter with no data of its own, such as a small struct with `operator()`, costs nothing.
+@watch
+- This is the bridge to every C library you will use: SDL windows, file handles, image decoders. Each has a create function and a destroy function. Wrap the pair once.
+- Do not use the array form where a `std::vector` or `std::array` would do. It knows nothing about its own length.
+
+## Who owns the actors: a container of owners
+
+Put the pieces together and you have the ownership design of most real programs: one long-lived object owns a collection of things, and everything else looks at them without owning.
+
+A `std::vector<std::unique_ptr<Actor>>` is a growable array of owners. Each element owns one Actor on the heap. Adding an Actor moves a `unique_ptr` into the vector. Removing an element destroys that `unique_ptr`, which destroys its Actor. When the vector itself dies, every Actor dies with it.
+
+There is a subtle benefit. When the vector grows and moves its elements to a bigger block, it moves the *owners*, which are just pointers. The Actors themselves stay where they are on the heap. So a raw pointer to an Actor stays good for as long as the Actor is in the world, however much the vector changes.
+
+Four vector operations are used: `push_back` adds to the end, `back()` is the last element, `begin()` marks the first position, and `erase` removes the element at a position. Part 14 covers them properly.
+
+@prog deep_ownership_world
+#include <cstddef>    // std::size_t: the type of sizes and counts
+#include <iostream>   // std::cout: prints text to the terminal
+#include <memory>     // std::unique_ptr and std::make_unique: one owner for a heap object
+#include <string>     // std::string: text that owns its own memory
+#include <vector>     // std::vector: a growable array
+
+struct Actor
+{
+    std::string name;
+
+    explicit Actor(std::string actorName)
+        : name {actorName}
+    {
+    }
+
+    ~Actor()
+    {
+        std::cout << "  " << name << " destroyed\n";
+    }
+};
+
+class World
+{
+private:
+    std::vector<std::unique_ptr<Actor>> actors_;   //#owns
+
+public:
+    Actor* spawn(std::string name)   //#spawn
+    {
+        actors_.push_back(std::make_unique<Actor>(name));
+        return actors_.back().get();   //#observer
+    }
+
+    void destroy(const Actor* actorToRemove)   //#destroy
+    {
+        for (std::size_t index {0}; index < actors_.size(); ++index)
+        {
+            if (actors_[index].get() == actorToRemove)
+            {
+                actors_.erase(actors_.begin() + index);   //#erase
+                return;
+            }
+        }
+    }
+
+    std::size_t actorCount() const
+    {
+        return actors_.size();
+    }
+};
+
+int main()
+{
+    World level;
+    Actor* mirror {level.spawn("mirror")};   //#use
+    Actor* lamp {level.spawn("lamp")};
+    level.spawn("door");
+
+    std::cout << mirror->name << ' ' << lamp->name << ' ' << level.actorCount() << '\n';   //#stillgood
+
+    std::cout << "level.destroy(lamp);\n";
+    level.destroy(lamp);   //#usedestroy
+    lamp = nullptr;   //#clear
+
+    std::cout << level.actorCount() << " actors left\n";
+    std::cout << "the closing brace of main\n";
+    return 0;
+}
+@end
+@note owns
+The one owner of every Actor. Nothing else in the program holds a `unique_ptr`.
+@note spawn+observer+use
+Create, store, and return a raw pointer for looking. The return type says it: `Actor*`, not `std::unique_ptr<Actor>`. The world keeps ownership.
+@note stillgood
+`mirror` was taken before two more actors were added and the vector grew. It is still good, because the Actor never moved.
+@note destroy+erase+usedestroy
+Removing the element destroys its `unique_ptr`, and the Actor with it. The output shows the lamp destroyed on this line.
+@note clear
+The caller's raw pointer now dangles, and is emptied. This is the one duty the design leaves with the caller.
+@watch
+- A raw pointer in this design means *I am looking, and the world outlives my look*. If that cannot be promised, the observer needs something that can be checked.
+- Erasing from the middle of a vector moves every later element down by one. For a world with thousands of actors, engines swap the last element into the gap.
+@card engine
+This is the shape of an Unreal level. The world owns the actors. You call `GetWorld()->SpawnActor<AMirrorCharacter>(...)` and receive a plain `AMirrorCharacter*`. You call `Destroy()` on an actor and the world removes it. Your own code holds raw pointers for a frame, or weak ones for longer.
+@card you
+The exchange: the book owns every resting order. A trader's session holds order numbers and looks orders up. Nothing outside the book can keep an order alive after it is filled.

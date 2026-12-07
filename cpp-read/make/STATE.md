@@ -26,7 +26,8 @@ Written so the work can be picked up from here at any time. Update after every f
 ## Done
 - Short PDF (76 landscape pages) and medium PDF (157), delivered to Downloads/cpp-read, chat, GitHub.
 - Page with Short and Medium tabs at 150%, on the artifact and at https://labern.github.io/Clean/cpp-read/
-- deep/a.txt: parts reading, values, init, names (11 sections, all programs pass).
+- deep/a.txt to e.txt: parts 1 to 22 (57 sections, all programs pass). Long PDF builder works in the OrderBook look. A 156-page draft went to chat at 03:58.
+- Page: 150% on every screen, search by subject, live on the artifact and GitHub.
 
 ## To do, in order
 1. Page: remove the phone-only smaller size; add search by subject; republish (artifact, GitHub).

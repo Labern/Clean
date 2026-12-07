@@ -1,0 +1,717 @@
+=== references
+## Dangling: when the address outlives the object
+
+A pointer or a reference holds an address. It does nothing to keep the object at that address alive. When the object dies and the address is still being held, the pointer or reference is said to **dangle**. Using it is undefined behaviour, and the usual symptom is the worst one: the program appears to work.
+
+There are three ordinary ways to make one. **Return the address of a local.** The local dies when the function returns, so the caller receives an address that is already dead. **Hold an address into a container that then changes.** A `std::vector` keeps its elements in one block on the heap. When it runs out of room it gets a bigger block, moves every element across and frees the old block. Every pointer and reference into the old block now dangles. **Keep using a pointer after `delete`.**
+
+One rule runs the other way and is worth knowing. A temporary object normally dies at the end of the line that made it. If you bind it to a `const` reference, the language keeps the temporary alive for as long as the reference lives.
+
+The program prints addresses. They will be different on your machine. What matters is whether they are the same.
+
+@prog deep_references_dangling
+#include <iostream>   // std::cout: prints text to the terminal
+#include <string>     // std::string: text that owns its own memory
+#include <vector>     // std::vector: a growable array
+
+std::string catName()
+{
+    return "Misato";
+}
+
+// int& gramsThatDangle()        does not belong in any program: it returns a reference to a local   //#local
+// {                                                                                                   //#local
+//     int grams {40};                                                                                 //#local
+//     return grams;                                                                                   //#local
+// }                                                                                                   //#local
+
+int main()
+{
+    std::vector<int> mealGrams {40, 35};
+    std::cout << "first meal lives at " << &mealGrams[0] << ", room for " << mealGrams.capacity() << '\n';   //#before
+
+    mealGrams.push_back(50);   //#grow
+    std::cout << "first meal lives at " << &mealGrams[0] << ", room for " << mealGrams.capacity() << '\n';   //#after
+
+    const std::string& keptAlive {catName()};   //#extend
+    std::cout << keptAlive << '\n';
+
+    const std::string* borrowed {nullptr};
+    {
+        std::string shortLived {"Pen Pen"};
+        borrowed = &shortLived;   //#escape
+        std::cout << *borrowed << '\n';   //#safeuse
+    }   //#dies
+    borrowed = nullptr;   //#clear
+    return 0;
+}
+@end
+@note local
+The first way. `grams` dies at the closing brace, and the caller is handed its address. Compilers warn about this exact shape. They cannot warn about the versions spread across several functions.
+@note before+grow+after
+The second way. The vector had room for two. The third value did not fit, so the vector moved. The first element has a new address. A pointer or reference taken before the `push_back` would now point at freed memory.
+@note extend
+The exception. `catName()` returns a temporary string. Bound to a `const` reference, it lives until `keptAlive` goes out of scope.
+@note escape+safeuse
+Inside the block the pointer is good.
+@note dies+clear
+At the closing brace `shortLived` dies and `borrowed` dangles. The next line empties it, so that any later use is a null check that fails and not a silent read of dead memory.
+@watch
+- A function may return a reference only to something that outlives the call: a member of the object it was called on, an element of a container passed in, a static.
+- Do not keep a pointer, reference or iterator into a vector across anything that can add to it.
+- A reference member inside a class dangles as easily as a local one. If a class stores a reference, the thing referred to must outlive every object of that class.
+@card plane
+The F-35 rulebook has a rule for each of these. AV Rule 174: the null pointer shall not be de-referenced. AV Rule 215: pointer arithmetic will not be used. The rules exist because none of these mistakes can be found by testing alone.
+@card engine
+In Unreal an actor can be destroyed on any frame, and every other object holding its address is then dangling. That is why engine code checks `IsValid(Target)` before each use, and why long-lived links are held in `TWeakObjectPtr`, which knows when its target has gone.
+
+## Has a name, or about to disappear
+
+Every expression in C++ is one of two kinds, and the difference decides which function gets called.
+
+**An lvalue** is something with a name or an address that will still be there after this line. A variable. An element of an array. Whatever a reference refers to. **An rvalue** is a value that is about to disappear: a temporary returned from a function, the result of `a + b`, a literal like `40`.
+
+A function can ask for either. A parameter of type `const std::string&` accepts both kinds. A parameter of type `std::string&&`, with two ampersands, accepts only rvalues. It is called an **rvalue reference**. When both versions of a function exist, the compiler picks the two-ampersand one for anything that is about to disappear.
+
+That is the whole mechanism behind moving. A move constructor is the constructor whose parameter has two ampersands, so it is chosen exactly when the source is about to disappear and can safely be emptied.
+
+`std::move` is the last piece, and its name misleads. It moves nothing. It is a cast that says *treat this named object as if it were about to disappear*. Whether anything is actually taken depends on the function that receives it.
+
+@prog deep_references_values
+#include <iostream>   // std::cout: prints text to the terminal
+#include <string>     // std::string: text that owns its own memory
+#include <utility>    // std::move: marks an object as one whose insides may be taken
+
+void describe(const std::string& name)   //#lvalueoverload
+{
+    std::cout << "  has a name and will be used again: " << name << '\n';
+}
+
+void describe(std::string&& name)   //#rvalueoverload
+{
+    std::cout << "  about to disappear: " << name << '\n';
+}
+
+std::string makeName()
+{
+    return "Ranni";
+}
+
+int main()
+{
+    std::string kitten {"Misato"};
+
+    std::cout << "describe(kitten);\n";
+    describe(kitten);   //#named
+
+    std::cout << "describe(makeName());\n";
+    describe(makeName());   //#temporary
+
+    std::cout << "describe(kitten + \" the kitten\");\n";
+    describe(kitten + " the kitten");   //#expression
+
+    std::cout << "describe(std::move(kitten));\n";
+    describe(std::move(kitten));   //#moved
+
+    std::cout << "kitten is still here: " << kitten << '\n';   //#still
+    return 0;
+}
+@end
+@note lvalueoverload+rvalueoverload
+Two functions with the same name. One ampersand, and two.
+@note named
+A variable. It has a name, so the one-ampersand version runs.
+@note temporary+expression
+A value returned from a function, and the result of a `+`. Neither has a name. Both are gone at the semicolon. The two-ampersand version runs.
+@note moved
+A named variable passed through `std::move`. The two-ampersand version runs, although `kitten` is not going anywhere.
+@note still
+Proof that `std::move` moved nothing. The function only printed, so the string is untouched.
+@watch
+- Inside a function, a parameter declared `std::string&& name` has a name. So `name` itself is an lvalue. To pass it on as an rvalue you write `std::move(name)` again.
+- After an object really has been moved from, it is still a valid object and its destructor will still run. Its value is unspecified. Assign to it or leave it alone.
+- `T&&` where `T` is a template parameter is a different thing, called a forwarding reference. It accepts both kinds. You will see it with `std::forward` in library code.
+
+=== memory
+## What `new` and `delete` really do
+
+`new Cat {40}` looks like one action. It is two, done in order. First it asks for memory: it calls a function named `operator new` with the number of bytes a Cat needs, and that function returns the address of a block that size. Second, it runs the Cat constructor on that block.
+
+`delete misato` is the same two steps backwards. First the destructor runs. Then a function named `operator delete` is called with the address, and the memory goes back to the heap.
+
+Those two functions are ordinary functions, and C++ allows a program to supply its own versions. The program below does that, only so each request can print a line. With them in place you can watch the heap being used, including by code you did not write. A `std::vector` looks like it has nothing to do with `new`. It calls the same function.
+
+The replacements print with `std::printf`, the C function, because `std::cout` may itself ask the heap for memory and the output would be confusing.
+
+@prog deep_memory_newdelete
+#include <cstdio>     // std::printf: prints without asking the heap for anything
+#include <cstdlib>    // std::malloc and std::free: the C heap functions
+#include <new>        // std::bad_alloc: what operator new throws when no memory is left
+#include <vector>     // std::vector: a growable array
+
+void* operator new(std::size_t byteCount)   //#opnew
+{
+    void* memory {std::malloc(byteCount)};
+    if (memory == nullptr)
+    {
+        throw std::bad_alloc {};
+    }
+    std::printf("    heap: %zu bytes handed out\n", byteCount);
+    return memory;
+}
+
+void operator delete(void* memory) noexcept   //#opdelete
+{
+    std::printf("    heap: memory handed back\n");
+    std::free(memory);
+}
+
+void operator delete(void* memory, std::size_t) noexcept   //#opdelete
+{
+    std::printf("    heap: memory handed back\n");
+    std::free(memory);
+}
+
+struct Cat
+{
+    int gramsEaten;
+
+    explicit Cat(int startingGrams)
+        : gramsEaten {startingGrams}
+    {
+        std::printf("    Cat constructor runs\n");
+    }
+
+    ~Cat()
+    {
+        std::printf("    Cat destructor runs\n");
+    }
+};
+
+int main()
+{
+    std::printf("Cat* misato {new Cat {40}};\n");
+    Cat* misato {new Cat {40}};   //#new
+
+    std::printf("delete misato;\n");
+    delete misato;   //#delete
+
+    std::printf("std::vector<int> mealGrams;\n");
+    std::vector<int> mealGrams;   //#emptyvector
+
+    std::printf("five push_back calls\n");
+    for (int grams {40}; grams < 45; ++grams)
+    {
+        mealGrams.push_back(grams);   //#push
+    }
+
+    std::printf("the closing brace of main\n");
+    return 0;
+}   //#end
+@end
+@note opnew
+The program's own `operator new`. It takes a byte count and returns an address. `void*` is a pointer to memory of no particular type, the same as in C. If there is no memory left it must not return: it throws, which part 17 covers.
+@note opdelete
+The two forms of `operator delete`. The compiler may call either, so both are supplied.
+@note new
+Two lines of output: four bytes handed out, then the constructor.
+@note delete o
+Two lines again, in the opposite order: destructor first, memory back second.
+@note emptyvector
+An empty vector asks for nothing.
+@note push
+Five values go in. The vector asks for room for one, then two, then four, then eight, handing the smaller block back each time. Growing by doubling is why adding to a vector is cheap on average and occasionally expensive.
+@note end
+At the closing brace the vector's destructor returns its last block. Nobody wrote `delete`.
+@watch
+- `new` for one object pairs with `delete`. `new [n]` pairs with `delete[]`. The array form also records how many elements there are, so that `delete[]` can run every destructor.
+- A class can supply `operator new` and `operator delete` as members, and then only objects of that class use them. Game engines and trading systems do this to give one hot type its own pool.
+- `malloc` and `free` get memory and return it. They never run a constructor or a destructor. Memory from one family must never be returned through the other.
+
+## Born in order, destroyed in reverse
+
+Objects are destroyed in the reverse of the order they were created. Always, in every region. The reason is dependency: something made later may be using something made earlier, so the later one must go first.
+
+For the stack this happens at the closing brace of the block. For members of a class it happens when the object dies. For elements of an array it runs from the last element back to the first. A static object is made before `main` starts and destroyed after `main` returns. A heap object is the one exception to *automatic*: it lives until someone writes `delete`.
+
+A temporary, an object with no name, dies at the end of the full line that created it.
+
+The program uses a type that prints a plus sign when it is made and a minus sign when it is destroyed.
+
+@prog deep_memory_order
+#include <iostream>   // std::cout: prints text to the terminal
+#include <string>     // std::string: text that owns its own memory
+
+struct Announcer
+{
+    std::string label;
+
+    explicit Announcer(std::string text)
+        : label {text}
+    {
+        std::cout << "  + " << label << '\n';
+    }
+
+    ~Announcer()
+    {
+        std::cout << "  - " << label << '\n';
+    }
+};
+
+Announcer wholeProgram {"static: made before main"};   //#static
+
+void feed()
+{
+    Announcer bowl {"stack: bowl inside feed"};   //#local
+    Announcer spoon {"stack: spoon inside feed"};   //#local
+}   //#localend
+
+int main()
+{
+    std::cout << "main starts\n";
+    Announcer first {"stack: first in main"};   //#main
+
+    {
+        Announcer inner {"stack: inside a block"};   //#block
+    }   //#block
+
+    feed();   //#call
+
+    Announcer* onTheHeap {new Announcer {"heap: made by new"}};   //#heap
+    Announcer {"temporary: no name"};   //#temporary
+
+    Announcer trio [3] {Announcer {"array: 0"}, Announcer {"array: 1"}, Announcer {"array: 2"}};   //#array
+
+    delete onTheHeap;   //#delete
+    std::cout << "main ends\n";
+    return 0;
+}
+@end
+@note static
+Made before the first line of `main`, destroyed after the last. Its two lines are the first and last of the output.
+@note block
+Born and destroyed inside its own braces, before `main` carries on.
+@note local+localend+call
+Two locals in a function. Bowl then spoon on the way in. Spoon then bowl at the closing brace.
+@note heap+delete
+The heap object ignores every brace. It is destroyed on the line that says `delete`, after the array was made and before `main ends`.
+@note temporary
+Made and destroyed on the same line.
+@note array
+Elements 0, 1, 2 are made in that order. At the end of `main` they go 2, 1, 0, and only then `first`, which was made before them.
+@watch
+- Static objects in different source files are created in an order the language does not fix. One static that uses another from a different file may find it not yet made. A static local inside a function avoids this: it is made the first time the function is called.
+- If a constructor throws, the object was never made and its destructor does not run. Members that were already built are destroyed.
+
+## The four heap mistakes, and what a checker says
+
+There are four ways to get the heap wrong by hand. **A leak:** memory from `new` whose address is lost before `delete`. **A double delete:** `delete` twice on the same address. **Use after delete:** reading or writing through a pointer whose object is gone. **A mismatch:** `new [n]` returned with plain `delete`, or the reverse.
+
+The last three are undefined behaviour. They do not reliably crash. A program with a use after delete can pass every test for months, because the freed memory usually still holds the old value.
+
+For that reason nobody finds these by reading. Compilers ship with a checker that can be switched on when building: the address sanitizer. It adds bookkeeping round every heap block and stops the program at the exact line of the mistake. The flag is `-fsanitize=address`, and `-g` adds line numbers to its report.
+
+The program below is correct, with each mistake written beside the line where it would go. Under it are real reports from three small programs that each contain one mistake, built with the checker on.
+
+@prog deep_memory_mistakes
+#include <iostream>   // std::cout: prints text to the terminal
+
+int main()
+{
+    int* heapGrams {new int {40}};
+    int* mealGrams {new int [3] {40, 35, 50}};
+
+    std::cout << *heapGrams + mealGrams[2] << '\n';
+
+    delete heapGrams;   //#right
+    // delete heapGrams;                 a second time: double delete   //#double
+    // std::cout << *heapGrams << '\n';  after the delete: use after delete   //#useafter
+    heapGrams = nullptr;   //#clear
+
+    delete[] mealGrams;   //#rightarray
+    // delete mealGrams;                 without the brackets: a mismatch   //#mismatch
+    mealGrams = nullptr;
+
+    // heapGrams = new int {7};          and no delete before main ends: a leak   //#leak
+    return 0;
+}
+@end
+@note right+clear
+One `new`, one `delete`, and the pointer emptied so that a later mistake becomes a null pointer and not a dead address.
+@note double+useafter
+The two mistakes that use an address after it has been returned.
+@note rightarray+mismatch
+The array form, and its mismatch.
+@note leak
+The only one of the four that is not undefined behaviour. The program is correct and simply never gives the memory back.
+@report Use after delete: what the checker printed
+ERROR: AddressSanitizer: heap-use-after-free on address 0x502000000010
+READ of size 4 at 0x502000000010 thread T0
+    #0 in main use_after_delete.cpp:7
+0x502000000010 is located 0 bytes inside of 4-byte region
+freed by thread T0 here:
+    #1 in main use_after_delete.cpp:6
+previously allocated by thread T0 here:
+    #1 in main use_after_delete.cpp:5
+SUMMARY: AddressSanitizer: heap-use-after-free use_after_delete.cpp:7 in main
+@end
+@report Double delete
+ERROR: AddressSanitizer: attempting double-free on 0x502000000010 in thread T0:
+    #1 in main double_delete.cpp:5
+freed by thread T0 here:
+    #1 in main double_delete.cpp:4
+previously allocated by thread T0 here:
+    #1 in main double_delete.cpp:3
+@end
+@report A leak
+ERROR: LeakSanitizer: detected memory leaks
+Direct leak of 4 byte(s) in 1 object(s) allocated from:
+    #1 in main leak.cpp:3
+SUMMARY: AddressSanitizer: 4 byte(s) leaked in 1 allocation(s).
+@end
+The reports are shortened to the lines that matter. Each names the kind of mistake, the line that made it, the line that freed the memory and the line that first asked for it.
+@watch
+- Build with the checker on while developing and off for the program you ship. It makes a program about twice as slow.
+- The real cure is in part 10: let an object own the memory, so that `delete` is written once, inside a destructor, and never by hand.
+@card tesla
+MISRA C++:2023, the car industry's rulebook, has Rule 21.6.1: dynamic memory should not be used. Where there is no heap, none of the four mistakes can be made.
+@card engine
+Unreal can be built with the address sanitizer switched on, and ships a checking allocator of its own for the same job. A game creates and destroys objects on every frame, so there are many chances to make each of these mistakes.
+@card you
+Any program of yours that uses `new` gets built with `-fsanitize=address -g` while you work on it. The OrderBook guide builds one of its files this way to show a hidden overflow.
+
+## No heap after start-up: a fixed pool
+
+Asking the general heap for memory takes an unpredictable amount of time, and it can fail. Software that has to answer within a deadline often avoids it completely once it is running. The usual tool is a **pool**: a fixed number of objects created once, at start-up, and handed out and taken back as needed.
+
+A pool needs three things. Storage for a fixed number of objects, which lives inside the pool object itself. A way to hand one out, which finds a free slot and returns its address, or returns `nullptr` when there are none left. And a way to take one back, which marks the slot free again.
+
+`std::array<Order, 4>` is a fixed-size array of four Orders that knows its own length. It is covered in part 14. Here it only matters that it is not on the heap: the four Orders are inside it.
+
+@prog deep_memory_pool
+#include <array>      // std::array: a fixed-size array that knows its length
+#include <cstddef>    // std::size_t: the type of sizes and counts
+#include <iostream>   // std::cout: prints text to the terminal
+
+struct Order
+{
+    int price {0};
+    int quantity {0};
+    bool inUse {false};
+};
+
+class OrderPool
+{
+private:
+    std::array<Order, 4> slots_ {};   //#storage
+
+public:
+    Order* take(int price, int quantity)   //#take
+    {
+        for (std::size_t index {0}; index < slots_.size(); ++index)
+        {
+            if (slots_[index].inUse == false)
+            {
+                slots_[index].price = price;
+                slots_[index].quantity = quantity;
+                slots_[index].inUse = true;
+                return &slots_[index];
+            }
+        }
+        return nullptr;   //#full
+    }
+
+    void giveBack(Order* order)   //#giveback
+    {
+        order->inUse = false;
+    }
+
+    int inUseCount() const
+    {
+        int count {0};
+        for (std::size_t index {0}; index < slots_.size(); ++index)
+        {
+            if (slots_[index].inUse)
+            {
+                count = count + 1;
+            }
+        }
+        return count;
+    }
+};
+
+int main()
+{
+    OrderPool pool;   //#pool
+    std::cout << sizeof(pool) << " bytes, all inside the pool object\n";
+
+    Order* first {pool.take(1002, 50)};
+    Order* second {pool.take(1003, 80)};
+    Order* third {pool.take(1004, 40)};
+    Order* fourth {pool.take(1005, 10)};
+    Order* fifth {pool.take(1006, 99)};   //#fifth
+
+    std::cout << pool.inUseCount() << " in use, fifth is null: " << (fifth == nullptr) << '\n';
+
+    pool.giveBack(second);   //#return
+    Order* reused {pool.take(1010, 25)};   //#reuse
+    std::cout << (reused == second) << ' ' << reused->price << '\n';
+
+    std::cout << first->price + third->price + fourth->price << '\n';
+    return 0;
+}
+@end
+@note storage
+All the memory the pool will ever use. Four Orders, zeroed.
+@note pool
+One pool on the stack. Its size is the size of four Orders. `new` is never called in this program.
+@note take+full
+Handing out is a search for a free slot. When none is free the caller gets `nullptr`, and has to deal with it. That is the point: the limit is visible in the code.
+@note fifth
+The fifth request on a pool of four. Refused.
+@note giveback+return+reuse
+A slot given back is the next one handed out. `reused` and `second` are the same address.
+@watch
+- A pool trades flexibility for certainty. The worst case is known: how long a request takes, and how many objects can exist.
+- A real pool keeps a list of free slots so that handing one out takes the same time however full it is. The search here is the simplest version that shows the idea.
+- Giving a slot back and continuing to use the old pointer is the pool's version of use after delete.
+@card plane
+This is AV Rule 206 in practice: allocation from the heap shall not occur after initialization. Everything the aircraft will ever need is sized and created before take-off. In flight, objects come from pools like this one.
+@card tesla
+A battery controller that reads its cells every few milliseconds has the same shape. The number of cells is known when the car is built, so the storage is a fixed array and nothing is ever requested while driving.
+@card engine
+Engines pool anything that appears and disappears in large numbers: bullets, particles, sound sources. Unreal projects commonly keep a pool of actors and re-use them, because creating and destroying an actor costs far more than resetting one.
+@card you
+Your exchange: an order pool sized for the busiest moment you intend to support, so that placing an order never waits on the heap.
+
+## The stack, seen through addresses
+
+Each call to a function gets a block of the stack for its locals and its return address. It is called a stack frame. The frame is claimed when the function is entered and released when it returns, and on the machines you use the stack grows towards lower addresses.
+
+Printing the address of a variable shows all of this. A local in a function called from `main` has a lower address than a local in `main`. Two calls to the same function, one after the other, get the same piece of memory, because the first call gave it back before the second began. The heap object is somewhere else entirely. So is the static variable.
+
+One line in the output is easy to miss and matters most. A pointer variable is itself an object, and it lives where it was declared. `onTheHeap` is a local of `main`. The pointer is on the stack. What it points at is on the heap.
+
+@prog deep_memory_frames
+#include <iostream>   // std::cout: prints text to the terminal
+
+int mealsEverServed {0};
+
+void innerCall(int callNumber)
+{
+    int innerLocal {callNumber};
+    std::cout << "  inner local, call " << callNumber << ": " << &innerLocal << '\n';   //#inner
+}
+
+void outerCall()
+{
+    int outerLocal {1};
+    std::cout << "  outer local:         " << &outerLocal << '\n';   //#outer
+    innerCall(1);   //#first
+    innerCall(2);   //#second
+}
+
+int main()
+{
+    int mainLocal {0};
+    int* onTheHeap {new int {7}};
+
+    std::cout << "  static variable:     " << &mealsEverServed << '\n';   //#static
+    std::cout << "  local in main:       " << &mainLocal << '\n';   //#main
+    outerCall();
+    std::cout << "  heap object:         " << onTheHeap << '\n';   //#heap
+    std::cout << "  the pointer itself:  " << &onTheHeap << '\n';   //#pointer
+
+    delete onTheHeap;
+    return 0;
+}
+@end
+@note static
+A low address, in the part of the program's memory set aside for statics.
+@note main+outer+inner
+Three stack addresses. Each call deeper, the address is lower.
+@note first+second
+Two calls, one address. The frame of the first call was released and the second call was given the same memory. This is also why an uninitialised local can appear to *remember* a value from an earlier call.
+@note heap+pointer
+The object is on the heap, nowhere near the stack. The pointer that holds its address is on the stack, next to `mainLocal`.
+@watch
+- The stack is small: eight megabytes by default on macOS and Linux for the main thread, less for other threads. A large array as a local, or recursion that goes too deep, runs off the end. That is a stack overflow.
+- These addresses change on every run. The operating system places the stack and heap at random on purpose, to make attacks harder.
+@card plane
+AV Rule 119 forbids recursion: functions shall not call themselves, directly or indirectly. With no recursion, the deepest possible chain of calls can be worked out before flight, and so can the most stack the program will ever need.
+
+=== classes
+## `const` on a member function, and `mutable`
+
+`const` after a member function's parameter list is a promise: *this function does not change the object it is called on*. The compiler enforces it. Inside such a function every member is treated as `const`.
+
+The promise has a practical consequence. On an object that is `const`, or reached through a `const` reference or a pointer to `const`, only `const` member functions can be called. So a function that only reads, and is not marked `const`, is unusable from most of a real program, because most parameters are `const` references.
+
+A class may have two member functions with the same name and parameters, one `const` and one not. The compiler chooses by asking whether the object is `const`. The standard containers all do this for element access: the plain version returns a reference you can assign through, the `const` version returns a reference you can only read.
+
+`mutable` on a data member is the escape hatch. A `mutable` member may be changed even inside a `const` function. It is for bookkeeping that is not part of the object's meaning: a counter, a cache, a lock.
+
+@prog deep_classes_const
+#include <iostream>   // std::cout: prints text to the terminal
+
+class LapLog
+{
+private:
+    int laps_ [3] {91800, 92400, 91200};
+    mutable int timesRead_ {0};   //#mutable
+
+public:
+    int& at(int index)   //#nonconst
+    {
+        std::cout << "  at(), the version that may change the log\n";
+        return laps_[index];
+    }
+
+    const int& at(int index) const   //#const
+    {
+        std::cout << "  at() const, the read-only version\n";
+        timesRead_ = timesRead_ + 1;   //#mutableuse
+        return laps_[index];
+    }
+
+    int timesRead() const
+    {
+        return timesRead_;
+    }
+};
+
+void printFirstLap(const LapLog& logToRead)   //#param
+{
+    std::cout << logToRead.at(0) << '\n';   //#constcall
+}
+
+int main()
+{
+    LapLog log;
+    const LapLog frozenLog {};   //#constobject
+
+    log.at(0) = 90900;   //#write
+    printFirstLap(log);
+    std::cout << frozenLog.at(1) << '\n';   //#frozen
+    // frozenLog.at(1) = 1;      does not compile: the const version returns a const int&   //#refused
+
+    std::cout << log.timesRead() << ' ' << frozenLog.timesRead() << '\n';
+    return 0;
+}
+@end
+@note nonconst+const
+Two functions named `at`. The second has `const` after the brackets, and returns a reference to a `const int`.
+@note write
+`log` is not `const`. The first version runs and the result is assigned through.
+@note param+constcall
+The same `log`, seen through a `const` reference. Inside this function only the `const` version can be called.
+@note constobject+frozen+refused
+An object that is `const` from birth. Reading works. Writing does not compile.
+@note mutable+mutableuse
+A counter that changes inside a `const` function. Allowed, because the member is `mutable`.
+@watch
+- Mark every member function that does not change the object `const`. Leaving it off is the commonest reason a call through a `const` reference fails to compile.
+- `const` at the front of a member function describes what it returns. `const` at the end describes what it does to the object. They are unrelated.
+- `mutable` is for state the caller cannot observe. Using it to change the object's real value from a `const` function is a lie to every reader.
+
+## A class is a promise about its data
+
+The reason to make data private is not secrecy. It is that some combinations of values must never exist, and the only way to guarantee that is to make sure every change goes through code you wrote. The condition that must always hold is called the class's **invariant**.
+
+A battery's charge is between 0 and 100. Its charge limit is between 50 and 100, and the charge never exceeds the limit. Those three sentences are the invariant of the class below. The constructor establishes it. Every public member function keeps it. No other code can break it, because no other code can touch the members.
+
+Three more pieces of class syntax appear here. `static constexpr` inside a class is a constant that belongs to the class and is known while compiling. A `static` member function belongs to the class and has no `this`: it is a helper that happens to live inside. A `friend` declaration names one outside function that is allowed to see the private members.
+
+@prog deep_classes_invariant
+#include <iostream>   // std::cout: prints text to the terminal
+
+class BatteryPack
+{
+public:
+    static constexpr int maximumPercent {100};   //#limit
+
+private:
+    int chargePercent_ {50};
+    int chargeLimitPercent_ {90};
+
+    static int clamp(int value, int lowest, int highest)   //#helper
+    {
+        if (value < lowest)
+        {
+            return lowest;
+        }
+        if (value > highest)
+        {
+            return highest;
+        }
+        return value;
+    }
+
+public:
+    BatteryPack() = default;
+
+    explicit BatteryPack(int startingPercent)
+        : chargePercent_ {clamp(startingPercent, 0, maximumPercent)}   //#ctor
+    {
+    }
+
+    bool setChargeLimit(int requestedPercent)   //#setter
+    {
+        if (requestedPercent < 50 || requestedPercent > maximumPercent)
+        {
+            return false;
+        }
+        chargeLimitPercent_ = requestedPercent;
+        return true;
+    }
+
+    void charge(int addedPercent)   //#charge
+    {
+        chargePercent_ = clamp(chargePercent_ + addedPercent, 0, chargeLimitPercent_);
+    }
+
+    int chargePercent() const
+    {
+        return chargePercent_;
+    }
+
+    friend bool sameCharge(const BatteryPack& left, const BatteryPack& right);   //#friend
+};
+
+bool sameCharge(const BatteryPack& left, const BatteryPack& right)
+{
+    return left.chargePercent_ == right.chargePercent_;   //#friendbody
+}
+
+int main()
+{
+    BatteryPack modelS {250};   //#clamped
+    BatteryPack spareModule;
+
+    std::cout << modelS.chargePercent() << '\n';
+    std::cout << spareModule.setChargeLimit(140) << ' ' << spareModule.setChargeLimit(80) << '\n';   //#refuse
+
+    spareModule.charge(70);   //#capped
+    std::cout << spareModule.chargePercent() << ' ' << sameCharge(modelS, spareModule) << '\n';
+    // modelS.chargePercent_ = 300;      does not compile: the member is private   //#private
+    return 0;
+}
+@end
+@note limit
+A constant that belongs to the class. Outside it is `BatteryPack::maximumPercent`.
+@note helper
+A static member function. Private, so only the class uses it.
+@note ctor+clamped c
+The constructor will not build a pack at 250 per cent. It stores 100.
+@note setter+refuse
+A change that can be refused. The function reports whether it happened. 140 is refused, 80 is accepted.
+@note charge+capped
+50 plus 70 would be 120. The limit is now 80, so the pack stops at 80.
+@note friend+friendbody
+`sameCharge` is not a member. The `friend` line inside the class lets it read the private members of both arguments.
+@note private
+What the whole design prevents.
+@watch
+- If every combination of values is valid, there is no invariant and a `struct` with public members is the honest choice.
+- A setter that accepts anything protects nothing. The value of a private member is in what the functions refuse.
+- `friend` is granted by the class, never taken by the function. One friend with a clear reason is normal. Many are a sign the class is in the wrong shape.
