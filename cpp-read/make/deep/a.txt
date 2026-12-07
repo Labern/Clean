@@ -1,0 +1,737 @@
+=== reading
+## Reading a declaration from the name outwards
+
+A C++ declaration is not read left to right. It is read from the name, outwards. Find the name first. Then look to its right: round brackets there mean *function taking*, square brackets mean *array of*. When there is nothing more to the right, look to the left: a star means *pointer to*, an ampersand means *reference to*, and `const` applies to whatever is immediately on its left. If nothing is on its left, it applies to what is on its right.
+
+Brackets around the name change the order, exactly as they do in arithmetic. `Cat* kittenAddresses [2]` goes right first: an array of two, and each element is a pointer to a Cat. `Cat (*wholeArray) [2]` is forced to go left first: a pointer, and what it points at is an array of two Cats. The second form is rare. The same brackets appear in a function pointer, which is the place you will meet them.
+
+Every declaration in the program below is the same Cat or the same function seen through a different type. Read each one aloud from the name before reading the note.
+
+@prog deep_reading_declarations
+#include <iostream>   // std::cout: prints text to the terminal
+
+struct Cat
+{
+    const char* name;
+    int gramsEaten;
+};
+
+bool isHungry(int gramsEaten)
+{
+    return gramsEaten < 100;
+}
+
+int main()
+{
+    Cat misato {"Misato", 40};
+    Cat penPen {"Pen Pen", 120};
+
+    Cat* oneCat {&misato};   //#ptr
+    const Cat* catToRead {&misato};   //#ptrconst
+    Cat* const alwaysPenPen {&penPen};   //#constptr
+    Cat kittens [2] {misato, penPen};   //#array
+    Cat* kittenAddresses [2] {&misato, &penPen};   //#arrayptr
+    Cat (*wholeArray) [2] {&kittens};   //#ptrarray
+    bool (*hungerCheck)(int) {isHungry};   //#fnptr
+    Cat& sameAsMisato {misato};   //#ref
+
+    std::cout << oneCat->name << ' ' << catToRead->gramsEaten << ' ' << alwaysPenPen->name << '\n';
+    std::cout << kittens[1].name << ' ' << kittenAddresses[0]->name << ' ' << (*wholeArray)[1].name << '\n';
+    std::cout << hungerCheck(sameAsMisato.gramsEaten) << '\n';
+    return 0;
+}
+@end
+@note ptr
+*oneCat is a pointer to a Cat.* Name, nothing to the right, a star to the left.
+@note ptrconst
+*catToRead is a pointer to a Cat that is const.* The `const` has nothing on its left, so it applies to `Cat`. You may point it somewhere else. You may not change the Cat through it.
+@note constptr
+*alwaysPenPen is a const pointer to a Cat.* Here `const` sits to the right of the star, so it applies to the pointer. It will always hold Pen Pen's address. The Cat may change.
+@note array
+*kittens is an array of two Cats.* These are copies of misato and penPen, not the originals.
+@note arrayptr
+*kittenAddresses is an array of two pointers to Cat.* Right first, then left.
+@note ptrarray
+*wholeArray is a pointer to an array of two Cats.* The brackets force the star to be read before the square brackets.
+@note fnptr
+*hungerCheck is a pointer to a function taking an int and returning bool.* Without the brackets round `*hungerCheck` it would declare a function that returns a pointer to bool.
+@note ref
+*sameAsMisato is a reference to a Cat.* A second name for misato.
+@watch
+- `const Cat*` and `Cat const*` are the same type. Both say the Cat is const. Only `Cat* const` makes the pointer const.
+- The star belongs to the name, not to the type. `int* a, b;` declares one pointer and one int. Declare one thing per line and the question never comes up.
+
+## Seven lines that look alike, and the function each one runs
+
+This is the mistake the whole guide was written around, so it gets a program of its own. For a class, a line that creates an object runs a constructor. A line that changes an existing object runs an operator function. Both can contain an equals sign, and one line that looks like a creation creates nothing at all.
+
+The rule has two steps. First: is there a type in front of the name? If there is, an object is being created and a constructor runs, whatever punctuation follows. If there is not, the object already exists and `=` calls the function named `operator=`. Second: which constructor? That is decided by what you handed it. Nothing: the default constructor. Another object of the same class: the copy constructor. Anything else: the constructor whose parameters match.
+
+The Bowl below prints one line from inside each of its functions, so the program reports which function each line of `main` ran.
+
+@prog deep_reading_alike warns
+#include <iostream>   // std::cout: prints text to the terminal
+
+struct Bowl
+{
+    int grams {0};
+
+    Bowl()
+    {
+        std::cout << "  default constructor\n";
+    }
+
+    explicit Bowl(int startingGrams)
+        : grams {startingGrams}
+    {
+        std::cout << "  constructor taking an int\n";
+    }
+
+    Bowl(const Bowl& other)
+        : grams {other.grams}
+    {
+        std::cout << "  copy constructor\n";
+    }
+
+    Bowl&
+    operator=(const Bowl& other)
+    {
+        grams = other.grams;
+        std::cout << "  copy assignment, an operator function\n";
+        return *this;
+    }
+};
+
+int main()
+{
+    std::cout << "Bowl misatoBowl;\n";
+    Bowl misatoBowl;   //#a
+
+    std::cout << "Bowl penPenBowl {};\n";
+    Bowl penPenBowl {};   //#b
+
+    std::cout << "Bowl ranniBowl {50};\n";
+    Bowl ranniBowl {50};   //#c
+
+    std::cout << "Bowl bigManBowl {ranniBowl};\n";
+    Bowl bigManBowl {ranniBowl};   //#d
+
+    std::cout << "Bowl spareBowl = ranniBowl;\n";
+    Bowl spareBowl = ranniBowl;   //#e
+
+    std::cout << "spareBowl = misatoBowl;\n";
+    spareBowl = misatoBowl;   //#f
+
+    std::cout << "Bowl notABowl();\n";
+    Bowl notABowl();   //#g
+    std::cout << "  nothing ran: that line declared a function\n";
+
+    std::cout << penPenBowl.grams + bigManBowl.grams + spareBowl.grams << '\n';
+    return 0;
+}
+@end
+@note a+b c
+A type in front, nothing handed over. Both lines run the default constructor.
+@note c c
+A type in front, an int handed over. The constructor taking an int.
+@note d+e c
+A type in front, another Bowl handed over. Both run the copy constructor. The equals sign on the second line is only punctuation. `operator=` does not run, because spareBowl did not exist before this line.
+@note f o
+No type in front. spareBowl already exists, so this is assignment, and the function that runs is `Bowl::operator=`.
+@note g
+A type in front, a name, empty round brackets. C++ reads this as the declaration of a function called `notABowl` that takes nothing and returns a Bowl. No object is made. The compiler said so when this program was built: *empty parentheses interpreted as a function declaration*.
+@watch
+- Empty braces create. Empty round brackets declare a function. Write `Bowl b;` or `Bowl b {};`, never `Bowl b();`.
+- If you cannot tell whether a line creates or assigns, look for the type. Nothing else on the line matters.
+
+=== values
+## How big a number is, and what happens at the edges
+
+C++ fixes very little about the built-in number types. `char` is one byte. Each of `short`, `int`, `long` and `long long` is at least as big as the one before it. Everything else is decided by the machine and the compiler. On your Mac, and on the Linux machine these programs were run on, `int` is four bytes and `long` is eight. On Windows `long` is four. That is why code that is saved to disk or sent over a wire uses the exact-size names.
+
+**An unsigned type wraps.** Add one to the largest value and you get zero. Subtract one from zero and you get the largest value. That is defined and guaranteed. **A signed type must not overflow.** Going past the largest `int` is undefined behaviour: the compiler is allowed to assume it never happens, and to rearrange your code on that assumption.
+
+**Small types are widened before arithmetic.** Anything smaller than `int` is converted to `int` first, the sum is done as `int`, and the result is an `int`. Storing it back into the small type chops it.
+
+**Mixing signed and unsigned in a comparison converts the signed one to unsigned.** Minus one becomes a very large positive number, and the comparison gives the wrong answer. `std::cmp_less` compares the two as the numbers they are.
+
+@prog deep_values_edges warns
+#include <cstdint>    // std::int16_t, std::uint8_t, std::int64_t: whole numbers of an exact size
+#include <iostream>   // std::cout: prints text to the terminal
+#include <limits>     // std::numeric_limits: the smallest and largest value of a type
+#include <utility>    // std::cmp_less: compares a signed and an unsigned number correctly
+
+int main()
+{
+    std::cout << sizeof(char) << ' ' << sizeof(short) << ' ' << sizeof(int) << ' '
+              << sizeof(long) << ' ' << sizeof(long long) << '\n';   //#sizes
+
+    std::cout << std::numeric_limits<std::int16_t>::min() << " to "
+              << std::numeric_limits<std::int16_t>::max() << '\n';   //#limits
+
+    std::uint8_t chargePercent {250};
+    chargePercent = chargePercent + 10;   //#wrap
+    std::cout << static_cast<int>(chargePercent) << '\n';
+
+    int gramsOwed {-1};
+    unsigned int gramsInBowl {1};
+    std::cout << (gramsOwed < gramsInBowl) << ' ' << std::cmp_less(gramsOwed, gramsInBowl) << '\n';   //#mixed
+
+    std::uint8_t leftCells {200};
+    std::uint8_t rightCells {100};
+    auto allCells {leftCells + rightCells};   //#promote
+    std::cout << allCells << ' ' << sizeof(allCells) << '\n';
+
+    std::int64_t lapInMicroseconds {91'800'000};   //#digits
+    std::cout << lapInMicroseconds << '\n';
+    return 0;
+}
+@end
+@note sizes
+The sizes in bytes of the five whole-number types on the test machine.
+@note limits
+`std::numeric_limits` gives the range of any number type. A signed 16-bit number runs from minus 32,768 to 32,767.
+@note wrap
+250 plus 10 is done as `int` and gives 260. An 8-bit number cannot hold 260, so only the low eight bits are stored: 4. No warning, no error.
+@note mixed
+The first comparison prints 0, meaning false: minus one was converted to unsigned before comparing. The compiler warned about this line when the program was built. `std::cmp_less` prints 1.
+@note promote
+`auto` shows what the sum really is. 300, in an `int` four bytes wide. Neither operand was an `int`.
+@note digits
+A single quote between digits is ignored by the compiler. It is there for the reader.
+@watch
+- `std::uint8_t` and `std::int8_t` are character types underneath. Sent to `std::cout` they print as a character, which is why the program casts to `int` first.
+- A loop counting down with an unsigned index never ends: `i >= 0` is always true.
+- Sizes of containers are unsigned. `v.size() - 1` on an empty vector is the largest number the type can hold.
+@card tesla
+A value read from the car's network arrives as a fixed number of bits with a documented scale, such as tenths of a degree in 16 signed bits. The code that unpacks it is all exact-size types and explicit casts, because a silent widening or wrap there is a wrong temperature on the screen.
+@card plane
+The F-35 rulebook, AV Rule 209, asks that the basic types `int`, `short`, `long` and the rest are not used directly. Each project defines names that state the size, for exactly the reason on this page.
+@card engine
+Unreal's own names are `int32`, `uint8`, `int64`. Epic's coding standard allows a bare `int` where the width does not matter, and requires the sized names in anything that is saved to disk or sent over the network.
+
+## Fractions are approximations
+
+`float` and `double` store numbers in binary. One tenth cannot be written exactly in binary, in the same way one third cannot be written exactly in decimal. So `0.1` in a program is the nearest number that fits, and arithmetic on it carries a small error. A `double` is good for about fifteen significant decimal digits. A `float` is good for about seven.
+
+Three rules follow. Never test two fractions for exact equality: test whether they are close enough. Never hold money in a fraction: hold whole pence in an integer. And know that turning a fraction into a whole number throws away everything after the point, without rounding.
+
+There is one more trap that has nothing to do with fractions and catches everyone who comes from Ruby. Dividing one `int` by another gives an `int`. Seven divided by two is three.
+
+@prog deep_values_fractions
+#include <cmath>      // std::abs: the distance of a number from zero
+#include <cstdint>    // std::int64_t: a whole number of exactly 64 bits
+#include <iomanip>    // std::setprecision: how many digits a stream prints
+#include <iostream>   // std::cout: prints text to the terminal
+
+int main()
+{
+    double tenPence {0.1};
+    double twentyPence {0.2};
+    double thirtyPence {0.3};
+
+    std::cout << (tenPence + twentyPence == thirtyPence) << '\n';   //#notequal
+    std::cout << std::setprecision(17) << tenPence + twentyPence << '\n';   //#digits
+
+    double difference {std::abs((tenPence + twentyPence) - thirtyPence)};
+    std::cout << (difference < 0.000001) << '\n';   //#tolerance
+
+    std::int64_t tenPenceExact {10};
+    std::int64_t twentyPenceExact {20};
+    std::int64_t thirtyPenceExact {30};
+    std::cout << (tenPenceExact + twentyPenceExact == thirtyPenceExact) << '\n';   //#pence
+
+    float coarseLap {91.8f};
+    double fineLap {91.8};
+    std::cout << coarseLap << ' ' << fineLap << '\n';   //#float
+
+    int wholeSeconds {static_cast<int>(fineLap)};   //#truncate
+    std::cout << wholeSeconds << ' ' << 7 / 2 << ' ' << 7 / 2.0 << '\n';   //#intdiv
+    return 0;
+}
+@end
+@note notequal+digits
+The comparison prints 0. The second line shows why: with enough digits printed, the sum is not 0.3.
+@note tolerance
+The usual fix: subtract, take the size of the difference, and ask whether it is small enough for your purpose.
+@note pence
+Whole pence in an integer. Exact, always.
+@note float
+The same lap time in a `float` and in a `double`, printed to seventeen digits. Neither is exactly 91.8. The `float` is further off.
+@note truncate+intdiv
+The cast gives 91, not 92. `7 / 2` is 3 because both sides are `int`. Making either side a fraction makes the division fractional.
+@watch
+- A literal with a decimal point is a `double`. An `f` on the end makes it a `float`. `float x {91.8};` does not compile with braces, because 91.8 as a `double` does not fit a `float` exactly.
+- Adding a very small fraction to a very large one can change nothing at all. A game's clock held in a `float` loses precision after a few hours of play.
+@card you
+Your exchange: every price and every balance is a whole number of the smallest unit. A lap time is whole milliseconds. Use `double` for physics and graphics, where a tiny error is invisible, and never for anything that must add up.
+@card engine
+An engine uses `float` for almost every position and direction, because the graphics card does, and a `float` is half the size. Very large worlds are the exception: Unreal moved its world coordinates to `double` in version 5 so that precision holds far from the origin.
+
+=== init
+## The line that creates nothing
+
+You have seen that `Bowl b();` declares a function. It is worth proving, because every C++ programmer has written that line once and then spent time on the error that appears somewhere else entirely, at the first place `b` is used.
+
+The reason is a rule the language inherited from C: if a line can be read as a declaration, it is one. `Bowl b();` has the exact shape of a function prototype. Return type, name, empty parameter list, semicolon. So that is what it is.
+
+The standard library can ask the compiler what kind of thing a name is. `decltype(name)` is the type of that name, and `std::is_function_v` is true when a type is a function type. The program asks about a real Bowl and about the impostor.
+
+@prog deep_init_vexing warns
+#include <iostream>      // std::cout: prints text to the terminal
+#include <type_traits>   // std::is_function_v: asks the compiler whether a type is a function
+
+struct Bowl
+{
+    int grams {0};
+};
+
+int main()
+{
+    Bowl realBowl;   //#real
+    Bowl alsoRealBowl {};   //#braces
+    Bowl notABowl();   //#vexing
+
+    std::cout << std::is_function_v<decltype(realBowl)> << '\n';   //#askreal
+    std::cout << std::is_function_v<decltype(notABowl)> << '\n';   //#askvexing
+    std::cout << realBowl.grams + alsoRealBowl.grams << '\n';
+    return 0;
+}
+@end
+@note real+braces c
+Two Bowls. Nothing written, and empty braces.
+@note vexing
+A function declaration. It is legal to declare a function inside another function, and legal never to define it as long as it is never called.
+@note askreal+askvexing
+The compiler's own answer: 0 for the Bowl, 1 for `notABowl`.
+@watch
+- The same thing happens with a temporary inside the brackets. `Timer t(Clock());` declares a function taking a function. Braces end the problem: `Timer t {Clock {}};` can only be an object.
+- This has a name you will see in error messages and articles: *the most vexing parse*.
+
+## Braces look for a list constructor first
+
+A class can have a constructor that accepts a list of values of any length. Its parameter type is `std::initializer_list`. `std::vector` has one, which is how `std::vector<int> v {40, 35, 50};` works.
+
+When you create an object with braces, the compiler looks for a list constructor first. If the values in the braces can be made to fit it, it wins, even when another constructor matches better. Round brackets never use the list constructor.
+
+For most classes this makes no difference, because most classes have no list constructor. For the containers it changes the meaning completely, and the two classes where it bites are the two you will use most: `std::vector` and `std::string`.
+
+@prog deep_init_lists
+#include <initializer_list>   // std::initializer_list: the type a brace list becomes
+#include <iostream>           // std::cout: prints text to the terminal
+#include <string>             // std::string: text that owns its own memory
+#include <vector>             // std::vector: a growable array
+
+class Shelf
+{
+public:
+    explicit Shelf(int bowlCount)
+    {
+        std::cout << "  Shelf(int): room for " << bowlCount << " bowls\n";
+    }
+
+    Shelf(std::initializer_list<int> gramsInEachBowl)
+    {
+        std::cout << "  Shelf(list): " << gramsInEachBowl.size() << " bowls given\n";
+    }
+};
+
+int main()
+{
+    std::cout << "Shelf roundShelf (3);\n";
+    Shelf roundShelf (3);   //#round
+
+    std::cout << "Shelf bracedShelf {3};\n";
+    Shelf bracedShelf {3};   //#braced
+
+    std::cout << "Shelf listedShelf {40, 35, 50};\n";
+    Shelf listedShelf {40, 35, 50};   //#listed
+
+    std::vector<int> threeZeros (3);
+    std::vector<int> oneThree {3};
+    std::cout << threeZeros.size() << ' ' << oneThree.size() << '\n';   //#vector
+
+    std::string fiveDashes (5, '-');
+    std::string twoCharacters {5, '-'};
+    std::cout << fiveDashes.size() << ' ' << twoCharacters.size() << '\n';   //#string
+
+    auto deducedInt {3};
+    auto deducedList = {3};
+    std::cout << sizeof(deducedInt) << ' ' << deducedList.size() << '\n';   //#auto
+    return 0;
+}
+@end
+@note round c
+Round brackets: the constructor taking a count.
+@note braced+listed c
+Braces: the list constructor both times. `{3}` is a list with one value in it.
+@note vector
+Three elements against one element. The line everyone gets wrong once.
+@note string
+Five dashes against a two-character string. In the braced form the 5 is taken as a character code.
+@note auto
+`auto` with braces and one value gives an `int`. `auto` with equals and braces gives a `std::initializer_list<int>`. Avoid the second form.
+@watch
+- For a container: braces when you are listing the contents, round brackets when you are giving a size or a count. That is the one place this guide uses round brackets to create.
+- An empty pair of braces is never a list. `std::vector<int> v {};` is the default constructor: an empty vector.
+
+## Members get their values in the order they are declared
+
+A constructor has two parts. The member initialiser list, after the colon, gives each member its starting value. The body, in braces, runs afterwards. By the time the body starts, every member already exists.
+
+Three facts about that list are not visible from reading it. **The order is fixed by the class, not by the list.** Members are initialised in the order they are declared inside the class, top to bottom. The list can be written in any order and it makes no difference, which is why you write it in declaration order. **A member with a default written beside it uses that default** unless the list names the member, in which case the list wins and the default is ignored. **Members are destroyed in the reverse order.**
+
+The program makes these visible with a member type that prints when it is made and when it is destroyed.
+
+@prog deep_init_members
+#include <iostream>   // std::cout: prints text to the terminal
+#include <string>     // std::string: text that owns its own memory
+
+struct Announcer
+{
+    std::string label;
+
+    explicit Announcer(std::string text)
+        : label {text}
+    {
+        std::cout << "  made " << label << '\n';
+    }
+
+    ~Announcer()
+    {
+        std::cout << "  destroyed " << label << '\n';
+    }
+};
+
+class Kitten
+{
+private:
+    Announcer collar_ {"collar, from the default beside the member"};   //#default
+    Announcer bowl_;
+    Announcer toy_;
+
+public:
+    Kitten()
+        : bowl_ {"bowl"}   //#list
+        , toy_ {"toy"}   //#list
+    {
+        std::cout << "  constructor body runs last\n";   //#body
+    }
+
+    explicit Kitten(std::string collarColour)
+        : collar_ {collarColour + " collar, from the list"}   //#override
+        , bowl_ {"bowl"}
+        , toy_ {"toy"}
+    {
+    }
+};
+
+int main()
+{
+    std::cout << "Kitten misato;\n";
+    {
+        Kitten misato;
+    }
+    std::cout << "Kitten penPen {\"red\"};\n";
+    {
+        Kitten penPen {"red"};
+    }
+    return 0;
+}
+@end
+@note default
+A default member initialiser. Every constructor that does not mention `collar_` uses it.
+@note list c
+The first constructor's list names two of the three members. The collar is still made first, because it is declared first.
+@note body
+The body runs after all three members exist.
+@note override c
+The second constructor names `collar_`, so the default is not used for Pen Pen.
+@watch
+- If one member's starting value uses another member, the one it uses must be declared earlier in the class. The list order will not save you.
+- A `const` member and a reference member can only be given a value in the list. Assigning in the body is too late: by then they exist.
+- Assigning in the body instead of using the list builds the member once with its default and then overwrites it. For a `std::string` that is two pieces of work instead of one.
+
+## What you get when you write nothing
+
+*Nothing written* means different things in different places, and this is the part of initialisation that produces real bugs.
+
+**A variable declared outside every function, or marked `static`, starts at zero.** Always. The memory for these is set to zero before the program starts.
+
+**A local variable of a built-in type, with nothing written, is not given a value.** It holds whatever was in that piece of the stack. Reading it before storing something in it has been undefined behaviour for the whole life of the language. C++26 softens this: the committee's convener, Herb Sutter, reports that reading such a variable is no longer undefined behaviour in the new standard. It is still a mistake. It is now a mistake with a defined outcome.
+
+**The same is true on the heap.** `new int` gives you an `int` with no value. `new int {}` gives you zero.
+
+**Empty braces always mean zero** for built-in types, for every element of an array, and for every member of a plain struct.
+
+The program reads only the variables that were given a value. It never reads the one that was not.
+
+@prog deep_init_nothing
+#include <iostream>   // std::cout: prints text to the terminal
+
+struct Meal
+{
+    int grams;
+    int hourOfDay;
+};
+
+int mealsServedEver;   //#global
+
+int main()
+{
+    static int mealsServedToday;   //#static
+
+    int zeroedGrams {};   //#value
+    Meal zeroedMeal {};   //#aggregate
+    int fourBowls [4] {};   //#array
+    int firstBowlOnly [4] {50};   //#partial
+
+    int* zeroOnHeap {new int {}};   //#heapzero
+    int* fiveOnHeap {new int [5] {}};   //#heaparray
+
+    int notYetSet;   //#garbage
+    notYetSet = 40;   //#assign
+
+    std::cout << mealsServedEver << ' ' << mealsServedToday << ' ' << zeroedGrams << ' '
+              << zeroedMeal.grams << ' ' << zeroedMeal.hourOfDay << '\n';
+    std::cout << fourBowls[3] << ' ' << firstBowlOnly[0] << ' ' << firstBowlOnly[3] << '\n';
+    std::cout << *zeroOnHeap << ' ' << fiveOnHeap[4] << ' ' << notYetSet << '\n';
+
+    delete zeroOnHeap;
+    delete[] fiveOnHeap;
+    return 0;
+}
+@end
+@note global+static
+Static storage. Zero without being asked.
+@note value+aggregate+array
+Empty braces. An `int`, both members of a struct, and all four elements of an array: all zero.
+@note partial
+Fewer values than elements. The first is 50 and the rest are zero.
+@note heapzero+heaparray
+The same braces on the heap.
+@note garbage+assign
+The one variable with no starting value. The next line is an assignment, not an initialisation, and it is the only reason printing the variable is safe.
+@watch
+- A struct with no default member initialisers, created as `Meal m;` inside a function, has garbage in every member. `Meal m {};` has zeros.
+- `int grams_ {0};` beside the member, inside the class, makes the question disappear for that class. This is why Unreal headers and the car and flight rulebooks all ask for it.
+@card plane
+AV Rule 142 of the F-35 rulebook: all variables shall be initialised before use. A reviewer checks it by eye at each declaration, which is only possible when the starting value is written there.
+@card engine
+Unreal zero-fills the memory of every `UObject` before its constructor runs, so reflected members never hold garbage. Plain structs do not get that treatment, which is why engine structs give every member a default.
+
+## The equals form, `explicit`, and conversions you did not ask for
+
+A constructor that can be called with one value does two jobs. It builds an object when you ask for one. It is also a conversion: a rule that says *a value of this type can be turned into my class*. The compiler will apply that rule by itself wherever your class is expected and something else was supplied. That includes function arguments.
+
+`explicit` in front of a constructor removes the second job. The constructor can still be called by name. It can no longer be applied silently.
+
+This is the real difference between the equals form and the others. `Type name = value;` asks for a conversion from `value` to `Type`, so it may only use constructors that are allowed to convert. `Type name {value};` calls a constructor directly, so it may use any of them.
+
+@prog deep_init_explicit
+#include <iostream>   // std::cout: prints text to the terminal
+
+struct LooseGrams
+{
+    int amount;
+
+    LooseGrams(int startingAmount)   //#loose
+        : amount {startingAmount}
+    {
+    }
+};
+
+struct StrictGrams
+{
+    int amount;
+
+    explicit StrictGrams(int startingAmount)   //#strict
+        : amount {startingAmount}
+    {
+    }
+};
+
+void fillLoosely(LooseGrams portion)
+{
+    std::cout << "  filled with " << portion.amount << '\n';
+}
+
+void fillStrictly(StrictGrams portion)
+{
+    std::cout << "  filled with " << portion.amount << '\n';
+}
+
+StrictGrams standardPortion()
+{
+    return StrictGrams {60};   //#return
+}
+
+int main()
+{
+    int lapNumber {7};
+
+    fillLoosely(50);   //#silent
+    fillLoosely(lapNumber);   //#wrong
+    LooseGrams breakfast = 40;   //#equals
+
+    fillStrictly(StrictGrams {50});   //#named
+    // fillStrictly(lapNumber);       does not compile: there is no silent conversion   //#refused
+    // StrictGrams dinner = 40;       does not compile: equals may not use explicit   //#refusedequals
+    StrictGrams dinner {40};   //#direct
+
+    std::cout << breakfast.amount + dinner.amount + standardPortion().amount << '\n';
+    return 0;
+}
+@end
+@note loose c
+A constructor with one parameter and no `explicit`. It is also a conversion from `int`.
+@note strict c
+The same constructor, marked `explicit`.
+@note silent+wrong
+Both compile. The function wants grams, was handed a bare number, and the compiler built a `LooseGrams` from it without a word. The second call passes a lap number as grams. Nothing in the program is wrong as far as the compiler can tell.
+@note equals c
+The equals form, using the converting constructor.
+@note named+direct c
+With `explicit`, you say the type when you want one.
+@note refused+refusedequals
+The two lines `explicit` forbids. Both are commented out because the program would not build.
+@note return c
+Returning also needs the type named. `return 60;` would not compile here.
+@watch
+- Mark every constructor that can be called with one value `explicit` unless you truly want the conversion. Google's style guide and the C++ Core Guidelines both make this the default.
+- `explicit` also applies to conversion operators. Part 9 uses `explicit operator bool`.
+
+=== names
+## How a function is found when you did not say where it lives
+
+`std::cout << bestLap` calls a function named `operator<<`. You never write `paradox::operator<<`, and yet the compiler finds the one you defined inside `namespace paradox`. The rule that makes this work is called argument-dependent lookup.
+
+When a function is called without a namespace in front of its name, the compiler searches the usual places: the current block, the enclosing namespaces. Then it also searches the namespaces that the *arguments' types* belong to. `bestLap` is a `paradox::LapTime`, so `namespace paradox` is searched.
+
+That is why operator functions for your own types belong in the same namespace as the type. It is also why some calls work without `std::` when you expected an error: if an argument is a standard library type, `namespace std` is searched.
+
+@prog deep_names_lookup
+#include <iostream>   // std::cout and std::ostream: printing
+
+namespace paradox
+{
+    struct LapTime
+    {
+        int milliseconds;
+    };
+
+    void announce(const LapTime& lap)   //#inside
+    {
+        std::cout << "lap of " << lap.milliseconds << " ms\n";
+    }
+
+    std::ostream&
+    operator<<(std::ostream& out, const LapTime& lap)   //#stream
+    {
+        out << lap.milliseconds << " ms";
+        return out;
+    }
+}
+
+int main()
+{
+    paradox::LapTime bestLap {91800};
+
+    paradox::announce(bestLap);   //#qualified
+    announce(bestLap);   //#found
+    std::cout << bestLap << '\n';   //#operator
+    operator<<(std::cout, bestLap);   //#byname
+    std::cout << '\n';
+    return 0;
+}
+@end
+@note inside+stream
+Two functions that live inside `paradox`, beside the type they work on.
+@note qualified
+The full name. Always right, always clear.
+@note found
+No namespace written. Found anyway, because the argument is a `paradox::LapTime`.
+@note operator+byname o
+The same function called twice: once with the operator spelling, once by its real name. An operator is a function with an unusual name and nothing more.
+@watch
+- This lookup only happens for calls with no namespace in front. Writing the full name turns it off. That is the reason this guide writes `std::` every time: you always know which function you got.
+- It is also why `using namespace std;` is dangerous. With every standard name in scope, a call you meant for your own function can be captured by a better-matching one from the library.
+
+## The words that mean three things: `using` and `static`
+
+Two keywords carry several unrelated meanings. Knowing which one you are looking at is a reading skill, so here are all of them in one program.
+
+**`using` has three forms.** `using Name = Type;` is an alias: a second name for a type. `using std::cout;` is a using-declaration: it brings one name into the current scope. `using namespace std;` is a using-directive: it makes every name from a namespace visible. This guide uses only the first.
+
+**`static` has three meanings, decided by where it is written.** On a variable or function outside every class and function, it means *visible in this file only*. That is the C meaning, and an unnamed namespace is the C++ replacement. On a member inside a class, it means *one for the whole class, not one per object*. On a local variable inside a function, it means *created the first time the line is reached and kept until the program ends*.
+
+@prog deep_names_words
+#include <iostream>   // std::cout: prints text to the terminal
+#include <vector>     // std::vector: a growable array
+
+namespace paradox::garage
+{
+    int carsParked {2};
+}
+
+namespace
+{
+    int onlyThisFile {1};   //#unnamed
+}
+
+static int alsoOnlyThisFile {1};   //#staticfile
+
+int nextTicket()
+{
+    static int lastTicket {0};   //#staticlocal
+    lastTicket = lastTicket + 1;
+    return lastTicket;
+}
+
+class Cat
+{
+public:
+    static int catsMade;   //#staticmember
+    using Grams = int;   //#alias
+
+    Cat()
+    {
+        catsMade = catsMade + 1;
+    }
+};
+
+int Cat::catsMade {0};   //#staticdef
+
+int main()
+{
+    using std::cout;   //#usingdecl
+    namespace garage = paradox::garage;   //#nsalias
+    using LapList = std::vector<int>;   //#typealias
+
+    LapList laps {91800, 92400};
+    Cat misato;
+    Cat penPen;
+    Cat::Grams breakfast {40};
+
+    cout << nextTicket() << ' ' << nextTicket() << ' ' << nextTicket() << '\n';
+    cout << Cat::catsMade << ' ' << garage::carsParked << ' ' << laps.size() << ' '
+         << breakfast << ' ' << onlyThisFile + alsoOnlyThisFile << '\n';
+    return 0;
+}
+@end
+@note unnamed+staticfile
+Two ways to say *this file only*. The unnamed namespace is the modern one, and it also works for types.
+@note staticlocal
+A static local. The starting value is applied once. Each call sees the value the last call left.
+@note staticmember+staticdef
+A static member is declared in the class and defined once outside it. One `catsMade` exists however many Cats do.
+@note alias+typealias
+Aliases. A class can hold one, and then its full name is `Cat::Grams`.
+@note usingdecl
+A using-declaration. After this line `cout` means `std::cout` until the closing brace. You will see this in other people's code. This guide does not do it anywhere else.
+@note nsalias
+A namespace alias, for a long path.
+@watch
+- A static local is initialised safely even when two threads reach it at once. The language guarantees that since 2011.
+- `static` on a member function means it has no `this`. It is called on the class, not on an object.
+- `inline static int catsMade {0};` inside the class, since C++17, declares and defines in one line.

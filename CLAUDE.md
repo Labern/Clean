@@ -19,6 +19,11 @@ For GT7 Endgame:
 - The app: https://labern.github.io/Clean/gt7/
 - Sector Trainer: https://labern.github.io/Clean/gt7/#/ce
 - Code branch: https://github.com/Labern/Clean/tree/master/gt7
+C++, read (the C++ reading guide):
+- The page: https://labern.github.io/Clean/cpp-read/
+- Short PDF: https://labern.github.io/Clean/cpp-read/cpp-read-short.pdf
+- Medium PDF: https://labern.github.io/Clean/cpp-read/cpp-read-medium.pdf
+- Code: https://github.com/Labern/Clean/tree/master/cpp-read
 Add any new page to this list the moment it ships.
 
 ## ALWAYS — read and update LESSONS.md

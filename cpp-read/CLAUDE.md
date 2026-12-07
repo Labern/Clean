@@ -1,0 +1,28 @@
+# cpp-read — "C++, read"
+
+A reading guide to the whole of C++, written for Labern, in three lengths (short, medium, long) as PDFs and as
+one web page with a tab for each. Live at https://labern.github.io/Clean/cpp-read/
+
+- `index.html` — the web page. Tabs Short / Medium / Long. As you scroll, the note being read lights up its lines
+  in the program beside it. Type is set at 150% of the first version (his instruction, 7 Dec 2026).
+- `cpp-read-short.pdf`, `cpp-read-medium.pdf` — the PDFs. Landscape pages so the layout holds at 150% type.
+- `code/` — every example program, clean, as compiled and run.
+- `make/` — the generators. `src/*.cpp` are the tested programs; a line ending `//#tag` marks lines a note refers to.
+  `card_*.py` hold the rows of each part, `explain.py` the English that comes before each program, `deep/*.txt` the
+  deeper sections of the long guide. `build_short.py`, `build_medium.py`, `build_long.py` write the PDFs (HTML →
+  Chrome → PDF); `build_html.py` writes the page. Paths inside assume `/home/claude/cpp`.
+
+## Rules for this guide (his words, 7 Dec 2026)
+- Reading, not typing. English before code. Never teach through comments. Never use an idea that has not been explained.
+- Examples he cares about: the cats (Misato, Pen Pen, Ranni, Big Man), the Tesla, the E92, lap times, the order book.
+- Every snippet is valid as shown. A member declaration is only shown inside its class.
+- Code layout: Allman braces, spaced operators, every library name written with `std::`, never `using namespace`,
+  includes in alphabetical order each with a comment saying what it provides, operator functions with the return
+  type on its own line.
+- Every claim about Tesla, aircraft or engines is sourced or described as a model. No company code is shown.
+- His verdict on the short and medium PDFs: the OrderBook guide PDFs are better in every way; this style added
+  elements he did not ask for (the purple and other colours). Kept as they are. The long guide follows the
+  OrderBook style.
+
+## Deploy
+Source on `master`; copy `index.html`, the PDFs and `code/` onto `gh-pages` under `cpp-read/`.
