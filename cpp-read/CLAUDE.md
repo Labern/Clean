@@ -4,7 +4,8 @@ A reading guide to the whole of C++, written for Labern, in three lengths (short
 one web page with a tab for each. Live at https://labern.github.io/Clean/cpp-read/
 
 - `index.html` — the web page. Tabs Short / Medium / Long. As you scroll, the note being read lights up its lines
-  in the program beside it. Type is set at 150% of the first version (his instruction, 7 Dec 2026).
+  in the program beside it. A four-notch text size slider in the bar: the first notch is the original size and is the
+  default, the last is 150% (his instructions, 7 Dec 2026). Every pixel length in the page's CSS is multiplied by `--s`.
 - `cpp-read-short.pdf`, `cpp-read-medium.pdf` — landscape pages so the layout holds at 150% type. Kept as they are.
 - `cpp-read-long.pdf` — the long guide, 226 pages, A4 portrait, in the OrderBook look (DM Sans, white on black, a white
   rule under headings, colour only in code). 23 parts; part 23 is libraries: Unreal, SDL, Dear ImGui, Qt.

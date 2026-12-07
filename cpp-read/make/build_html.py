@@ -195,9 +195,11 @@ def build(medium_html=None, long_html=None, out_name="index.html", pdfs=()):
 <title>C++, read</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;650;750;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-<style>{scaled(CSS)}{PHONE}{PYG}{long_look() if long_html else ""}</style></head><body>
+<style>:root{{--s:1}}{scaled(CSS)}{PHONE}{PYG}{long_look() if long_html else ""}</style>
+<script>(function(){{var s=[{",".join(str(v) for v in SIZES)}],i=0;try{{i=+localStorage.getItem('cppread-size')||0}}catch(e){{}}var v=s[i]||1,d=document.documentElement;d.style.setProperty('--s',v);d.dataset.size=s[i]?i:0;if(window.innerWidth<900*v)d.classList.add('narrow')}})()</script></head><body>
 <nav class="top"><div class="logo">{LOGO}</div><div class="tabs" role="tablist">
 <button data-tab="short" class="on">Short</button><button data-tab="medium">Medium</button><button data-tab="long">Long</button></div>
+<label class="size" title="Text size"><span class="sm">A</span><input id="size" type="range" min="0" max="3" step="1" value="0" aria-label="Text size"><span class="lg">A</span></label>
 {('<a class="pdf" id="pdflink" data-have="' + ",".join(pdfs) + '" href="#">PDF</a>') if pdfs else ""}<details class="jump"><summary>Search</summary><div class="jumpbox"><input id="q" type="search" placeholder="templates, int, class, enum" autocomplete="off" spellcheck="false" aria-label="Search by subject"><div class="jumplist" id="results">{toc}</div></div></details></nav>
 <main>
 <div class="tab on" id="tab-short">
@@ -220,9 +222,24 @@ def build(medium_html=None, long_html=None, out_name="index.html", pdfs=()):
 
 SCALE = 1.5   # he asked for type at 150% of Chrome's 100%: every pixel length is multiplied, so the layout is the one he saw zoomed
 
+SIZES = (1, 1.17, 1.33, 1.5)   # the slider's four notches: how it was first, up to 150%
+
 def scaled(css):
+    """Every pixel length is multiplied by --s when the page is shown, so the slider changes the size of everything
+    and the layout stays in proportion. The narrow-screen rules hang on a class the script sets, because a media
+    query cannot read --s."""
     import re
-    return re.sub(r"(\d*\.?\d+)px", lambda m: f"{float(m.group(1)) * SCALE:g}px", css)
+    def narrow(m):
+        out = []
+        for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", m.group(1)):
+            parts = []
+            for one in sel.split(","):
+                one = one.strip()
+                parts.append("html.narrow" + one[4:] if one.startswith("html") else "html.narrow " + one)
+            out.append(",".join(parts) + "{" + body + "}")
+        return "".join(out)
+    css = re.sub(r"@media \(max-width:900px\)\{((?:[^{}]+\{[^{}]*\})+)\}", narrow, css)
+    return re.sub(r"(\d*\.?\d+)px", lambda m: f"calc({m.group(1)}px*var(--s))", css)
 
 PHONE = 'svg text{font-family:"JetBrains Mono",monospace}svg .dn{font-size:10px;fill:#f4f2ee;font-weight:700}svg .df{font-size:10px;fill:#b4b4c2}svg .dv{font-size:10px;fill:#f4f2ee}svg .dh{font-size:11px;font-weight:700}svg .dl{font-size:8px;fill:#9a9aa8;letter-spacing:1.3px;font-family:Inter,sans-serif;font-weight:700}svg .dnote{font-size:9px;fill:#b4b4c2;font-family:Inter,sans-serif}'
 
@@ -281,6 +298,7 @@ nav .logo{width:150px;flex:none}nav .logo svg{width:100%;height:auto;display:blo
 .tabs button.on{background:linear-gradient(180deg,#6a5acd,#594992);color:#fff;box-shadow:0 0 18px rgba(106,90,205,.55)}
 .jump{position:relative}.jump summary{list-style:none;cursor:pointer;font-size:13px;font-weight:650;color:var(--dim);padding:6px 12px;border:1px solid var(--line);border-radius:999px}
 .jump summary::-webkit-details-marker{display:none}
+.size{display:flex;align-items:center;gap:8px;color:var(--dim);font-weight:650;line-height:1}.size .sm{font-size:12px}.size .lg{font-size:19px}.size input{width:88px;accent-color:#fff;margin:0}
 a.pdf{font-size:13px;font-weight:650;color:var(--dim);padding:6px 12px;border:1px solid var(--line);border-radius:999px;text-decoration:none}a.pdf:hover{color:#fff}.fname a{color:inherit}
 .jumpbox{position:absolute;right:0;top:42px;width:min(400px,92vw);background:#0b0b11;border:1px solid var(--line);border-radius:14px;padding:8px;box-shadow:0 20px 60px rgba(0,0,0,.8)}
 .jumpbox input{width:100%;font:inherit;font-size:15px;color:#fff;background:#000;border:1px solid #3a3a46;border-radius:9px;padding:9px 12px;margin-bottom:6px;outline:none}.jumpbox input:focus{border-color:#fff}
@@ -346,6 +364,21 @@ footer{border-top:1px solid var(--line);padding:26px clamp(14px,4vw,40px) 40px;c
 
 JS = r"""
 (function(){
+  var SIZES=[1,1.17,1.33,1.5], root=document.documentElement, sizeEl=document.getElementById('size');
+  function fit(){ var v=SIZES[+root.dataset.size||0]||1; root.classList.toggle('narrow', window.innerWidth<900*v) }
+  function setSize(i,save){
+    i=Math.max(0,Math.min(SIZES.length-1,+i||0));
+    var mark=null, marks=document.querySelectorAll('.tab.on .ent.on'), best=1e9;
+    marks.forEach(function(e){var r=e.getBoundingClientRect(); if(r.width&&Math.abs(r.top)<best){best=Math.abs(r.top);mark=e}});
+    var before=mark?mark.getBoundingClientRect().top:0;
+    root.dataset.size=i; root.style.setProperty('--s',SIZES[i]); fit();
+    if(sizeEl) sizeEl.value=i;
+    if(save){try{localStorage.setItem('cppread-size',i)}catch(e){}}
+    if(mark){ window.scrollBy({top:mark.getBoundingClientRect().top-before,behavior:'instant'}) }
+    if(typeof onScroll==='function') onScroll();
+  }
+  if(sizeEl){ sizeEl.value=+root.dataset.size||0; sizeEl.addEventListener('input',function(){setSize(sizeEl.value,true)}) }
+  window.addEventListener('resize',fit);
   var tabs=document.querySelectorAll('.tabs button');
   function show(name){
     if(!document.getElementById('tab-'+name)) name='short';
