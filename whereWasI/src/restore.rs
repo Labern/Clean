@@ -36,6 +36,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 pub const STORE_EXE: &str = "winstore.app.exe";
 const FIREFOX_EXE: &str = "firefox.exe";
+const EXPLORER_EXE: &str = "explorer.exe";
 
 /// What is kept on disk (content.json).
 #[derive(Default, Serialize, Deserialize)]
@@ -52,6 +53,9 @@ struct Saved {
     /// Store product name -> Store id.
     #[serde(default)]
     store_ids: HashMap<String, String>,
+    /// Folder the last File Explorer window showed when it closed.
+    #[serde(default)]
+    explorer: Option<String>,
 }
 
 /// Latest reading of a Store window, from the worker thread.
@@ -69,13 +73,20 @@ struct Shared {
     targets: Vec<isize>,
     obs: HashMap<isize, StoreObs>,
     ids: HashMap<String, String>,
+    /// File Explorer windows to watch, their folder (URL; "" = Home), and
+    /// navigation requests for the worker to carry out.
+    explorer_targets: Vec<isize>,
+    explorer_urls: HashMap<isize, String>,
+    navigate: Vec<(isize, String)>,
 }
 
 enum JobKind {
     /// Bring back a Chromium browser's last session.
-    Chromium { sent: Option<Instant>, others_before: HashSet<isize> },
+    Chromium { sent: Option<Instant>, others_before: HashSet<isize>, seen_new: Option<Instant> },
     /// Close an Office start screen once the reopened documents are up.
     OfficeStart { opened_at: Instant },
+    /// Send a fresh File Explorer window (on Home) back to its folder.
+    ExplorerNav { url: String },
 }
 
 struct Job {
@@ -99,6 +110,8 @@ pub struct Content {
     /// Office documents closed recently: (exe, path, when).
     office_recent: Vec<(String, String, Instant)>,
     last_firefox_check: Option<Instant>,
+    /// Last folder seen in each File Explorer window (kept after it closes).
+    explorer_seen: HashMap<isize, String>,
 }
 
 fn content_path() -> PathBuf {
@@ -130,6 +143,7 @@ impl Content {
             store_accept_after: Instant::now(),
             office_recent: Vec::new(),
             last_firefox_check: None,
+            explorer_seen: HashMap::new(),
         };
         if let Some(p) = &c.saved.store {
             log(&format!("store: last page \"{}\" ({})", p.title, p.product_id));
@@ -185,6 +199,9 @@ impl Content {
         }
 
         // --- Chromium browsers
+        if CHROMIUM_EXES.contains(&exe) {
+            log(&format!("{exe}: window \"{title_now}\"{}", if same_exe_open { "" } else { " (only one)" }));
+        }
         if CHROMIUM_EXES.contains(&exe) && !same_exe_open {
             if is_blank_browser_title(title_now) && self.saved.browsers_closed.contains(exe) {
                 log(&format!("{exe}: fresh start on a blank tab, bringing back the last session"));
@@ -193,11 +210,24 @@ impl Content {
                     hwnd: h,
                     exe: exe.to_string(),
                     started: Instant::now(),
-                    kind: JobKind::Chromium { sent: None, others_before: HashSet::new() },
+                    kind: JobKind::Chromium { sent: None, others_before: HashSet::new(), seen_new: None },
                 });
             }
             if self.saved.browsers_closed.remove(exe) {
                 self.dirty = true;
+            }
+        }
+
+        // --- File Explorer
+        if exe == EXPLORER_EXE && !same_exe_open {
+            if let Some(url) = self.saved.explorer.take() {
+                self.dirty = true;
+                self.jobs.push(Job {
+                    hwnd: h,
+                    exe: exe.to_string(),
+                    started: Instant::now(),
+                    kind: JobKind::ExplorerNav { url },
+                });
             }
         }
 
@@ -239,6 +269,14 @@ impl Content {
         if exe == FIREFOX_EXE {
             self.check_firefox(true);
         }
+        if exe == EXPLORER_EXE && remaining == 0 {
+            let url = self.explorer_seen.remove(&(h as isize));
+            if let Some(u) = url.filter(|u| !u.is_empty()) {
+                log(&format!("explorer: closed on {u}"));
+                self.saved.explorer = Some(u);
+                self.dirty = true;
+            }
+        }
         if CHROMIUM_EXES.contains(&exe) && remaining == 0 && !is_blank_browser_title(last_title) {
             self.saved.browsers_closed.insert(exe.to_string());
             self.dirty = true;
@@ -277,7 +315,24 @@ impl Content {
 
         // Store: tell the worker which windows to read; take its readings.
         let store_wins: Vec<isize> = wins.iter().filter(|w| w.exe == STORE_EXE).map(|w| w.hwnd as isize).collect();
+        let explorer_wins: Vec<isize> =
+            wins.iter().filter(|w| w.exe == EXPLORER_EXE).map(|w| w.hwnd as isize).collect();
         if let Ok(mut sh) = self.shared.lock() {
+            // Keep the folder of closing windows until on_window_closed has read it.
+            for h in &explorer_wins {
+                if !sh.explorer_targets.contains(h) {
+                    sh.explorer_targets.push(*h);
+                }
+            }
+            sh.explorer_targets.retain(|h| explorer_wins.contains(h) || unsafe { IsWindow(*h as HWND) } != 0);
+            let keep = sh.explorer_targets.clone();
+            sh.explorer_urls.retain(|h, _| keep.contains(h));
+            for (h, u) in &sh.explorer_urls {
+                self.explorer_seen.insert(*h, u.clone());
+            }
+            if self.explorer_seen.len() > 64 {
+                self.explorer_seen.retain(|h, _| keep.contains(h));
+            }
             sh.targets = store_wins.clone();
             sh.obs.retain(|k, _| store_wins.contains(k));
             if Instant::now() > self.store_accept_after {
@@ -316,8 +371,11 @@ impl Content {
             let alive = unsafe { IsWindow(job.hwnd) } != 0;
             let age = job.started.elapsed();
             match &mut job.kind {
-                JobKind::Chromium { sent, others_before } => {
+                JobKind::Chromium { sent, others_before, seen_new } => {
                     if !alive {
+                        if sent.is_some() {
+                            log(&format!("{}: the blank window closed by itself", job.exe));
+                        }
                         done.push(i);
                         continue;
                     }
@@ -348,17 +406,31 @@ impl Content {
                             *sent = Some(Instant::now());
                         }
                         Some(at) => {
-                            let new_window = wins.iter().any(|w| {
-                                w.exe == job.exe && w.hwnd != job.hwnd && !others_before.contains(&(w.hwnd as isize))
+                            let new_window = wins.iter().find(|w| {
+                                w.exe == job.exe
+                                    && w.hwnd != job.hwnd
+                                    && !others_before.contains(&(w.hwnd as isize))
+                                    && unsafe { IsWindowVisible(w.hwnd) } != 0
+                                    && !is_blank_browser_title(&title(w.hwnd))
                             });
                             let t = title(job.hwnd);
-                            if new_window && is_blank_browser_title(&t) {
-                                // The session came back in its own window(s):
-                                // the blank one is not needed.
-                                log(&format!("{}: session back, closing the blank window", job.exe));
-                                self.discard.insert(job.hwnd as isize);
-                                unsafe { PostMessageW(job.hwnd, WM_CLOSE, 0, 0) };
-                                done.push(i);
+                            if let (Some(nw), true) = (new_window, is_blank_browser_title(&t)) {
+                                // The session came back in its own window. Some
+                                // browsers then close the blank one themselves;
+                                // give them a moment before doing it for them.
+                                match seen_new {
+                                    None => {
+                                        log(&format!("{}: session back in \"{}\"", job.exe, title(nw.hwnd)));
+                                        *seen_new = Some(Instant::now());
+                                    }
+                                    Some(s) if s.elapsed() > Duration::from_millis(1500) => {
+                                        log(&format!("{}: closing the leftover blank window", job.exe));
+                                        self.discard.insert(job.hwnd as isize);
+                                        unsafe { PostMessageW(job.hwnd, WM_CLOSE, 0, 0) };
+                                        done.push(i);
+                                    }
+                                    Some(_) => {}
+                                }
                             } else if !is_blank_browser_title(&t) {
                                 log(&format!("{}: session back in the same window", job.exe));
                                 done.push(i);
@@ -367,6 +439,24 @@ impl Content {
                                 done.push(i);
                             }
                         }
+                    }
+                }
+                JobKind::ExplorerNav { url } => {
+                    if !alive || age > Duration::from_secs(6) {
+                        done.push(i);
+                        continue;
+                    }
+                    let cur = self.shared.lock().ok().and_then(|s| s.explorer_urls.get(&(job.hwnd as isize)).cloned());
+                    match cur {
+                        None => {} // not read yet
+                        Some(c) if c.is_empty() => {
+                            log(&format!("explorer: back to {url}"));
+                            if let Ok(mut s) = self.shared.lock() {
+                                s.navigate.push((job.hwnd as isize, url.clone()));
+                            }
+                            done.push(i);
+                        }
+                        Some(_) => done.push(i), // opened on a specific folder: leave it
                     }
                 }
                 JobKind::OfficeStart { opened_at } => {
@@ -652,9 +742,15 @@ fn store_worker(shared: Arc<Mutex<Shared>>) {
     };
     let mut dumped: HashSet<isize> = HashSet::new();
     let mut last: HashMap<isize, Option<StorePage>> = HashMap::new();
+    let mut last_store = Instant::now();
 
     loop {
-        std::thread::sleep(Duration::from_millis(1200));
+        std::thread::sleep(Duration::from_millis(250));
+        explorer_pass(&shared);
+        if last_store.elapsed() < Duration::from_millis(1200) {
+            continue;
+        }
+        last_store = Instant::now();
         let targets = shared.lock().map(|s| s.targets.clone()).unwrap_or_default();
         last.retain(|k, _| targets.contains(k));
         for hw in targets {
@@ -733,6 +829,59 @@ fn store_worker(shared: Arc<Mutex<Shared>>) {
                 let repeats = if same { s.obs.get(&hw).map_or(1, |o| o.repeats + 1) } else { 1 };
                 s.obs.insert(hw, StoreObs { page, at: Instant::now(), repeats });
             }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// File Explorer: which folder each window shows, and sending it back there
+// (Shell.Application's window list; runs on the worker thread).
+
+fn explorer_pass(shared: &Arc<Mutex<Shared>>) {
+    use windows::core::{Interface, BSTR, VARIANT};
+    use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_ALL};
+    use windows::Win32::UI::Shell::{IShellWindows, IWebBrowser2, ShellWindows};
+
+    let (targets, nav) = match shared.lock() {
+        Ok(mut s) => (s.explorer_targets.clone(), std::mem::take(&mut s.navigate)),
+        Err(_) => return,
+    };
+    if targets.is_empty() && nav.is_empty() {
+        return;
+    }
+    let mut urls: HashMap<isize, String> = HashMap::new();
+    unsafe {
+        let Ok(sw) = CoCreateInstance::<_, IShellWindows>(&ShellWindows, None, CLSCTX_ALL) else { return };
+        let n = sw.Count().unwrap_or(0);
+        for i in 0..n {
+            let Ok(d) = sw.Item(&VARIANT::from(i)) else { continue };
+            let Ok(wb) = d.cast::<IWebBrowser2>() else { continue };
+            let Ok(hw) = wb.HWND() else { continue };
+            let hw = hw.0;
+            if !targets.contains(&hw) {
+                continue;
+            }
+            let url = wb.LocationURL().map(|b| b.to_string()).unwrap_or_default();
+            // With tabs, several entries share a window; the one whose name
+            // is in the title bar is the tab on show.
+            let name = wb.LocationName().map(|b| b.to_string()).unwrap_or_default();
+            let active = !name.is_empty() && crate::win::title(hw as HWND).starts_with(&name);
+            if active || !urls.contains_key(&hw) {
+                urls.insert(hw, url);
+            }
+            for (nh, nurl) in &nav {
+                if *nh == hw {
+                    let v = VARIANT::from(BSTR::from(nurl.as_str()));
+                    if let Err(e) = wb.Navigate2(&v, None, None, None, None) {
+                        log(&format!("explorer: navigate failed: {e}"));
+                    }
+                }
+            }
+        }
+    }
+    if let Ok(mut s) = shared.lock() {
+        for (h, u) in urls {
+            s.explorer_urls.insert(h, u);
         }
     }
 }

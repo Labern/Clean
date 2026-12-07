@@ -35,6 +35,10 @@ public static class W {
       return true; }, IntPtr.Zero);
     return r;
   }
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassNameW(IntPtr h, System.Text.StringBuilder s, int n);
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
+  public static string Class(IntPtr h) { var sb = new System.Text.StringBuilder(256); GetClassNameW(h, sb, 256); return sb.ToString(); }
+  public static uint Pid(IntPtr h) { uint p; GetWindowThreadProcessId(h, out p); return p; }
   public static string Title(IntPtr h) { var sb = new System.Text.StringBuilder(512); GetWindowTextW(h, sb, 512); return sb.ToString(); }
 }
 "@
@@ -170,7 +174,8 @@ function Wait-Title($part, $sec) {
   return [IntPtr]::Zero
 }
 function Show-Windows($label) {
-  Write-Host "diag ($label) windows:"; foreach ($x in [W]::Find('')) { Write-Host "    '$([W]::Title($x))'" }
+  Write-Host "diag ($label) windows:"
+  foreach ($x in [W]::Find('')) { Write-Host "    $x '$([W]::Title($x))' $([W]::Class($x)) pid=$([W]::Pid($x))" }
 }
 function Close-Browser($h, $procName) {
   [W]::PostMessageW($h, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
@@ -192,8 +197,11 @@ function Test-Browser($name, $exePath, $procName, $argsFirst, $argsAgain) {
   $h = Wait-Title $Want 25
   if ($h -eq [IntPtr]::Zero) { Show-Windows "$name after reopen" }
   Check "$name reopens with the page it had" ($h -ne [IntPtr]::Zero) $(if ($h -ne [IntPtr]::Zero) { "'$([W]::Title($h))'" } else { 'page did not come back' })
-  $blank = [W]::Find('New Tab') + [W]::Find('New tab')
+  Start-Sleep -Seconds 4   # WhereWasI waits 1.5 s before closing a leftover blank window
+  $blank = @([W]::Find('New Tab')) + @([W]::Find('New tab'))
   Check "$name has no leftover blank window" ($blank.Count -eq 0) "$($blank.Count) blank"
+  Check "$name page still open" (([W]::Find($Want)).Count -gt 0) ''
+  Show-Windows "$name final"
   foreach ($x in [W]::Find('')) { if ([W]::Title($x) -match 'Chrome|Edge|Firefox') { [W]::PostMessageW($x, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null } }
   Start-Sleep -Seconds 3
   Get-Process $procName -ErrorAction SilentlyContinue | Stop-Process -Force
@@ -222,6 +230,23 @@ if (Test-Path $ff) {
   Test-Browser 'Firefox' $ff 'firefox' @('-P', 'wwi', '-no-remote', $Page) @('-P', 'wwi', '-no-remote')
   Write-Host "Firefox user.js:"; Get-Content (Join-Path $pd.FullName 'user.js')
 } else { Write-Host "SKIP  Firefox not installed" }
+
+# File Explorer: close a folder window, open File Explorer again, same folder.
+$fold = Join-Path $tmp 'WwiFolderTest'; New-Item -ItemType Directory -Force $fold | Out-Null
+Start-Process explorer.exe -ArgumentList "`"$fold`""
+$h = Wait-Title 'WwiFolderTest' 20
+if ($h -eq [IntPtr]::Zero) { Show-Windows 'explorer'; Check 'Explorer opens the test folder' $false '' }
+else {
+  Start-Sleep -Seconds 3
+  [W]::PostMessageW($h, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+  for ($i = 0; $i -lt 50 -and [W]::IsWindow($h); $i++) { Start-Sleep -Milliseconds 100 }
+  Start-Sleep -Seconds 2
+  Start-Process explorer.exe
+  $h = Wait-Title 'WwiFolderTest' 15
+  if ($h -eq [IntPtr]::Zero) { Show-Windows 'explorer after reopen' }
+  Check 'File Explorer reopens on the folder it had' ($h -ne [IntPtr]::Zero) ''
+  if ($h -ne [IntPtr]::Zero) { [W]::PostMessageW($h, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null }
+}
 
 # 6. pause stops restoring is UI-only; skipped. Quit cleanly.
 Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue

@@ -33,6 +33,7 @@ Close an app with its **X**, as normal. When you open it again:
 | **Firefox** | All your tabs and windows |
 | **Microsoft Store** | The app page you were on (e.g. ChatGPT), not the home page |
 | **Word, Excel, PowerPoint** | The documents you had open |
+| **File Explorer** | The folder you were in |
 | **Every app** | Position, size, monitor, maximised or snapped |
 
 ## Test it
@@ -102,6 +103,7 @@ Go to **Settings → Apps → Installed apps → WhereWasI → Uninstall**. It a
   - **Store:** a background thread reads the Store window through UI Automation, works out the product page (title above the Get button, plus ratings/screenshots), and looks up its Store id with the same catalogue service `winget` uses. On a fresh reopen it opens `ms-windows-store://pdp/?productid=<id>`.
   - **Chromium browsers:** when the browser was fully closed with real pages and comes back on a blank New Tab, it sends the browser's own "reopen closed window" (Ctrl+Shift+T), then closes the leftover blank window.
   - **Firefox:** `user_pref("browser.startup.page", 3)` in each profile's `user.js`.
+  - **File Explorer:** the folder of each window is read through Shell.Application's window list; a fresh window that opens on Home is navigated back to the last closed folder.
   - **Office:** document names from the title bar are matched to full paths in Office's own recent-files list (registry), and reopened when the app comes back on its start screen.
 
 Build it yourself:

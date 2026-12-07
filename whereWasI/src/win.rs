@@ -967,6 +967,7 @@ Close an app the normal way (the X). Open it again and it comes back as it was:
 - Firefox: your tabs and windows come back.
 - Microsoft Store: back on the app page you were looking at.
 - Word, Excel, PowerPoint: the documents you had open reopen.
+- File Explorer: back in the folder you were in.
 
 TRY IT (1 minute)
 1. Open Chrome (or Edge or Firefox) with a few tabs. Move the window somewhere obvious.
