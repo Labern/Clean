@@ -53,12 +53,15 @@ function Check($name, $ok, $detail) {
 }
 
 function Open-Subject {
-  Start-Process $subjectExe | Out-Null
+  $sp = Start-Process $subjectExe -PassThru
   for ($i = 0; $i -lt 100; $i++) {
-    $h = [W]::FindWindowW($null, $Title)
+    $h = [W]::FindWindowW([NullString]::Value, $Title)  # $null would arrive as ""
     if ($h -ne [IntPtr]::Zero) { return $h }
     Start-Sleep -Milliseconds 150
   }
+  $sp.Refresh()
+  Write-Host "diag: interactive=$([Environment]::UserInteractive) session=$((Get-Process -Id $PID).SessionId) subjectExited=$($sp.HasExited) exit=$(if ($sp.HasExited) { $sp.ExitCode })"
+  Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { Write-Host "diag window: $($_.ProcessName) '$($_.MainWindowTitle)'" }
   throw "subject window never appeared"
 }
 

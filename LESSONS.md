@@ -170,3 +170,12 @@ moment something breaks. Each entry: what we saw, why, and the rule that prevent
 - **Fix:** the test window is now a tiny compiled exe started normally.
 - **Rule:** never launch a window you need to see through a hidden launcher; and when a test fails, first check
   whether the test or the product is at fault before changing the product (rule 9).
+
+### 7 Dec 2026 · WhereWasI · CI test still could not find its window
+- **Saw:** after the previous fix the test still reported `subject window never appeared`.
+- **Why:** PowerShell turns `$null` into an empty string when it is passed to a .NET `string` parameter, so
+  `FindWindowW($null, title)` searched for windows whose class is "" and found none.
+- **Fix:** pass `[NullString]::Value`. The test now prints diagnostics (session, interactive, open windows) if a
+  window is still missing.
+- **Rule:** in PowerShell P/Invoke, pass `[NullString]::Value` for a null string; and make a failing test print what it
+  saw, so one run is enough to explain it (rule 9).
