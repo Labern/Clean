@@ -138,3 +138,27 @@ moment something breaks. Each entry: what we saw, why, and the rule that prevent
 - **Why:** the new script was written from inside another script, and its triple-quoted text ended the outer one early.
 - **Fix:** write the file directly, then splice.
 - **Rule:** after replacing a script, check it is the new one that ran (rule 10: check the delivery, not the send).
+
+### 7 Dec 2026 · WhereWasI · `CreateMutexW` "unresolved import"
+- **Saw:** the Windows build failed: `unresolved import windows_sys::Win32::System::Threading::CreateMutexW`.
+- **Why:** in `windows-sys` a function only exists when every type in its signature is enabled. `CreateMutexW` takes
+  `SECURITY_ATTRIBUTES`, which lives behind the `Win32_Security` feature.
+- **Fix:** added `Win32_Security` to the crate's features.
+- **Rule:** when a `windows-sys` import is unresolved, enable the features for the types in its signature, not only
+  the module it is listed under.
+
+### 7 Dec 2026 · WhereWasI · Could not create its own repo
+- **Saw:** creating `Labern/whereWasI` from the cloud session failed. Public repos are refused outright; private ones
+  came back "Resource not accessible by integration".
+- **Why:** the session's GitHub access can push to repos attached to it but cannot create repos on the account.
+- **Fix:** the owner said to put it inside Clean (`whereWasI/`).
+- **Rule:** before building something "to publish", check where it can be pushed, and say so at the start, not after
+  the build.
+
+### 7 Dec 2026 · WhereWasI · Windows app could not be run in the cloud container
+- **Saw:** Wine 9.0 aborts on start (`free(): invalid pointer`) even for `wineboot`, with any prefix.
+- **Why:** Wine does not run in this container; the cause is not confirmed (rule 9).
+- **Fix:** none here. Pure logic is unit-tested with `cargo test`; the first real run of the exe is on a Windows PC,
+  and the app writes `log.txt` so that run can be read back.
+- **Rule:** say plainly which parts are untested, and build in a log for the first real run.
+

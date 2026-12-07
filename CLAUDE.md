@@ -25,6 +25,9 @@ C++, read (the C++ reading guide):
 - Medium PDF: https://labern.github.io/Clean/cpp-read/cpp-read-medium.pdf
 - Long PDF: https://labern.github.io/Clean/cpp-read/cpp-read-long.pdf
 - Code: https://github.com/Labern/Clean/tree/master/cpp-read
+WhereWasI (Windows app: reopens every window where you left it):
+- Download: https://github.com/Labern/Clean/raw/master/whereWasI/download/WhereWasI-Setup.exe
+- Code + README: https://github.com/Labern/Clean/tree/master/whereWasI
 Add any new page to this list the moment it ships.
 
 ## ALWAYS — read and update LESSONS.md
@@ -89,6 +92,16 @@ no build step, no dependencies.
 - `ribbit/` — Ribbit: kawaii frog pet born from a lily (treats, cuddles,
   shop, decorating, friends, bakery, growth, day/night/rain). Single-file PWA,
   live at `labern.github.io/Clean/ribbit/`. See `ribbit/CLAUDE.md`.
+
+- `whereWasI/` — WhereWasI: Windows tray app that remembers every app window's
+  position, size, monitor and maximised state and puts it back when the app
+  reopens (any app: all browsers, Word, Explorer...). Rust + `windows-sys`,
+  cross-compiled here (`cargo build --release --target x86_64-pc-windows-gnu`,
+  needs `mingw-w64`), per-user NSIS installer (`makensis installer/WhereWasI.nsi`)
+  written to `whereWasI/download/WhereWasI-Setup.exe`, which the README links to.
+  `cargo test` covers the slot-matching logic. Unsigned, so testers see
+  SmartScreen ("More info -> Run anyway"). Feedback opens a prefilled issue on
+  this repo. Wine aborts in the cloud container, so every real run is on a PC.
 
 - `iOS/` — the iOS app pipeline (nested **private** repo, `github.com/Labern/iOS`,
   gitignored here). XcodeGen template + `bin/ios-*` scripts: scaffold, run in the
