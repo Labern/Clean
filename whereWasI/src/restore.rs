@@ -871,8 +871,12 @@ fn explorer_pass(shared: &Arc<Mutex<Shared>>) {
             }
             for (nh, nurl) in &nav {
                 if *nh == hw {
+                    // Explorer is another process: every argument must be a
+                    // real (empty) VARIANT, not a null pointer.
                     let v = VARIANT::from(BSTR::from(nurl.as_str()));
-                    if let Err(e) = wb.Navigate2(&v, None, None, None, None) {
+                    let e0 = VARIANT::default();
+                    let (e1, e2, e3) = (VARIANT::default(), VARIANT::default(), VARIANT::default());
+                    if let Err(e) = wb.Navigate2(&v, Some(&e0), Some(&e1), Some(&e2), Some(&e3)) {
                         log(&format!("explorer: navigate failed: {e}"));
                     }
                 }

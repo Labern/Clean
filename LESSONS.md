@@ -215,3 +215,12 @@ moment something breaks. Each entry: what we saw, why, and the rule that prevent
   now lists any page left nearly empty.
 - **Rule:** 1. Look at every page of a PDF before sending it, and turn each thing seen into a check the build runs.
 
+
+### 7 Dec 2026 · WhereWasI · Explorer navigate failed: "A null reference pointer was passed to the stub"
+- **Saw:** CI read the closed folder correctly, then `IWebBrowser2::Navigate2` failed with 0x800706F4 and the window
+  stayed on Home.
+- **Why:** optional arguments were passed as `None` (null). File Explorer is another process, and COM's marshalling
+  refuses null pointers for those `VARIANT*` parameters.
+- **Fix:** pass empty `VARIANT`s for every optional argument.
+- **Rule:** across processes, a COM "optional" pointer still has to point at something. CI against the real app
+  found it; reading the signature did not.
