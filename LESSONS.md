@@ -198,3 +198,20 @@ moment something breaks. Each entry: what we saw, why, and the rule that prevent
   folders) and says plainly which apps cannot be restored from outside.
 - **Rule:** when the owner says "exactly as it was", that means what the person sees, not the window frame. Confirm
   the observable result with a concrete example before building.
+
+### 7 Dec 2026 · make-pdf · Fine print that never reached the page
+- **Saw:** three notes saying "Not run here" and "An example. It is not in your repository" were written in the
+  guide's text and missing from the PDF. The build reported no problem.
+- **Why:** the builder read a note's text from the line after the instruction. The text was on the same line, so
+  it was thrown away without a word.
+- **Fix:** the instruction takes its text from either place, and any instruction left with no text now stops the build.
+- **Rule:** 7, and a new habit for every builder: words that were written either reach the page or stop the build.
+  Nothing is dropped silently. Found only by reading the pages (rule 1).
+
+### 7 Dec 2026 · make-pdf · A listing cut in two, and a page holding one line
+- **Saw:** a 12-line file split across two pages; later, a page whose only content was "Sources: 2, 6, 7, 10".
+- **Why:** nothing told Chrome to keep a short listing whole, or to keep a closing line with the block above it.
+- **Fix:** a listing of 60 lines or fewer is never split; the sources line stays with what precedes it; the build
+  now lists any page left nearly empty.
+- **Rule:** 1. Look at every page of a PDF before sending it, and turn each thing seen into a check the build runs.
+

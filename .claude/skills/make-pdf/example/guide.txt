@@ -1,0 +1,126 @@
+title: The standard
+tail: , shown
+lede: Two finished parts to match. One explains code, one explains a tool. Copy this folder, keep the shape, replace the words.
+file: example
+footer: The standard, shown
+acronyms: PDF AV
+stat: 2 | parts
+stat: 1 | program, compiled and run by the build
+what: This is the worked example that comes with the make-pdf skill. Every part of a new guide should read like one of these two.
+how: **The idea, in English.** Every word the listing will use is explained before the listing appears.
+how: **One whole listing**, numbered, about something the reader owns or works on. Then what it printed when it was run.
+how: **Line by line.** On the left, lines lifted from the listing with their numbers. On the right, what they are.
+how: **Watch for.** The mistakes that part is known for.
+how: **Where it is used.** In the reader's own work first, then in the wider world, with a source.
+checked: The program was compiled with clang++ as C++20 and run by the build. Its output is shown as printed.
+
+# Born in order, destroyed in reverse
+> Objects are destroyed in the reverse of the order they were made. Always. The reason is dependency: something made later may be using something made earlier, so the later one has to go first.
+
+For a local object this happens at the closing brace of its block. For a static object, made before `main` starts, it happens after `main` returns. A heap object is the one exception to *automatic*: it lives until someone writes `delete`.
+
+A temporary, an object with no name, dies at the end of the line that made it.
+
+The program uses a type that prints a plus sign when it is made and a minus sign when it is destroyed.
+
+@prog order cpp
+#include <iostream>   // std::cout: prints text to the terminal
+#include <string>     // std::string: text that owns its own memory
+
+struct Announcer
+{
+    std::string label;
+
+    explicit Announcer(std::string text)
+        : label {text}
+    {
+        std::cout << "  + " << label << '\n';
+    }
+
+    ~Announcer()
+    {
+        std::cout << "  - " << label << '\n';
+    }
+};
+
+Announcer wholeProgram {"static: made before main"};   @@static
+
+void feed()
+{
+    Announcer bowl {"stack: Misato's bowl"};   @@local
+    Announcer spoon {"stack: the spoon"};   @@local
+}   @@localend
+
+int main()
+{
+    std::cout << "main starts\n";
+    Announcer first {"stack: first in main"};
+
+    feed();   @@call
+
+    Announcer* onTheHeap {new Announcer {"heap: made by new"}};   @@heap
+    Announcer {"temporary: no name"};   @@temporary
+
+    delete onTheHeap;   @@delete
+    std::cout << "main ends\n";
+    return 0;
+}
+@end
+@note static
+Made before the first line of `main`, destroyed after the last. Its two lines are the first and last of the output.
+@note local+localend+call
+Two locals in a function. Bowl then spoon on the way in. Spoon then bowl at the closing brace.
+@note heap+delete
+The heap object ignores every brace. It is destroyed on the line that says `delete`.
+@note temporary
+Made and destroyed on the same line.
+
+@watch
+- Static objects in different source files are made in an order the language does not fix. One that uses another from a different file may find it not yet made.
+- If a constructor throws, the object was never made and its destructor does not run.
+
+@card Where you would use it
+In the exchange: an order's memory given back the moment the order leaves the book, with no line of code to remember it.
+@card In a plane
+The F-35 rulebook has AV Rule 206: allocation and deallocation from the heap shall not occur after initialisation. In flight, `new` is never called.
+
+@sources jsf
+
+# A goal: the work stops when a condition is true
+> `/goal` takes a condition in place of a prompt. Claude keeps taking turns until a second model, reading the conversation, agrees that the condition holds.
+
+@type
+/goal every assertion in node restore/tests/run.mjs passes, shown by its last line ending "0 failed", or stop after 15 turns
+@end
+
+Setting a goal starts a turn at once, with the condition as the instruction. There is no separate prompt to send.
+
+After every turn, Claude Code sends the condition and the conversation so far to a small, fast model. That model returns one of three verdicts, each with a short reason.
+
+@table
+Verdict | What happens next
+Not yet met | Claude takes another turn, with the reason as guidance
+Met | The goal is cleared and recorded as achieved
+Impossible | The goal is cleared and recorded as failed, with the reason
+@end
+
+So the model doing the work is not the model that decides the work is finished.
+
+@sources goal
+
+## The judge reads. It does not run anything
+
+The judging model calls no tools. It cannot run your tests or open a file. It can only read what Claude has already put into the conversation. So a condition has to be something Claude's own output can show.
+
+@watch
+- A condition nobody can show. "The code is clean" never becomes true. `0 failed` does.
+- Claude answering the judge without doing anything. After several turns with no tool use, Claude Code stops the loop, warns you, and leaves the goal set.
+
+@card In Clean
+Every project with a `tests/run.mjs` has its condition already: the last line ends `0 failed`.
+@card With the Mac closed
+A goal lives in its session, and a session on the Mac does nothing while the Mac sleeps.
+
+@fine Lines typed into Claude Code are written from the documentation and were not run by the build.
+
+@sources goal

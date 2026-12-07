@@ -31,7 +31,8 @@ Written so the work can be picked up from here at any time. Update after every f
 
 ## Done since (04:25)
 - Parts 1 to 23 written (66 sections). Long PDF 226 pages, Long tab on the page, subject index, all delivered to chat and GitHub.
-- Still to copy to Downloads/cpp-read when the Mac is reachable: index.html, cpp-read-long.pdf, code/long.
+- 16:15: Downloads/cpp-read on the Mac now has index.html, cpp-read-long.pdf and code/long (67 files).
+- 16:15: text size slider added to the page (4 notches, first is the original size and the default, last is 150%). Live on the artifact, GitHub and Downloads.
 
 ## Original list (all done except the Downloads copy)
 1. Page: remove the phone-only smaller size; add search by subject; republish (artifact, GitHub).

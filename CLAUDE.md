@@ -28,7 +28,33 @@ C++, read (the C++ reading guide):
 WhereWasI (Windows app: reopens every window where you left it):
 - Download: https://github.com/Labern/Clean/raw/master/whereWasI/download/WhereWasI-Setup.exe
 - Code + README: https://github.com/Labern/Clean/tree/master/whereWasI
+Loops, read (the Claude Code loops guide):
+- The PDF: https://labern.github.io/Clean/loops-read/loops-read.pdf
+- Code: https://github.com/Labern/Clean/tree/master/loops-read
+make-pdf (the skill that makes these guides):
+- Code: https://github.com/Labern/Clean/tree/master/.claude/skills/make-pdf
 Add any new page to this list the moment it ships.
+
+## ALWAYS — guides and PDFs for the owner are made with the make-pdf skill
+Any guide, explainer or PDF written for the owner is made with `.claude/skills/make-pdf/` (type `/make-pdf`), on
+any model. Read its `SKILL.md` first and follow its steps in order. The short form (7 Dec 2026):
+- **The look is a script, not a choice.** `python3 .claude/skills/make-pdf/scripts/build.py <folder>` turns
+  `<folder>/guide.txt` and `<folder>/sources.tsv` into the PDF, in the OrderBook look (white on black, DM Sans,
+  a white rule under headings, colour only in code). Never write HTML or CSS for a guide. Never change the look.
+  His words: "OrderBook's pdfs are superior in every way"; "I didn't tell you to add any purple or other colours."
+- **The model writes only `guide.txt`**, in the markup in the skill's `reference/markup.md`, matching the
+  finished parts in the skill's `example/`.
+- **The build refuses to finish** if a listing does not compile and run, if a listing that was not run does not
+  say so, if any section lacks an `@sources` line, or if one of his rules it can test is broken (a full stop in a
+  title, an emoji, "PARADOX" alone, `using namespace`, text that would be dropped).
+- **His rules are in the skill's `reference/rules.md`**: English before code, examples that are his, nothing
+  invented, no abbreviations, short paragraphs, his code layout. Read all of it before writing.
+- **Every fact is read in a named source that day, or cut.** Then a second agent that did not write the guide
+  checks each section against its source.
+- **Look at every page** of the PDF before sending it. Fix by changing the words.
+- **Deliver in Clean**: the guide's folder on `master`, the PDF in the same folder name on `gh-pages`, the link
+  added to the list above, the live link checked.
+Guides made this way: `loops-read/` (first), and the long guide in `cpp-read/` (same look, earlier builder).
 
 ## ALWAYS — read and update LESSONS.md
 `LESSONS.md` (repo root) records every bug and error we've hit, why it happened, and the rule that prevents it.
@@ -102,6 +128,16 @@ no build step, no dependencies.
   `cargo test` covers the slot-matching logic. Unsigned, so testers see
   SmartScreen ("More info -> Run anyway"). Feedback opens a prefilled issue on
   this repo. Wine aborts in the cloud container, so every real run is on a PC.
+
+- `loops-read/` — "Loops, read": an 18-page guide to Claude Code's loops (`/goal`, `/loop`, `/schedule`,
+  workflows) written for the owner from Anthropic's article and the documentation, with examples from this
+  repository. `guide.txt` + `sources.tsv` in, `loops-read.pdf` out. Built with the make-pdf skill. PDF on
+  gh-pages `/loops-read/`. See `loops-read/CLAUDE.md`.
+
+- `.claude/skills/make-pdf/` — the skill that makes guides in the OrderBook look, on any model. `SKILL.md` (the
+  steps), `scripts/build.py` (the look and the checks), `reference/rules.md` (his rules), `reference/markup.md`,
+  `example/` (two finished parts to match), `assets/` (DM Sans, his logo). `.claude/skills/` is tracked in git;
+  the rest of `.claude/` is not.
 
 - `iOS/` — the iOS app pipeline (nested **private** repo, `github.com/Labern/iOS`,
   gitignored here). XcodeGen template + `bin/ios-*` scripts: scaffold, run in the

@@ -1,0 +1,506 @@
+title: Loops
+tail: , read
+lede: Claude Code's four kinds of loop, written for one reader. What each one is, what you type, what happens next, and where it fits in the work you already do.
+file: loops-read
+footer: Loops, read
+cwd: ..
+acronyms: PDF HTML
+stat: 9 | parts, each built on the ones before
+stat: 4 | kinds of loop
+stat: 3 | of your own test suites, run while this was written
+stat: 10 | sources, named under every section that uses them
+what: A reading of Anthropic's article "Getting started with loops", rebuilt around your repository, your phone and your Mac.
+about: The article is a two-minute overview. This guide adds what the documentation says each command does, and shows each one on work you already have.
+how: **The idea, in English.** Each word is explained before it is used.
+how: **What you type.** The exact line, written for your repository.
+how: **What happens.** What Claude Code does with it, taken from the documentation.
+how: **Watch for.** The ways that kind of loop goes wrong.
+how: **Where it fits.** In Clean, from your phone, and with the Mac closed.
+fine: Lines typed into Claude Code could not be run by the builder of this guide. Each is written from the documentation named under its section, read on 7 December 2026. Commands that run in a terminal were run in your repository, and their output is shown as it was printed.
+checked: The test suites were run in a copy of Labern/Clean at commit 48bbbc3 on 7 December 2026. Claude Code changes often. Where a version number matters it is given, and the documentation is the place to check it again.
+
+# What a loop is
+> A loop is Claude doing a round of work, then another, until something says stop. The four kinds differ in two things only: what starts the next round, and what ends the work.
+
+When you type a prompt and Claude answers, that is one round. The article calls it a turn. You read the result, decide whether it is right, and type again. You start each round, and you decide when the work is finished.
+
+Each kind of loop takes one of those jobs from you. First the checking. Then the decision to stop. Then the starting. Then the prompt itself.
+
+@table
+Kind | What starts the next round | What ends the work | Where it runs
+Turn by turn | You, with a prompt | Claude judges it done, or needs something from you | The session you are in
+Goal, `/goal` | The round before it finishing | A second model confirms your condition is true | The session you are in
+Timer, `/loop` | A length of time passing | You cancel it, or it ends when the work is complete | Your Mac, in an open session
+Cloud timer, `/schedule` | A schedule | Each run ends when its work is done. The task runs until you turn it off | Anthropic's cloud
+@end
+
+The article's advice on choosing between them is to start with the simplest one that does the job.
+
+@sources article goal loop cloud
+
+## Why the last column matters to you
+
+You are usually on your phone, and you do not leave the Mac on. `/loop` fires only while a session is open on the Mac. The cloud timer is the one kind that keeps working with the lid shut.
+
+That fact decides most of what follows. Part 4 is the loop for when you are sitting at the Mac. Part 5 is the loop for when you are not.
+
+@sources loop cloud
+
+## Why loops suit the way you already work
+
+You have run several Claude Code sessions side by side, in numbered terminal tabs, moving your attention between them. A session that has finished and is waiting for you to look, check and say "again" is a tab doing nothing. A loop is how that tab keeps going without you.
+
+@sources own
+
+# The loop you already run
+> Turn by turn is the ordinary way of working: you prompt, Claude works, you check. The first thing worth handing over is the check.
+
+Claude ends a turn when it judges the task done, or when it needs something from you. Then you look at the result yourself.
+
+The article's suggestion is to write down what you do when you look, as a skill, so that Claude does the looking before it says it has finished.
+
+In Clean most of that looking is already written down as commands. Each of these was run for this guide.
+
+@run node restore/tests/run.mjs | tail -1
+@run node gt7/tests/run.mjs | tail -1
+@run node Raven/tests/run.mjs | tail -1
+
+The root `CLAUDE.md` says the first of those has 71 assertions. On 7 December 2026 it printed 81. Nothing is broken. The note is behind the code, and part 5 shows a loop whose whole job is to catch that.
+
+@sources article clean
+
+## A check, written as a skill
+
+A skill is a folder holding a file called `SKILL.md`. The file holds instructions that Claude follows.
+
+A skill that belongs to one repository lives in `.claude/skills/`, in a folder with the skill's name. You run it by typing a slash and its name. Claude can also load it without being asked, when its description matches what you asked for.
+
+The file below is an example for Revive. It is not in your repository.
+
+@file .claude/skills/verify-restore/SKILL.md markdown
+---
+description: Check any change to restore/ before saying it is done.   @@desc
+---
+
+# Verify a change to Revive
+
+1. Read `restore/CLAUDE.md` if you have not read it in this session.   @@read
+2. From the repository root, run `node restore/tests/run.mjs`.   @@run
+3. Show the last line. It must end `0 failed`.   @@show
+4. If anything failed, fix the cause and go back to step 2.   @@again
+   Never change a calibrated constant to make a test pass.   @@const
+5. If the failure taught something new, add an entry to `LESSONS.md`.   @@lesson
+@end
+@note desc
+The description is what Claude reads to decide when the skill applies. Here, any change under `restore/`.
+@note read
+The root `CLAUDE.md` says to read `restore/CLAUDE.md` before changing anything in that project.
+@note run+show
+The check, and the proof of it. Showing the line matters more than it looks. Part 3 explains that the model judging a goal can only see what Claude has printed.
+@note again
+This line is the loop. Claude does not report back until the check passes.
+@note const
+From the root `CLAUDE.md`: each calibrated constant in Revive records a real bug and is not to be tidied.
+@note lesson
+Your own rule, from `LESSONS.md`: every error is noted once, with the rule that prevents it.
+
+@watch
+- A step Claude cannot run. "Make sure it looks right" is not a check. A command with a result is.
+- A personal skill, kept in `~/.claude/skills/`, does not load in a cloud session. A skill committed to the repository's `.claude/skills/` does.
+- Until 7 December 2026 Clean's `.gitignore` left out the whole of `.claude/`. It now keeps `.claude/skills/`, so a skill placed there travels with the repository.
+
+@sources article skills clean
+
+# A goal: the work stops when a condition is true
+> `/goal` takes a condition in place of a prompt. Claude keeps taking turns until a second model, reading the conversation, agrees that the condition holds.
+
+@type
+/goal every assertion in node restore/tests/run.mjs passes, shown by its last line ending "0 failed", and no file outside restore/ is changed, or stop after 15 turns
+@end
+
+Setting a goal starts a turn at once, with the condition as the instruction. There is no separate prompt to send. While the goal is active, an indicator shows how long it has been running.
+
+After every turn, Claude Code sends the condition and the conversation so far to a small, fast model. That model returns one of three verdicts, each with a short reason.
+
+@table
+Verdict | What happens next
+Not yet met | Claude takes another turn, with the reason as guidance
+Met | The goal is cleared and recorded as achieved
+Impossible | The goal is cleared and recorded as failed, with the reason
+@end
+
+So the model doing the work is not the model that decides the work is finished.
+
+@sources goal
+
+## The judge reads. It does not run anything
+
+The judging model calls no tools. It cannot run your tests or open a file. It can only read what Claude has already put into the conversation. So a condition has to be something Claude's own output can show.
+
+The documentation names three things a lasting condition has. The goal above has all three.
+
+@table
+What a condition needs | In the goal above
+One measurable end state | Every assertion passes
+A stated check | The last line of `node restore/tests/run.mjs` ends `0 failed`
+Constraints that matter | No file outside `restore/` is changed
+@end
+
+The last clause, `or stop after 15 turns`, is the limit. Claude reports its progress against that clause each turn, and the judge reads that too. A condition can be up to 4,000 characters long.
+
+@sources goal
+
+## The commands
+
+@table
+You type | What it does
+`/goal` and a condition | Sets the goal and starts work. A session holds one goal. A new one replaces it
+`/goal` | Shows the condition, how long it has run, the turns judged, the tokens spent and the judge's latest reason
+`/goal clear` | Removes the goal. `stop`, `off`, `reset`, `none` and `cancel` do the same
+@end
+
+A goal still active when a session ends comes back when that session is resumed. Its turn count and its timer start again from zero. `/goal` needs Claude Code 2.1.139 or later.
+
+@sources goal
+
+## Goals and permission
+
+A goal does not change what Claude may do without asking. In manual mode, Claude still stops before each tool call that your settings have not already allowed. A goal waiting on a permission question is not working.
+
+Auto mode is the other half. In auto mode a separate model reviews each action before it runs, and blocks what it judges irreversible, destructive or aimed outside your environment. Claude does not stop to ask.
+
+The two fit together. Auto mode removes the question before each tool. A goal removes the prompt before each turn.
+
+From Claude Code 2.1.283, auto is the mode an interactive terminal session starts in. `Shift+Tab` moves between modes.
+
+@sources goal modes auto
+
+@watch
+- A condition nobody can show. "The code is clean" never becomes true. `0 failed` does.
+- Claude answering the judge without doing anything. After several turns with no tool use, Claude Code stops the loop, warns you, and leaves the goal set.
+- A usage limit pauses the goal. It carries on after the reset, if the session is set to continue then.
+
+@card In Clean
+Every project with a `tests/run.mjs` has its condition already: the last line ends `0 failed`. Pica's is in the root `CLAUDE.md`: its fidelity test stays at 100%.
+@card From your phone
+`/goal` works through Remote Control, the setup you said you want: the session on the Mac with all your files, driven from anywhere.
+@card With the Mac closed
+A goal lives in its session, and a session on the Mac does nothing while the Mac sleeps. To outlast the Mac, a goal belongs in a cloud session or a scheduled task. Part 5.
+
+@sources goal clean
+
+# A timer on your Mac: /loop
+> `/loop` runs a prompt again each time an interval passes, for as long as the session stays open. It is the loop for watching something while you sit at the Mac.
+
+@table
+You type | What happens
+`/loop 5m check the deploy` | The prompt runs every five minutes
+`/loop check the deploy` | The prompt runs at a gap Claude picks after each round, between one minute and one hour
+`/loop` | A built-in upkeep prompt runs, or your own `loop.md` if there is one
+@end
+
+The interval can come first, as `30m`, or last, as `every 2 hours`. The units are `s`, `m`, `h` and `d`. Seconds are rounded up to a whole minute. An interval that does not divide evenly, such as `7m`, is rounded to the nearest one that does, and Claude tells you what it picked.
+
+A skill can stand in for the prompt. `/loop 20m` followed by a skill's name runs that skill on each round.
+
+@sources loop
+
+## Two kinds of timer, and they stop differently
+
+With an interval, the timer is fixed. It keeps firing until you ask Claude to cancel it. `Esc` does not stop it.
+
+Without an interval, Claude sets its own pace. It waits less while something is happening and more when nothing is. This kind can end itself once the work is complete, and `Esc` on an empty prompt stops it.
+
+So "watch until it happens, then stop" is written without an interval.
+
+@type
+/loop check whether https://labern.github.io/Clean/loops-read/loops-read.pdf is the file I just pushed to gh-pages. Tell me when it is, then stop
+@end
+
+GitHub's documentation says a change can take up to ten minutes to appear on a Pages site after a push. This is the loop for that wait.
+
+@sources loop pages
+
+## What a timer cannot do
+
+- It fires only while Claude Code is running and idle. Close the terminal and it stops. Close the Mac and it stops.
+- It does not catch up. If three rounds came due while Claude was busy, one runs.
+- A repeating timer ends 30 days after it starts. Before Claude Code 2.1.330 the figure was 7 days.
+- One session holds at most 50 scheduled tasks.
+- It rarely fires on the dot. A repeating round starts late by up to half the gap between rounds, and by 30 minutes at most. `/loop 5m` is the exception: each round starts 4 minutes 45 seconds after the last.
+
+@sources loop
+
+## Your own default: loop.md
+
+`/loop` with nothing after it runs a built-in prompt: carry on unfinished work, tend the current branch's pull request, then tidy. A file called `loop.md` replaces that prompt with your own words.
+
+Claude looks in the project's `.claude/` folder first, then in `~/.claude/`. An edit takes effect on the next round. Anything past 25,000 bytes is cut off.
+
+@file .claude/loop.md markdown
+Look at the commits on master since the last round.
+For each project folder they touched that has `tests/run.mjs`, run it.
+If a suite fails, fix the cause, run it again, and add an entry to `LESSONS.md`.
+If every suite ends `0 failed` and nothing is waiting, say so in one line.
+@end
+@fine An example. It is not in your repository. In Clean this file would stay on the Mac it was written on, because `.gitignore` keeps only `.claude/skills/`.
+
+@watch
+- Checking more often than the thing changes. Every round is a turn, and every turn costs.
+- A fixed timer you forgot. Ask Claude what scheduled tasks you have, and it lists them.
+- Expecting it to outlast a closed Mac. That is part 5.
+
+@card In Clean
+After a push to `gh-pages`, the wait for the live page. After a long build, the wait for it to finish. Anything where you would otherwise keep looking back at a tab.
+@card With the Mac closed
+Nothing. A timer needs its session open. For work that has to happen while you are away, use the cloud timer.
+
+@sources loop article clean
+
+# A timer in the cloud: /schedule
+> A cloud scheduled task is a saved prompt, a repository and a schedule. Anthropic's machines run it. Your Mac can be shut.
+
+These were called routines until recently, and the article uses that name. The old name still shows in the web address and in `/routines`, a second name for `/schedule`.
+
+They are a research preview, so their limits and behaviour may change. They are available on the Max plan, among others.
+
+@type
+/schedule every Monday at 9:07am: in Labern/Clean, run every tests/run.mjs. Compare each result with what that project's CLAUDE.md and the root CLAUDE.md say about it. Open one pull request correcting any line that is out of date. If nothing is out of date, change nothing and say so
+@end
+
+Claude asks for anything it still needs, then saves the task to your account. The task also appears on the web at `claude.ai/code/routines` and in the desktop app. All three write to the same account.
+
+The time is 9:07 on purpose. A run set exactly on the hour can start several minutes late. A few minutes past the hour starts closer to its time.
+
+@sources cloud article
+
+## What a run actually is
+
+Each run is a full Claude Code session on a fresh machine. The prompt has to stand on its own, because the run knows nothing else.
+
+- It clones the repository new each time and starts from the default branch. For Clean that is `master`, checked on 7 December 2026.
+- It has none of the files on your Mac. Only what is committed.
+- It pushes to a branch whose name starts `claude/`, unless the prompt names another.
+- It starts in auto mode. If auto mode blocks three actions in a row, or twenty in all, a permission question appears in the run and waits for an answer.
+- Skills committed to `.claude/skills/` come with the clone.
+- Its network is limited by default to a list of common development sites. A request to any other site fails until you add that site in the environment's settings.
+- Every connector on your account is included unless you remove it, and a run can write through a connector as you. Remove what the task does not need.
+
+Each run is kept as a session of its own. You can open it, read what Claude did, and carry on the conversation from there.
+
+@sources cloud modes skills clean
+
+## The commands and the limits
+
+@table
+You type | What it does
+`/schedule` and a description | Creates a task. Claude asks for anything missing
+`/schedule list` | Shows your tasks
+`/schedule update` | Changes one
+`/schedule run` | Starts one now
+`/schedule tomorrow at 9am,` and a prompt | A single run at a set time
+@end
+
+@table
+Limit | Figure
+Shortest gap between scheduled runs | One hour
+Scheduled runs across your account | 100 an hour
+Usage | Runs draw on your plan the same way a session you sit in does
+@end
+
+`/schedule` is not available inside a cloud session. From there, the web page does the same job.
+
+@sources cloud
+
+## Other ways to start a run
+
+A task can also start from a GitHub event, or from a web request sent to an address of its own. Both are added on the web page. The GitHub events are pull requests, releases and issues.
+
+A plain push is not among them, and plain pushes to `master` and `gh-pages` are how Clean changes. So for Clean, the schedule is the trigger.
+
+@sources cloud clean
+
+## A second example: being told what changed
+
+You have asked to be told about new models and features as they appear. A weekly task can do the reading.
+
+@type
+/schedule every Monday at 9:12am: read the Claude Code changelog. Tell me what changed since last Monday in /goal, /loop, /schedule, auto mode and workflows, with the version number for each change
+@end
+@fine Not run here. A run's network is limited by default, so the changelog's site may need adding to the environment's allowed sites before this works.
+
+@sources cloud
+
+@watch
+- A prompt that leans on this conversation. A run starts knowing only its prompt and the repository.
+- A fix left on a `claude/` branch. The live site is `gh-pages`, and nothing is published until it reaches that branch. Auto mode judges a push to a deploy branch such as `gh-pages` on its own terms and does not simply pass it.
+- Running every hour something that changes every week.
+- A lapsed GitHub connection. Runs are skipped for up to 72 hours. After that the task turns itself off.
+
+@card In Clean
+The assertion count is the kind of thing a weekly run finds: 71 written in `CLAUDE.md`, 81 printed by the suite.
+@card From your phone
+Each run is a session you can open and read. Tasks are made and changed on the web page.
+@card With the Mac closed
+This is the one kind of loop that does not need the Mac at all.
+
+@sources cloud modes clean
+
+# Many agents from one prompt: workflows
+> A dynamic workflow is a script, written by Claude, that sends many agents out at once and gathers what they bring back. It is what you do with several terminal tabs, written down so that a machine runs it.
+
+An agent here is a separate Claude with one task and a context of its own.
+
+In an ordinary session, Claude decides turn by turn what to hand out, and every result lands in its own context. In a workflow, the script holds the plan and the results. Claude's context receives only the final answer.
+
+@type
+use a workflow to check every part of loops-read/guide.txt against the pages listed in loops-read/sources.tsv, one agent per part, and have a second agent try to refute each finding before it is reported
+@end
+
+Asking in plain words, as above, is enough. Putting the word `ultracode` in the prompt does the same.
+
+The run happens in the background and the session stays free. `/workflows` opens the progress view: each phase, each agent, and each agent's token use. In that view `p` pauses the run, `x` stops an agent or the whole run, and `s` saves the script as a command of your own.
+
+`/deep-research` followed by a question is a workflow that comes with Claude Code. It searches from several angles, checks the sources against each other, and returns one cited report.
+
+The article, written in June 2026, calls dynamic workflows a research preview. The documentation, read on 7 December 2026, lists them as available on all paid plans and carries no such label.
+
+@sources workflows article
+
+## Limits and cost
+
+@table
+Limit | Figure
+Agents running at once | 16 by default
+Agent calls in one run | 1,000
+Size Claude aims for by default | Fewer than 10 agents
+A warning is shown | Above 25 agents, or a projected 1.5 million tokens
+@end
+
+A workflow uses meaningfully more tokens than doing the same task in conversation, and they count against your plan. The documentation's advice is to run a small slice first: one folder, not the whole repository.
+
+In an interactive terminal session, a run that reaches your plan's limit waits for the reset and then continues, provided the session is set to continue at the limit.
+
+@sources workflows
+
+## The proactive loop: all of it together
+
+The article's fourth kind is not a new command. It is the others assembled.
+
+1. A schedule starts the work.
+2. A goal says when the work is finished.
+3. A skill checks it.
+4. A workflow spreads it across agents.
+5. Auto mode means nothing waits for a yes.
+
+@type
+/schedule every night at 2:07am: in Labern/Clean, find the project folders changed since the last run. /goal: do not stop until each one's tests/run.mjs ends "0 failed", or you have taken 10 turns. For each failure fix the cause, add the lesson to LESSONS.md, and open one pull request per project
+@end
+@fine Modelled on the article's own example, which writes the goal inside the scheduled prompt. Not run here.
+
+The article's advice for this kind is to give the routine rounds to smaller, faster models and keep the most capable model for the judgement calls.
+
+@sources article workflows goal cloud
+
+@watch
+- A large first run. Try one project before the repository.
+- A workflow cannot ask you a question halfway. For a sign-off between stages, run each stage as its own workflow.
+- The word `ultracode` only counts when you type it yourself. In a scheduled prompt it is ordinary text.
+
+@card In Clean
+One agent for each project folder that has a `tests/run.mjs`, all at once, reporting only the failures.
+@card From your phone
+`ultracode` typed in a Remote Control client counts as typed by you. A run started that way does not wait at a usage limit. The agents that reach it fail.
+@card With the Mac closed
+A workflow inside a cloud run keeps its results with the session, so completed agents are not repeated if the workflow is relaunched.
+
+@sources workflows
+
+# Keeping the work good
+> A loop repeats whatever it is given, mistakes included. The article lists five habits that keep the output good. Clean already has most of them.
+
+@table
+The article's habit | What Clean has
+Keep the code tidy, because Claude follows the patterns it finds | A `CLAUDE.md` in most projects, saying how that project is built
+Give Claude a way to check its own work | `tests/run.mjs` in restore, gt7, Raven and pica
+Keep the documentation within reach | The root `CLAUDE.md` names each project's own notes and says when to read them
+Have a second agent review the work | `/code-review`, a skill that comes with Claude Code
+When something fails, fix the system and not only the one case | `LESSONS.md`
+@end
+
+The fifth is the one you wrote down yourself. The root `CLAUDE.md` records your words of 30 November 2026: "Any error we come up against, ever, or any bug, make a note of it ... so that we don't need to do it again."
+
+`LESSONS.md` is that rule kept. Each entry says what was seen, why it happened, the fix, and the rule that prevents it everywhere. A loop that reads it first does not repeat them.
+
+@sources article clean
+
+## The one who checks is not the one who did the work
+
+Three of the tools in this guide rest on the same idea.
+
+- A goal is judged by a fresh model, not by the model working toward it.
+- `/code-review` puts a second agent on the change.
+- A workflow can have agents review each other's findings before anything is reported.
+
+The guide you are reading was made the same way. A model wrote the text. A script ran the commands, refused any section without a named source, and made the pages.
+
+@sources goal article workflows
+
+# What it costs
+> Every round of every loop is a turn, and every turn draws on your plan. A loop you forget keeps drawing.
+
+- A cloud run draws on your plan the same way a session you sit in does.
+- A goal's judge is billed on top of the turns it judges.
+- A workflow uses meaningfully more than the same task done in conversation.
+
+@sources cloud goal workflows
+
+## The article's levers
+
+@table
+Lever | In practice
+Use the smallest loop that does the job | One check on one project does not need agents
+Say exactly when to stop | `or stop after 15 turns`
+Try a small slice first | One project before the repository
+Let a script do what a script can do | The suites, the build, the PDF: none of them need a model to run
+Match the pace to the thing watched | Clean changes when you push, not every hour
+Choose the model and the effort | Routine rounds on a smaller model
+@end
+
+@sources article
+
+## Where to look
+
+@table
+You type | What it shows
+`/usage` | Usage split by skills, agents and connected tools
+`/goal` | The turns and tokens spent on the current goal
+`/workflows` | Each agent's tokens, with a key to stop any of them
+@end
+
+Your menu bar gauge will show a cloud run. Its Insights window will not.
+
+By its description in the root `CLAUDE.md`, the gauge reads its true figure from your usage page, and a cloud run draws on that. The Insights window is built from the transcripts on the Mac, and a cloud run writes none there.
+
+@sources article cloud clean
+
+# Which loop, when
+> The article ends on three questions. Yours has a fourth.
+
+1. Can you write the check as a command with a result? Then make it a skill, and stay turn by turn while you are still deciding.
+2. Do you know what finished looks like, as a line Claude can print? Then `/goal`.
+3. Does the work arrive on a clock, or wait on something outside the session? Then a timer.
+4. Will the Mac be open? If it will, `/loop`. If it will not, `/schedule`.
+
+@table
+The situation | Reach for
+Trying an idea in one project, deciding as you go | Turn by turn, with a verify skill
+A suite is failing and you know the line that means fixed | `/goal`
+You have just pushed and are waiting for the live page | `/loop` with no interval
+Notes drifting from the code, week by week | `/schedule`, weekly
+The same check across every project at once | A workflow
+@end
+
+The article's closing advice is to run the loop, watch where it stalls or goes further than you meant, and adjust.
+
+@sources article

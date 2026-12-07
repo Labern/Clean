@@ -1,0 +1,10 @@
+article	Delba de Oliveira and Michael Segner, "Loop engineering: Getting started with loops", Anthropic, 30 June 2026	https://claude.com/resources/articles/getting-started-with-loops
+goal	Claude Code documentation, "Keep Claude working toward a goal"	https://code.claude.com/docs/en/goal
+loop	Claude Code documentation, "Run prompts on a schedule"	https://code.claude.com/docs/en/scheduled-tasks
+cloud	Claude Code documentation, "Automate work with scheduled tasks"	https://code.claude.com/docs/en/routines
+workflows	Claude Code documentation, "Orchestrate subagents at scale with dynamic workflows"	https://code.claude.com/docs/en/workflows
+modes	Claude Code documentation, "Choose a permission mode"	https://code.claude.com/docs/en/permission-modes
+auto	Claude Code documentation, the page on auto mode	https://code.claude.com/docs/en/auto-mode
+skills	Claude Code documentation, the page on skills	https://code.claude.com/docs/en/skills
+pages	GitHub documentation, "Creating a GitHub Pages site"	https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-github-pages-site
+clean	Labern/Clean: CLAUDE.md, LESSONS.md and the test suites, as they stood on 7 December 2026	https://github.com/Labern/Clean

@@ -1,5 +1,13 @@
-# Local Claude Code state (worktrees, local settings)
-.claude/
+# Local Claude Code state (worktrees, local settings). Skills are kept: they travel with the repository.
+.claude/*
+!.claude/skills/
+
+# make-pdf working files
+**/out/work/
+loops-read/out/
+.claude/skills/make-pdf/example/out/
+.claude/skills/make-pdf/example/code/
+__pycache__/
 
 # Nested git repositories with their own remotes — not tracked here
 # ClaudeUsageMonitor → github.com/Labern/usage
