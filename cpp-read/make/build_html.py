@@ -13,6 +13,32 @@ KIND = {"c": ("k-c", "constructor"), "o": ("k-o", "operator function"), "d": ("k
 
 LINK_FILES = False
 
+THEMES = {
+ "reading": "declaration definition statement expression line kinds assignment creation prototype",
+ "values": "int integer whole number double float fraction bool char type const constexpr auto enum cast alias using size signed unsigned",
+ "init": "initialisation initialization initialise initialize braces brackets equals starting value default list narrowing explicit vexing parse zero",
+ "names": "namespace scope using static std lookup colons qualified",
+ "references": "reference pointer nullptr null address star ampersand const arrow lvalue rvalue dangling",
+ "memory": "stack heap new delete memory leak free store allocation array lifetime pool",
+ "classes": "class struct member constructor private public this static method invariant",
+ "special": "special member function copy move constructor assignment destructor rule of three five zero default delete operator= vector bowl",
+ "operators": "operator overloading plus equals compare spaceship stream conversion literal",
+ "ownership": "ownership raii resource acquisition initialisation unique_ptr shared_ptr weak_ptr smart pointer move make_unique",
+ "inheritance": "inheritance virtual override base derived polymorphism abstract interface vtable dynamic_cast final slicing",
+ "functions": "lambda function pointer callback std::function capture closure",
+ "templates": "template generic typename concept variadic specialisation constexpr instantiation",
+ "containers": "vector array string map unordered_map set container iterator span optional pair tuple deque",
+ "algorithms": "sort find count accumulate algorithm range view transform erase remove",
+ "text": "stream cout cin file format string print getline input output parse",
+ "errors": "error exception throw try catch optional expected assert noexcept status",
+ "building": "header include compile compiler link linker preprocessor macro define inline extern cmake build module",
+ "machine": "byte bit sizeof alignment padding union cast undefined behaviour layout endian",
+ "threads": "thread mutex atomic lock async concurrency race condition",
+ "dialects": "old c style legacy typedef NULL malloc printf unreal UCLASS standard version",
+ "realcode": "reading real code method steps signature",
+ "libraries": "unreal sdl imgui qt library gui interface window actor",
+}
+
 def see_html(s):
     return "<br>".join(html.escape(l).replace("  ", "&nbsp; ") for l in s.split("\n"))
 
@@ -45,7 +71,7 @@ def part_html(p, mode="s"):
         use = f'<pre class="use">{code}</pre>' if code else ""
         cls = "use-alt" if (code and not f) else ""
         ents.append(f'<div class="ent {kc} {cls}"{data}><div class="see"><code>{see_html(row[0])}</code>{pill}</div><p>{md(row[1])}</p>{use}</div>')
-    o.append(f'<section class="part" id="{mode}-{k}"><header><div class="kick">Part {p["n"]:02d}</div><h2>{html.escape(p["title"])}</h2><p class="gist">{md(p["gist"])}</p></header>')
+    o.append(f'<section class="part" id="{mode}-{k}" data-keys="{THEMES.get(k, "")}"><header><div class="kick">Part {p["n"]:02d}</div><h2>{html.escape(p["title"])}</h2><p class="gist">{md(p["gist"])}</p></header>')
     if mode == "m":
         o.append('<div class="explain">' + "".join(f"<p>{md(t)}</p>" for t in M.EXPLAIN[k]) + '</div>')
         if k in M.DIAG:
@@ -96,7 +122,7 @@ def build(medium_html=None, long_html=None, out_name="index.html", pdfs=()):
 <style>{scaled(CSS)}{PHONE}{PYG}</style></head><body>
 <nav class="top"><div class="logo">{LOGO}</div><div class="tabs" role="tablist">
 <button data-tab="short" class="on">Short</button><button data-tab="medium">Medium</button><button data-tab="long">Long</button></div>
-{('<a class="pdf" id="pdflink" data-have="' + ",".join(pdfs) + '" href="#">PDF</a>') if pdfs else ""}<details class="jump"><summary>Parts</summary><div class="jumplist">{toc}</div></details></nav>
+{('<a class="pdf" id="pdflink" data-have="' + ",".join(pdfs) + '" href="#">PDF</a>') if pdfs else ""}<details class="jump"><summary>Search</summary><div class="jumpbox"><input id="q" type="search" placeholder="templates, int, class, enum" autocomplete="off" spellcheck="false" aria-label="Search by subject"><div class="jumplist" id="results">{toc}</div></div></details></nav>
 <main>
 <div class="tab on" id="tab-short">
 <section class="cover"><div class="kick">Training guide · written for Londaro</div><h1>C++<span class="thin">, read.</span></h1>
@@ -122,7 +148,7 @@ def scaled(css):
     import re
     return re.sub(r"(\d*\.?\d+)px", lambda m: f"{float(m.group(1)) * SCALE:g}px", css)
 
-PHONE = "@media (max-width:600px){body{zoom:.75}}" + 'svg text{font-family:"JetBrains Mono",monospace}svg .dn{font-size:10px;fill:#f4f2ee;font-weight:700}svg .df{font-size:10px;fill:#b4b4c2}svg .dv{font-size:10px;fill:#f4f2ee}svg .dh{font-size:11px;font-weight:700}svg .dl{font-size:8px;fill:#9a9aa8;letter-spacing:1.3px;font-family:Inter,sans-serif;font-weight:700}svg .dnote{font-size:9px;fill:#b4b4c2;font-family:Inter,sans-serif}'
+PHONE = 'svg text{font-family:"JetBrains Mono",monospace}svg .dn{font-size:10px;fill:#f4f2ee;font-weight:700}svg .df{font-size:10px;fill:#b4b4c2}svg .dv{font-size:10px;fill:#f4f2ee}svg .dh{font-size:11px;font-weight:700}svg .dl{font-size:8px;fill:#9a9aa8;letter-spacing:1.3px;font-family:Inter,sans-serif;font-weight:700}svg .dnote{font-size:9px;fill:#b4b4c2;font-family:Inter,sans-serif}'
 
 CSS = """
 :root{--bg:#000;--ink:#f4f2ee;--dim:#9a9aa8;--line:#22222c;--panel:#0b0b11;--green:#86f7a0;--purple:#a78bfa;--red:#ff3d2e}
@@ -140,7 +166,9 @@ nav .logo{width:150px;flex:none}nav .logo svg{width:100%;height:auto;display:blo
 .jump{position:relative}.jump summary{list-style:none;cursor:pointer;font-size:13px;font-weight:650;color:var(--dim);padding:6px 12px;border:1px solid var(--line);border-radius:999px}
 .jump summary::-webkit-details-marker{display:none}
 a.pdf{font-size:13px;font-weight:650;color:var(--dim);padding:6px 12px;border:1px solid var(--line);border-radius:999px;text-decoration:none}a.pdf:hover{color:#fff}.fname a{color:inherit}
-.jumplist{position:absolute;right:0;top:42px;width:min(340px,86vw);max-height:70vh;overflow:auto;background:#0b0b11;border:1px solid var(--line);border-radius:14px;padding:8px;box-shadow:0 20px 60px rgba(0,0,0,.8)}
+.jumpbox{position:absolute;right:0;top:42px;width:min(400px,92vw);background:#0b0b11;border:1px solid var(--line);border-radius:14px;padding:8px;box-shadow:0 20px 60px rgba(0,0,0,.8)}
+.jumpbox input{width:100%;font:inherit;font-size:15px;color:#fff;background:#000;border:1px solid #3a3a46;border-radius:9px;padding:9px 12px;margin-bottom:6px;outline:none}.jumpbox input:focus{border-color:#fff}
+.jumplist{max-height:62vh;overflow:auto}.jumplist a.hit{display:block}.jumplist a.hit small{display:block;font-size:11px;color:var(--dim);letter-spacing:.04em}.jumplist a.hit code{font-size:12px;background:none;padding:0;color:#cfcfe0}.jumplist .none{padding:10px;color:var(--dim);font-size:14px}
 .jumplist a{display:flex;gap:12px;padding:8px 10px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:14px}.jumplist a:hover{background:#17171f}
 .jumplist span{font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--green)}
 main{max-width:1320px;margin:0 auto;padding:0 clamp(14px,4vw,40px) 80px}
@@ -197,7 +225,7 @@ pre.plain{font-size:13.5px;line-height:1.55;background:var(--panel);border:1px s
 ul.srcs{list-style:none;padding:0}ul.srcs li{border-top:1px solid var(--line);padding:12px 0}ul.srcs a{font-family:"JetBrains Mono",monospace;font-size:12.5px;color:#9a8cff;word-break:break-all}
 .fine{font-size:13.5px;color:#8a8a9a;max-width:60em}
 footer{border-top:1px solid var(--line);padding:26px clamp(14px,4vw,40px) 40px;color:#6d6d7c;font-size:12px;text-align:center}
-@media (max-width:900px){.explain{columns:1}.reading div{grid-template-columns:1fr;gap:4px}.split{grid-template-columns:1fr}aside.code{display:none}pre.use{display:block}nav.top{gap:8px;padding:8px 10px}nav .logo{width:84px}.tabs button{padding:5px 9px;font-size:12px}.jump summary{padding:5px 9px;font-size:12px}}
+@media (max-width:900px){.explain{columns:1}.reading div{grid-template-columns:1fr;gap:4px}.split{grid-template-columns:1fr}aside.code{display:none}pre.use{display:block}nav.top{gap:6px;padding:8px 10px;flex-wrap:wrap}.jumpbox{position:fixed;left:8px;right:8px;top:92px;width:auto}nav .logo{width:84px}.tabs{margin-left:0}html{scroll-padding-top:110px}.tabs button{padding:5px 9px;font-size:12px}.jump summary{padding:5px 9px;font-size:12px}}
 """
 
 JS = r"""
@@ -214,14 +242,60 @@ JS = r"""
   var saved=null;try{saved=localStorage.getItem('cppread-tab')}catch(e){}
   var h=(location.hash||'').slice(1);
   if(h==='short'||h==='medium'||h==='long'){show(h)}else if(saved&&!h){show(saved)}else{show('short')}
-  document.querySelectorAll('[data-jump]').forEach(function(a){a.addEventListener('click',function(ev){
-    var on=document.querySelector('.tab.on'); var pre=on?on.id.charAt(4):'s';
-    var target=document.getElementById(pre+'-'+a.dataset.jump)||document.getElementById('s-'+a.dataset.jump); if(!target) return;
-    ev.preventDefault();
+  function go(target, ent){
     var tab=target.closest('.tab'); if(tab) show(tab.id.replace('tab-',''));
-    var d=a.closest('details'); if(d) d.open=false;
-    target.scrollIntoView();
-  })});
+    var d=document.querySelector('details.jump'); if(d) d.open=false;
+    target.scrollIntoView({behavior:'instant',block:ent?'center':'start'});
+    if(ent&&target.dataset.file) activate(target);
+  }
+  function bindJumps(){
+    document.querySelectorAll('[data-jump]').forEach(function(a){a.onclick=function(ev){
+      var on=document.querySelector('.tab.on'); var pre=on?on.id.charAt(4):'s';
+      var target=document.getElementById(pre+'-'+a.dataset.jump)||document.getElementById('s-'+a.dataset.jump); if(!target) return;
+      ev.preventDefault(); go(target,false);
+    }});
+  }
+  bindJumps();
+  var q=document.getElementById('q'), res=document.getElementById('results'), partsHTML=res?res.innerHTML:'', hits=[];
+  function norm(t){return (t||'').toLowerCase().replace(/\s+/g,' ')}
+  function stem(w){return (w.length>3&&w.slice(-1)==='s')?w.slice(0,-1):w}
+  function has(text,w){var i=text.indexOf(w); while(i>=0){ if(i===0||!/[a-z0-9_]/.test(text.charAt(i-1))) return true; i=text.indexOf(w,i+1);} return false}
+  function index(){
+    var tab=document.querySelector('.tab.on'); if(tab._idx) return tab._idx; var items=[];
+    tab.querySelectorAll('section.part').forEach(function(sec){
+      var h=sec.querySelector('h2'); if(!h) return; var title=h.textContent;
+      items.push({el:sec,ent:false,kind:'Part',label:title,see:'',strong:norm(title+' '+(sec.dataset.keys||'')),text:'',w:6});
+      sec.querySelectorAll('h3').forEach(function(h3){items.push({el:h3,ent:false,kind:title,label:h3.textContent,see:'',strong:norm(h3.textContent),text:'',w:4})});
+      sec.querySelectorAll('.ent').forEach(function(e){
+        var c=e.querySelector('.see code'), p=e.querySelector('p'), b=p&&p.querySelector('b');
+        var see=c?c.innerText.split('\n')[0]:'';
+        var label=b?b.textContent.replace(/[.:]$/,''):(p?p.textContent.slice(0,70):see);
+        items.push({el:e,ent:true,kind:title,label:label,see:see,strong:norm((c?c.innerText:'')+' '+(b?b.textContent:'')),text:norm(p?p.textContent:''),w:3});
+      });
+    });
+    tab._idx=items; return items;
+  }
+  function esc(t){return t.replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+  function search(){
+    var words=norm(q.value).split(' ').filter(Boolean).map(stem);
+    if(!words.length){res.innerHTML=partsHTML; bindJumps(); hits=[]; return}
+    var out=[];
+    index().forEach(function(it){
+      var score=0;
+      for(var i=0;i<words.length;i++){ if(has(it.strong,words[i])) score+=it.w; else if(has(it.text,words[i])) score+=1; else {score=-1;break} }
+      if(score>0) out.push([score,it]);
+    });
+    out.sort(function(a,b){return b[0]-a[0]}); out=out.slice(0,40); hits=out.map(function(x){return x[1]});
+    if(!out.length){res.innerHTML='<div class="none">Nothing found in this tab.</div>'; return}
+    res.innerHTML=hits.map(function(it,n){return '<a class="hit" href="#" data-hit="'+n+'"><small>'+esc(it.kind)+'</small>'+esc(it.label)+(it.see?' <code>'+esc(it.see)+'</code>':'')+'</a>'}).join('');
+    res.querySelectorAll('[data-hit]').forEach(function(a){a.onclick=function(ev){ev.preventDefault(); var it=hits[+a.dataset.hit]; go(it.el,it.ent)}});
+  }
+  if(q){
+    q.addEventListener('input',search);
+    q.addEventListener('keydown',function(ev){ if(ev.key==='Enter'&&hits.length){ev.preventDefault(); go(hits[0].el,hits[0].ent)} });
+    document.querySelector('details.jump').addEventListener('toggle',function(){ if(this.open){q.focus(); q.select()} });
+    document.addEventListener('keydown',function(ev){ if(ev.key==='/'&&document.activeElement!==q){ev.preventDefault(); document.querySelector('details.jump').open=true} });
+  }
 
   function activate(ent){
     var part=ent.closest('section'); if(!part) return;
