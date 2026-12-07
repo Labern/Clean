@@ -1,0 +1,14 @@
+Joint Strike Fighter Air Vehicle C++ Coding Standards: AV Rules 78, 79, 81, 97, 142, 174, 182, 209, 213 and 215 are also quoted or paraphrased from it.	https://stroustrup.com/JSF-AV-rules.pdf
+C++ Core Guidelines, edited by Bjarne Stroustrup and Herb Sutter. Rules C.20, C.21 and C.46.	https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines
+Herb Sutter, trip report: March 2026 ISO C++ standards meeting, London Croydon. C++26 technical work completed.	https://herbsutter.com/2026/03/
+Herb Sutter, trip reports: June 2026 (Brno) and November 2026 (Búzios) meetings. Uninitialised locals, the hardened library, and the second completion of C++26.	https://herbsutter.com/category/c/
+The Register, 31 March 2026: C++26 approved. The hardened standard library at Google.	https://theregister.com/2026/03/31/cplusplus26_approved/
+Epic Games: Unreal Engine 5.8 is now available, 23 June 2026.	https://www.unrealengine.com/news/unreal-engine-5-8-is-now-available
+Epic Games documentation: Objects in Unreal Engine.	https://dev.epicgames.com/documentation/unreal-engine/objects-in-unreal-engine
+Epic Games documentation: Object Pointers in Unreal Engine.	https://dev.epicgames.com/documentation/unreal-engine/object-pointers-in-unreal-engine
+Epic Games documentation: Configure Character Movement with C++ in Unreal Engine.	https://dev.epicgames.com/documentation/unreal-engine/coder-03-configure-character-movement-with-cplusplus-in-unreal-engine
+SDL, the Simple DirectMedia Layer: source and headers, version 3.5 development branch, read on 7 December 2026.	https://github.com/libsdl-org/SDL
+Dear ImGui: source, version 1.93, read and built on 7 December 2026.	https://github.com/ocornut/imgui
+Qt 6 documentation: Signals and Slots.	https://doc.qt.io/qt-6/signalsandslots.html
+Qt 6 documentation: QObject.	https://doc.qt.io/qt-6/qobject.html
+Qt Group: Qt in automotive, with the makers it names.	https://www.qt.io/qt-automotive-suite/

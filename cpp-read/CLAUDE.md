@@ -5,7 +5,10 @@ one web page with a tab for each. Live at https://labern.github.io/Clean/cpp-rea
 
 - `index.html` — the web page. Tabs Short / Medium / Long. As you scroll, the note being read lights up its lines
   in the program beside it. Type is set at 150% of the first version (his instruction, 7 Dec 2026).
-- `cpp-read-short.pdf`, `cpp-read-medium.pdf` — the PDFs. Landscape pages so the layout holds at 150% type.
+- `cpp-read-short.pdf`, `cpp-read-medium.pdf` — landscape pages so the layout holds at 150% type. Kept as they are.
+- `cpp-read-long.pdf` — the long guide, 226 pages, A4 portrait, in the OrderBook look (DM Sans, white on black, a white
+  rule under headings, colour only in code). 23 parts; part 23 is libraries: Unreal, SDL, Dear ImGui, Qt.
+- Search: the button at the top right of the page finds parts and notes by subject in the tab that is open.
 - `code/` — every example program, clean, as compiled and run.
 - `make/` — the generators. `src/*.cpp` are the tested programs; a line ending `//#tag` marks lines a note refers to.
   `card_*.py` hold the rows of each part, `explain.py` the English that comes before each program, `deep/*.txt` the
@@ -24,5 +27,10 @@ one web page with a tab for each. Live at https://labern.github.io/Clean/cpp-rea
   elements he did not ask for (the purple and other colours). Kept as they are. The long guide follows the
   OrderBook style.
 
+## Building
+`python3 build_short.py`, `build_medium.py`, `build_long.py` (add `check` to only compile and run the programs, or
+`only=key` for one part), then `build_html.py` for the page (`out/index.html` for the artifact, `out/github.html` for
+GitHub, which adds the PDF and file links). `make/STATE.md` records where the work stands.
+
 ## Deploy
-Source on `master`; copy `index.html`, the PDFs and `code/` onto `gh-pages` under `cpp-read/`.
+Source on `master`; copy `index.html`, the three PDFs and `code/` onto `gh-pages` under `cpp-read/`.

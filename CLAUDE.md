@@ -23,6 +23,7 @@ C++, read (the C++ reading guide):
 - The page: https://labern.github.io/Clean/cpp-read/
 - Short PDF: https://labern.github.io/Clean/cpp-read/cpp-read-short.pdf
 - Medium PDF: https://labern.github.io/Clean/cpp-read/cpp-read-medium.pdf
+- Long PDF: https://labern.github.io/Clean/cpp-read/cpp-read-long.pdf
 - Code: https://github.com/Labern/Clean/tree/master/cpp-read
 Add any new page to this list the moment it ships.
 

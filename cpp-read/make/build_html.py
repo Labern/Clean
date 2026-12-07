@@ -39,15 +39,84 @@ THEMES = {
  "libraries": "unreal sdl imgui qt library gui interface window actor",
 }
 
+KINDWORD = {"c": "Constructor.", "o": "Operator function.", "d": "Destructor."}
+CARDNAME = {"tesla": "In a Tesla", "plane": "In a plane", "engine": "In a game engine", "you": "Where you would use it", "giants": "Why the giants use it"}
+DEEP = {}
+
+def deep_web(secs):
+    """The deeper sections of the long guide, as web markup. Notes drive the code panel beside them."""
+    import build_long as L
+    o = []
+    for sec in secs:
+        o.append(f'<h3 class="deep">{md(sec["title"])}</h3>')
+        blocks = sec["blocks"]; n = 0
+        while n < len(blocks):
+            b = blocks[n]
+            if b[0] == "p":
+                o.append(f'<p class="prose">{md(b[1])}</p>'); n += 1
+            elif b[0] == "prog":
+                fname = f"long/{b[1]}.cpp"
+                shown = L.shown_name(b); plain = "text" in b[2]
+                notes = []
+                m = n + 1
+                while m < len(blocks) and blocks[m][0] == "note":
+                    _, tags, kind, text = blocks[m]
+                    code, idx = L.note_bits(fname, tags)
+                    lead = L.kind_lead(kind, text)
+                    notes.append(f'<div class="ent" data-file="{fname}" data-lines="{",".join(map(str, idx))}"><p>{lead}{md(text)}</p><pre class="use">{code}</pre></div>')
+                    m += 1
+                if notes:
+                    o.append('<div class="split"><div class="ents">' + "".join(notes) + '</div><aside class="code">' + panel(fname, "", shown, plain) + '</aside></div>')
+                else:
+                    o.append(panel(fname, "", shown, plain, solo=True))
+                o.append(L.prog_note(b[2]))
+                out = L.out_of(b[1])
+                if out:
+                    o.append(f'<h4 class="outh">What it printed</h4><pre class="term">{html.escape(out)}</pre>')
+                n = m
+            elif b[0] == "note":
+                n += 1
+            elif b[0] == "report":
+                o.append(f'<h4 class="outh">{html.escape(b[1])}</h4><pre class="term">{html.escape(b[2])}</pre>'); n += 1
+            elif b[0] == "watch":
+                o.append('<div class="watch"><h4>Watch for</h4><ul>' + "".join(f"<li>{md(t)}</li>" for t in b[1]) + '</ul></div>'); n += 1
+            elif b[0] == "card":
+                grp = []
+                while n < len(blocks) and blocks[n][0] == "card":
+                    grp.append(f'<div class="dom"><h4>{CARDNAME[blocks[n][1]]}</h4><p>{md(blocks[n][2])}</p></div>'); n += 1
+                o.append(f'<div class="cards {"three" if len(grp) == 3 else "two"}">' + "".join(grp) + '</div>')
+    return "".join(o)
+
+def long_tab():
+    import build_long as L
+    global DEEP
+    DEEP = L.parse()
+    L.make_programs(DEEP)
+    nprog, nlines = L.counts(DEEP)
+    with L.plain_diagrams():
+        body = "".join(part_html(p, "l") for p in PARTS)
+    lib = ""
+    if "libraries" in DEEP:
+        lib = (f'<section class="part" id="l-libraries" data-keys="{THEMES["libraries"]}"><header><h2 data-n="23">{html.escape(L.LIB["title"])}</h2></header>'
+               + deep_web(DEEP["libraries"]) + '</section>')
+    srcs = "".join(f'<li>{html.escape(t)}<br><a href="{u}">{html.escape(u)}</a></li>' for t, u in L.all_sources())
+    head = ('<section class="cover small"><h2 class="big" data-n="00">The long one</h2>'
+            f'<p class="sub">The whole language at full depth. {len(PARTS) + (1 if lib else 0)} parts, {nprog} programs, every one compiled and run, {nlines:,} lines of code. '
+            'Each part: the idea in English, a real program and what it printed, every line taken apart, then the subtleties one at a time. Libraries come last.</p></section>')
+    tail = ('<section class="part"><header><h2 data-n="→">Sources</h2></header><ul class="srcs">' + srcs + '</ul>'
+            '<p class="fine">Programs were compiled with clang++ 18 and g++ 13 as C++20, and as C++23 where the build line says so. Every output shown is what the program printed on the test machine. Addresses will be different on yours.</p></section>')
+    return head + body + lib + tail
+
 def see_html(s):
     return "<br>".join(html.escape(l).replace("  ", "&nbsp; ") for l in s.split("\n"))
 
-def panel(fname, pid):
+def panel(fname, pid, shown=None, plain=False, solo=False):
     lines, _ = load(fname)
-    hls = hl_lines("\n".join(lines))
+    hls = [html.escape(l) for l in lines] if plain else hl_lines("\n".join(lines))
     body = "".join(f'<span class="ln" data-n="{i}"><i>{i+1}</i>{h or " "}</span>' for i, h in enumerate(hls))
-    label = f'<a href="code/{fname}">code/{fname}</a>' if LINK_FILES else f'code/{fname}'
-    return f'<div class="file" data-file="{fname}"><div class="fname">{label}</div><pre>{body}</pre></div>'
+    text = shown or f'code/{fname}'
+    label = f'<a href="code/{fname}">{text}</a>' if LINK_FILES else text
+    return f'<div class="file{" on solo" if solo else ""}" data-file="{fname}"><div class="fname">{label}</div><pre>{body}</pre></div>'
 
 def part_html(p, mode="s"):
     files, o = [], []
@@ -70,9 +139,13 @@ def part_html(p, mode="s"):
         data = f' data-file="{f}" data-lines="{",".join(map(str, idx))}"' if f else ""
         use = f'<pre class="use">{code}</pre>' if code else ""
         cls = "use-alt" if (code and not f) else ""
-        ents.append(f'<div class="ent {kc} {cls}"{data}><div class="see"><code>{see_html(row[0])}</code>{pill}</div><p>{md(row[1])}</p>{use}</div>')
-    o.append(f'<section class="part" id="{mode}-{k}" data-keys="{THEMES.get(k, "")}"><header><div class="kick">Part {p["n"]:02d}</div><h2>{html.escape(p["title"])}</h2><p class="gist">{md(p["gist"])}</p></header>')
-    if mode == "m":
+        lead = ""
+        if mode == "l":
+            import build_long as L
+            lead = L.kind_lead(kind, row[1])
+        ents.append(f'<div class="ent {kc} {cls}"{data}><div class="see"><code>{see_html(row[0])}</code>{pill}</div><p>{lead}{md(row[1])}</p>{use}</div>')
+    o.append(f'<section class="part" id="{mode}-{k}" data-keys="{THEMES.get(k, "")}"><header><div class="kick">Part {p["n"]:02d}</div><h2 data-n="{p["n"]:02d}">{html.escape(p["title"])}</h2><p class="gist">{md(p["gist"])}</p></header>')
+    if mode in ("m", "l"):
         o.append('<div class="explain">' + "".join(f"<p>{md(t)}</p>" for t in M.EXPLAIN[k]) + '</div>')
         if k in M.DIAG:
             o.append(M.DIAG[k]())
@@ -82,14 +155,17 @@ def part_html(p, mode="s"):
         o.append('<div class="split"><div class="ents">' + "".join(ents) + '</div><aside class="code">' + "".join(panel(f, p["key"]) for f in files) + '</aside></div>')
     else:
         o.append('<div class="ents solo">' + "".join(ents) + '</div>')
-    if mode == "m" and not p.get("method"):
+    if mode in ("m", "l") and not p.get("method"):
         out = M.output_of(p["file"])
         if out:
             o.append(f'<h4 class="outh">What it printed</h4><pre class="term">{html.escape(out)}</pre>')
-    if mode == "m" and p.get("method"):
+    if mode in ("m", "l") and p.get("method"):
         for title, code, steps in M.READINGS:
             o.append(f'<h3>{html.escape(title)}</h3><pre class="plain">{hl(code)}</pre><div class="reading">' + "".join(f'<div><span>{md(a)}</span><p>{md(b)}</p></div>' for a, b in steps) + '</div>')
     o.append('<div class="watch"><h4>Watch for</h4><ul>' + "".join(f"<li>{md(t)}</li>" for t in p["traps"]) + '</ul></div>')
+    if mode == "l":
+        o.append(deep_web(DEEP.get(k, [])))
+        o.append('<h3 class="deep">Where it is used</h3>')
     o.append('<div class="cards three">'
              f'<div class="dom"><h4>In a Tesla</h4><p>{md(p["tesla"])}</p></div>'
              f'<div class="dom"><h4>In a plane</h4><p>{md(p["plane"])}</p></div>'
@@ -119,7 +195,7 @@ def build(medium_html=None, long_html=None, out_name="index.html", pdfs=()):
 <title>C++, read</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;650;750;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-<style>{scaled(CSS)}{PHONE}{PYG}</style></head><body>
+<style>{scaled(CSS)}{PHONE}{PYG}{long_look() if long_html else ""}</style></head><body>
 <nav class="top"><div class="logo">{LOGO}</div><div class="tabs" role="tablist">
 <button data-tab="short" class="on">Short</button><button data-tab="medium">Medium</button><button data-tab="long">Long</button></div>
 {('<a class="pdf" id="pdflink" data-have="' + ",".join(pdfs) + '" href="#">PDF</a>') if pdfs else ""}<details class="jump"><summary>Search</summary><div class="jumpbox"><input id="q" type="search" placeholder="templates, int, class, enum" autocomplete="off" spellcheck="false" aria-label="Search by subject"><div class="jumplist" id="results">{toc}</div></div></details></nav>
@@ -149,6 +225,46 @@ def scaled(css):
     return re.sub(r"(\d*\.?\d+)px", lambda m: f"{float(m.group(1)) * SCALE:g}px", css)
 
 PHONE = 'svg text{font-family:"JetBrains Mono",monospace}svg .dn{font-size:10px;fill:#f4f2ee;font-weight:700}svg .df{font-size:10px;fill:#b4b4c2}svg .dv{font-size:10px;fill:#f4f2ee}svg .dh{font-size:11px;font-weight:700}svg .dl{font-size:8px;fill:#9a9aa8;letter-spacing:1.3px;font-family:Inter,sans-serif;font-weight:700}svg .dnote{font-size:9px;fill:#b4b4c2;font-family:Inter,sans-serif}'
+
+LOOK_LONG = """
+#tab-long{font-family:"DM Sans",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;color:#D0D1D2}
+#tab-long b{font-weight:600}#tab-long i{color:inherit}
+#tab-long code,#tab-long pre,#tab-long .fname{font-family:Menlo,Monaco,"SF Mono","DejaVu Sans Mono",monospace;font-variant-ligatures:none}
+#tab-long code{background:#161B22;box-shadow:inset 0 0 0 1px #30363D;color:#E6EDF3}
+#tab-long pre code,#tab-long .see code{background:none;box-shadow:none}
+#tab-long section.part,#tab-long section.cover{background:none;border-top:0}
+#tab-long section.part{padding-top:88px;margin-top:0}
+#tab-long .kick{display:none}
+#tab-long h2{font-weight:500;letter-spacing:-.02em;padding-bottom:14px;border-bottom:1px solid #fff;display:flex;align-items:baseline;gap:16px;margin-bottom:.7em}
+#tab-long h2::before{content:attr(data-n);font:500 13px Menlo,Monaco,monospace;color:#8E8E8E;letter-spacing:.04em}
+#tab-long h3{font-weight:500;letter-spacing:-.01em}
+#tab-long h3.deep{margin-top:2.8em;padding-top:1.3em;border-top:1px solid #2A2A2A}
+#tab-long h4{color:#8E8E8E;font-weight:600;letter-spacing:.07em}
+#tab-long .gist,#tab-long .sub{color:#D0D1D2}
+#tab-long .explain{columns:1;max-width:1080px}#tab-long .explain p,#tab-long p.prose{color:#D0D1D2;max-width:74ch;font-size:16px;line-height:1.62;margin:0 0 .85em}
+#tab-long .ent{background:none;border:1px solid #2A2A2A;border-radius:14px;box-shadow:none}
+#tab-long .ent.on{background:none;border-color:#fff;box-shadow:none}
+#tab-long .ent p{color:#D0D1D2}
+#tab-long .pill{display:none}
+#tab-long .file{background:#0D1117;border-color:#30363D;box-shadow:none;border-radius:10px}
+#tab-long .file.solo{max-width:1080px;margin:10px 0 14px}#tab-long .file.solo pre{max-height:none}
+#tab-long .fname{background:#0D1117;border-bottom-color:#30363D;color:#8E8E8E}
+#tab-long .ln i{color:#6E7681}
+#tab-long .ln.hit{background:rgba(255,255,255,.1);border-left-color:#fff}
+#tab-long pre.use,#tab-long pre.plain{background:#0D1117;border-color:#30363D;color:#E6EDF3}
+#tab-long pre.term{background:#0D1117;border:1px solid #30363D;color:#E6EDF3;border-radius:8px}
+#tab-long .watch{background:none;border-left:0;padding:0;border-radius:0;max-width:74ch}#tab-long .watch h4{color:#8E8E8E}#tab-long .watch li{color:#D0D1D2}
+#tab-long .dom,#tab-long .dom.you{background:none;border:1px solid #2A2A2A}#tab-long .dom::before{display:none}#tab-long .dom p{color:#D0D1D2}
+#tab-long .fig{background:none;border-color:#2A2A2A}
+#tab-long .stepn{color:#fff}
+#tab-long ul.srcs a{color:#D0D1D2}
+#tab-long .fine{color:#8E8E8E;max-width:74ch}
+"""
+
+def long_look():
+    import build_long as L
+    tokens = L.GH.replace(".gh ", "#tab-long ")
+    return L.FONTFACE + scaled(LOOK_LONG) + tokens
 
 CSS = """
 :root{--bg:#000;--ink:#f4f2ee;--dim:#9a9aa8;--line:#22222c;--panel:#0b0b11;--green:#86f7a0;--purple:#a78bfa;--red:#ff3d2e}
@@ -302,7 +418,7 @@ JS = r"""
     part.querySelectorAll('.ent.on').forEach(function(e){e.classList.remove('on')});
     ent.classList.add('on');
     var f=ent.dataset.file; if(!f) return;
-    var files=part.querySelectorAll('.file'), panel=null;
+    var scope=ent.closest('.split')||part; var files=scope.querySelectorAll('.file'), panel=null;
     files.forEach(function(p){var on=p.dataset.file===f;p.classList.toggle('on',on);if(on)panel=p});
     if(!panel) return;
     panel.classList.add('lit');
@@ -337,5 +453,6 @@ JS = r"""
 """
 
 if __name__ == "__main__":
-    print(build(medium_html="auto"))
-    print(build(medium_html="auto", out_name="github.html", pdfs=("short", "medium")))
+    lt = long_tab() if "nolong" not in sys.argv else None
+    print(build(medium_html="auto", long_html=lt))
+    print(build(medium_html="auto", long_html=lt, out_name="github.html", pdfs=("short", "medium", "long") if lt else ("short", "medium")))

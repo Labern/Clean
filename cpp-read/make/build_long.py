@@ -214,7 +214,18 @@ def shown_name(b):
 NOTE_NOCOMPILE = "Not compiled here: it needs the library and its tools. Checked against the library\'s own documentation, listed in the sources."
 NOTE_FRAGMENT = "A fragment, shortened to the lines discussed. It is not a whole program and was not compiled."
 
+NOTES = {
+    "unreal": "Not compiled here: it needs the engine. Written against Epic's documentation for Unreal Engine 5.8, listed in the sources.",
+    "sdl": "Checked with the compiler against SDL 3.5's own headers. Not run here: it needs a screen.",
+    "imgui": "Compiled and run here against Dear ImGui 1.93, using the library's own stand-in for a window and graphics card.",
+    "qt": "Not compiled here: Qt was not available on the build machine. Written against Qt 6's documentation, listed in the sources, and laid out the way that documentation lays code out.",
+    "std": "A fragment laid out as the standard writes it, shortened to the lines discussed. It is not a whole program and was not compiled.",
+}
+
 def prog_note(opts):
+    for o in opts:
+        if o.startswith("note="):
+            return f'<p class="fine">{html.escape(NOTES[o[5:]])}</p>'
     if "fragment" in opts:
         return f'<p class="fine">{NOTE_FRAGMENT}</p>'
     if "nocompile" in opts:
@@ -224,10 +235,17 @@ def prog_note(opts):
 def said(text, title="What it printed"):
     return f'<h5>{html.escape(title)}</h5><pre class="said">{html.escape(text)}</pre>'
 
+def kind_lead(kind, text):
+    """The kind of function in words, unless the note's own opening already says it."""
+    if not kind or "Kind:" in text:
+        return ""
+    opening = " ".join(text.replace("*", "").replace("`", "").split()[:7]).lower()
+    if {"c": "constructor", "o": "operator", "d": "destructor"}[kind] in opening:
+        return ""
+    return f"<b>{KINDWORD[kind]}</b> "
+
 def row(left_code, ref, text, kind=None):
-    lead = ""
-    if kind and not text.lstrip("*").startswith(("Constructor", "Destructor", "Operator")) and "Kind:" not in text:
-        lead = f"<b>{KINDWORD[kind]}</b> "
+    lead = kind_lead(kind, text)
     refline = f'<div class="ref">{ref}</div>' if ref else ""
     return f'<tr><td class="l">{refline}<pre class="gh">{left_code}</pre></td><td class="r"><p>{lead}{md(text)}</p></td></tr>'
 

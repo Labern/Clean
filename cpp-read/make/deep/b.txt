@@ -215,7 +215,7 @@ The program's own `operator new`. It takes a byte count and returns an address. 
 The two forms of `operator delete`. The compiler may call either, so both are supplied.
 @note new
 Two lines of output: four bytes handed out, then the constructor.
-@note delete o
+@note delete
 Two lines again, in the opposite order: destructor first, memory back second.
 @note emptyvector
 An empty vector asks for nothing.

@@ -109,3 +109,32 @@ moment something breaks. Each entry: what we saw, why, and the rule that prevent
 - **Why:** the check rejected any change in line count, and Allman braces always add lines.
 - **Fix:** check that no character changed or moved; line breaks may change.
 - **Rule:** after adding a guard, rerun a book that worked before and look at it (rule 1).
+
+### 7 Dec 2026 · cpp-read · Style added that nobody asked for
+- **Saw:** the owner: "I didn't tell you to add any purple or other colours", then "OrderBook's pdfs are superior in every
+  way ... the style introduces elements I didn't ask for".
+- **Why:** the short and medium guides were given a new look (purple glow, coloured pills, gradients) when a look he
+  already approves of existed in this repository: the OrderBook guide.
+- **Fix:** the long guide was built in the OrderBook look. Short and medium kept at his request.
+- **Rule:** before designing anything for him, find the nearest thing of his that he already likes and match it. Add no
+  colour or ornament he did not ask for.
+
+### 7 Dec 2026 · cpp-read · "Make the HTML the size I asked for"
+- **Saw:** he asked for type at 150%; the page was 150% on wide screens and smaller on phone-width screens.
+- **Why:** a phone-only rule was added to reduce the size, on a guess that 150% would be too big there.
+- **Fix:** removed. One size everywhere.
+- **Rule:** an instruction with a number in it is applied everywhere unless he says where it does not apply.
+
+### 7 Dec 2026 · cpp-read · PDF pages with white edges, and seams in shaded boxes
+- **Saw:** white page margins round a black page; faint grid lines inside boxes that had a gradient background.
+- **Why:** Chrome does not paint the page margin when printing to PDF, and it cuts gradients into tiles where a box
+  crosses a page.
+- **Fix:** a full-page black rectangle merged under every page; flat colours in place of gradients. Checked in two PDF
+  renderers.
+- **Rule:** look at the PDF in more than one renderer before sending it (rule 1), and use flat fills in print.
+
+### 7 Dec 2026 · cpp-read · Builder script silently not replaced
+- **Saw:** a rewritten build script failed with a syntax error, and the next command ran the old script without saying so.
+- **Why:** the new script was written from inside another script, and its triple-quoted text ended the outer one early.
+- **Fix:** write the file directly, then splice.
+- **Rule:** after replacing a script, check it is the new one that ran (rule 10: check the delivery, not the send).

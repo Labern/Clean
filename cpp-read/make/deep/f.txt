@@ -1,0 +1,569 @@
+=== libraries
+## What a library is, and why each one has an accent
+
+Everything up to here is the language and its standard library. Almost every real program also uses code written by someone else, packaged as a library.
+
+A library arrives as two things. **Headers**, which declare what the library offers. You include them, and the compiler checks your calls against them. **Compiled code**, which contains the definitions. The linker joins it to your program. Part 18 showed both halves on a three-file program. A library is the same arrangement on a larger scale, and a build file's job is mostly to say where the headers are and which compiled libraries to link.
+
+Every large library is older than some part of modern C++, and each made its own choices about the things the language left open at the time: how to name types, who owns an object, how to report an error, which containers to use. So each one reads like a dialect. The skill is the one from part 21. Recognise the dialect, map each unfamiliar thing to the standard idea you already know, and carry on.
+
+This part takes four, in the order you asked for. Unreal first and at the most depth, because it is the one you are working in. Then three interface libraries: SDL, Dear ImGui and Qt. They are worth seeing side by side because they are three completely different answers to the same question: how does a program put something on screen and respond to the person using it?
+
+A note on what was checked. The Dear ImGui program was compiled and run. The SDL program was checked by the compiler against SDL's own headers. Unreal and Qt code cannot be built on the machine that produced this guide, so those are written against each library's current documentation and say so underneath.
+
+## Unreal: what the header of an actor is saying
+
+An Unreal class is ordinary C++ with a second language wrapped around it. The second language is the set of capitalised macros: `UCLASS`, `GENERATED_BODY`, `UPROPERTY`, `UFUNCTION`. The C++ compiler sees almost nothing in them. They are read by a separate program that runs before the compiler, the Unreal Header Tool. It reads your header, notes everything you marked, and writes a companion file of generated C++ that makes those things known to the engine.
+
+That is how the editor can show a member in its Details panel, save it into a level, expose it to Blueprint and keep the garbage collector informed. C++ has no way to list a class's members while the program runs. Unreal adds one, and the macros are how you opt in.
+
+The names follow fixed prefixes, and the prefix is information. `A` is a class derived from `AActor`: something that can be placed in a level. `U` is any other class derived from `UObject`. `F` is a plain struct or class the engine's object system does not manage. `T` is a template. `E` is an enum. `I` is an interface. A `bool` member starts with a lower-case `b`.
+
+The header below is modelled on the mirror character you built. It is not your file. Every line in it is the kind of line a character's header has.
+
+@prog deep_libraries_unreal_header fragment note=unreal name=MirrorCharacter.h
+#pragma once   //#once
+
+#include "CoreMinimal.h"   //#core
+#include "GameFramework/Character.h"   //#parent
+#include "MirrorCharacter.generated.h"   //#generated
+
+class UInputAction;   //#forward
+struct FInputActionValue;   //#forward
+
+UCLASS()   //#uclass
+class MIRRORGAME_API AMirrorCharacter : public ACharacter   //#class
+{
+    GENERATED_BODY()   //#body
+
+public:
+    AMirrorCharacter();   //#ctor
+
+    virtual void Tick(float DeltaTime) override;   //#overrides
+    virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;   //#overrides
+
+protected:
+    virtual void BeginPlay() override;   //#overrides
+
+    void Move(const FInputActionValue& Value);   //#handler
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")   //#property
+    TObjectPtr<UInputAction> MoveAction;   //#property
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mirror")   //#value
+    float MirrorJumpVelocity = 600.0f;   //#value
+
+    UPROPERTY(EditAnywhere, Category = "Mirror")   //#target
+    TObjectPtr<ACharacter> CharacterToMirror;   //#target
+};
+@end
+@note once
+The include guard from part 18 in its one-line form.
+@note core+parent+generated
+Three includes in an order Unreal fixes. `CoreMinimal.h` first: the engine's basic types. The parent class's header. And last, always last, the file the Header Tool writes for this class. This is the one place this guide's alphabetical rule gives way.
+@note forward
+Forward declarations, as in part 18. The header only mentions these types through pointers and references, so it does not need their headers.
+@note uclass+body
+`UCLASS()` marks the class for the Header Tool. `GENERATED_BODY()` is where the generated code is pasted into your class. Neither ends in a semicolon.
+@note class
+`MIRRORGAME_API` is the module's name in capitals followed by `_API`. It marks the class as usable from other modules. Then an ordinary class that inherits publicly from `ACharacter`.
+@note ctor c
+A constructor. It takes nothing, and the engine calls it, not you.
+@note overrides
+Three virtual functions of the parent, replaced. Epic's style writes both `virtual` and `override`. `Tick` runs every frame, `BeginPlay` once when the actor enters the level.
+@note handler
+An ordinary member function of your own.
+@note property
+`UPROPERTY` and its list apply to the member on the next line. `EditAnywhere`: editable in the Details panel. `BlueprintReadOnly`: Blueprint may read it. `Category`: the heading it appears under. `TObjectPtr<UInputAction>` is Unreal's pointer type for members that point at engine objects.
+@note value
+A plain number, exposed the same way, with a default written beside the member. Epic's code writes defaults with `=`.
+@note target
+A pointer to another character, which you would set in the editor by picking an actor in the level.
+@watch
+- A member that points at a `UObject` and is not marked `UPROPERTY` is invisible to the garbage collector. The object can be collected while you still hold its address.
+- Change a header and the generated file must be rewritten, so header changes cost a full rebuild of that class. Change only the source file and the rebuild is small.
+- Epic's own coding standard asks for braces on a new line, as this guide does throughout, and for both `virtual` and `override` on a function that replaces a parent's.
+
+## Unreal: the source file, line by line
+
+The source file is where the functions declared in the header are defined, each one named with `AMirrorCharacter::` in front, exactly as part 4 described.
+
+Four things in it are Unreal's and need a word. **`Super`** is a name the generated code defines for you inside every class: it means the parent class. `Super::BeginPlay()` calls the parent's version, and for the engine's virtual functions you almost always must. **`TEXT("...")`** wraps every piece of literal text, because Unreal's strings are made of wide characters and a bare C++ literal is not. **`UE_LOG`** prints to the engine's log with a category, a severity and a `printf`-style pattern. **`Cast<Type>(pointer)`** is Unreal's checked conversion down an inheritance tree. It returns null if the object is not of that type. It does the job of `dynamic_cast` using Unreal's own type information.
+
+One piece of plain C++ appears that this guide has not used. An `if` may declare a variable in its brackets. The variable exists for the length of the `if`, and the condition is whether it is non-null. It keeps the pointer and its null check in one line.
+
+@prog deep_libraries_unreal_source fragment note=unreal name=MirrorCharacter.cpp
+#include "MirrorCharacter.h"   //#own
+
+#include "EnhancedInputComponent.h"   //#others
+#include "GameFramework/CharacterMovementComponent.h"   //#others
+#include "InputActionValue.h"   //#others
+
+AMirrorCharacter::AMirrorCharacter()   //#ctor
+{
+    PrimaryActorTick.bCanEverTick = true;   //#tickflag
+}
+
+void AMirrorCharacter::BeginPlay()   //#beginplay
+{
+    Super::BeginPlay();   //#super
+
+    GetCharacterMovement()->JumpZVelocity = MirrorJumpVelocity;   //#movement
+    UE_LOG(LogTemp, Display, TEXT("%s is ready"), *GetName());   //#log
+}
+
+void AMirrorCharacter::Tick(float DeltaTime)   //#tick
+{
+    Super::Tick(DeltaTime);
+
+    if (IsValid(CharacterToMirror))   //#isvalid
+    {
+        const FVector Theirs = CharacterToMirror->GetVelocity();   //#vector
+        AddMovementInput(FVector(-Theirs.X, Theirs.Y, 0.0).GetSafeNormal());   //#mirror
+    }
+}
+
+void AMirrorCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)   //#setup
+{
+    Super::SetupPlayerInputComponent(PlayerInputComponent);
+
+    if (UEnhancedInputComponent* Input = Cast<UEnhancedInputComponent>(PlayerInputComponent))   //#cast
+    {
+        Input->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AMirrorCharacter::Move);   //#bind
+    }
+}
+
+void AMirrorCharacter::Move(const FInputActionValue& Value)   //#move
+{
+    const FVector2D Direction = Value.Get<FVector2D>();   //#get
+    AddMovementInput(GetActorForwardVector(), Direction.Y);
+    AddMovementInput(GetActorRightVector(), -Direction.X);   //#flip
+}
+@end
+@note own+others
+A source file includes its own header first. Then the headers for the types the header only forward-declared.
+@note ctor+tickflag c
+The constructor sets defaults. This flag asks the engine to call `Tick` on this actor every frame. Remember from part 11 that the constructor runs before any level exists: it is for defaults, not for game logic.
+@note beginplay+super
+`BeginPlay` runs once, when the actor is in the world. The parent's version runs first.
+@note movement
+`GetCharacterMovement()` returns a pointer to the component that moves a character. Its jump velocity is set from your editable member.
+@note log
+A log line. `GetName()` returns an `FString`, and the star in front gives the raw characters that `%s` expects.
+@note tick+isvalid
+Every frame. `IsValid` is true when the pointer is non-null and the object it points at has not been destroyed. Use it on any actor pointer you did not set on this very line.
+@note vector+mirror
+`FVector` is three numbers: X, Y, Z. The other character's velocity is read, its X is negated, and the result is fed in as this character's desired movement. That negation is the whole mirror.
+@note setup+cast
+Called once so the class can bind its input. The component arrives as the general type and is cast to the Enhanced Input type. If the cast fails, the `if` body is skipped.
+@note bind
+*When `MoveAction` triggers, call `Move` on this object.* The last argument is the address of a member function, the same notation part 15 used for a member to sort by.
+@note move+get+flip
+The handler. The value carries a two-part direction from the stick or keys. Forward is passed straight through, and sideways is negated.
+@watch
+- Forgetting `Super::` in an overridden engine function is the commonest Unreal C++ mistake. The symptom is that something the parent normally does silently stops happening.
+- `LogTemp` is the scratch category. Real projects declare their own so that the log can be filtered.
+- Never use an actor pointer in `Tick` without checking it. An actor can be destroyed between one frame and the next.
+
+## Unreal: who owns what
+
+Part 10's question, *who is responsible for this object's life?*, has a different answer in Unreal for one family of types.
+
+**Anything derived from `UObject` is owned by the engine.** You never `delete` one. The engine's garbage collector periodically finds every `UObject` that nothing refers to and destroys it. What counts as *referring* is precise: a `UPROPERTY` member, or one of the engine's containers marked `UPROPERTY`. A raw member pointer without the macro does not count.
+
+So for members that point at engine objects there are three choices. **`TObjectPtr<Type>` marked `UPROPERTY`**: a strong reference. The object stays alive as long as this member points at it. Epic's documentation recommends it for members. **`TWeakObjectPtr<Type>`**: knows about the object without keeping it alive, and reports null once the object has gone. It is `std::weak_ptr`'s role. **A raw pointer** in a local variable or a parameter: borrowing for the length of a function, exactly as in part 10.
+
+**Anything not derived from `UObject`** is ordinary C++ and follows part 10 unchanged, with Unreal's names: `TUniquePtr` and `MakeUnique`, `TSharedPtr` and `MakeShared`, `TWeakPtr`.
+
+Creation has its own vocabulary. `CreateDefaultSubobject` makes a component that is part of an actor, and may only be called in a constructor. `NewObject` makes any other `UObject`. `SpawnActor`, called on the world, makes an actor in a level.
+
+@prog deep_libraries_unreal_owning fragment note=unreal name=MirrorDoor.h_and_MirrorDoor.cpp
+struct FDoorHistory   //#plain
+{
+    int32 TimesOpened = 0;
+};
+
+UCLASS()
+class MIRRORGAME_API AMirrorDoor : public AActor
+{
+    GENERATED_BODY()
+
+public:
+    AMirrorDoor();
+
+protected:
+    UPROPERTY(VisibleAnywhere, Category = "Door")   //#component
+    TObjectPtr<UStaticMeshComponent> DoorMesh;   //#component
+
+    UPROPERTY(EditAnywhere, Category = "Door")   //#strong
+    TObjectPtr<AActor> KeyThatOpensMe;   //#strong
+
+    TWeakObjectPtr<AActor> LastActorThatTouchedMe;   //#weak
+
+    TUniquePtr<FDoorHistory> History;   //#unique
+};
+
+AMirrorDoor::AMirrorDoor()
+{
+    DoorMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("DoorMesh"));   //#create
+    RootComponent = DoorMesh;   //#root
+    History = MakeUnique<FDoorHistory>();   //#makeunique
+}
+@end
+@note plain
+An `F` type. Plain C++, no macro, not managed by the engine.
+@note component+create+root
+A component that is part of the door. The constructor creates it by name, and the `UPROPERTY` member keeps it referenced. `VisibleAnywhere` shows it in the editor without letting the pointer itself be changed. The root component is the one that gives the actor its position.
+@note strong
+A strong reference to another actor, chosen in the editor.
+@note weak
+A weak reference. It needs no `UPROPERTY` to stay safe. Before use you ask it whether the actor is still there.
+@note unique+makeunique
+A plain C++ object, owned by the door alone, destroyed when the door is. This line and part 10's `std::unique_ptr` are the same idea.
+@watch
+- Calling `Destroy()` on an actor removes it from the world straight away. Its memory is reclaimed later, by the collector. In between, a pointer to it is non-null and `IsValid` is false.
+- Do not hold a `UObject` in a `TSharedPtr` or `TUniquePtr`. Two systems would each believe they own it.
+- A `TArray` of object pointers needs the `UPROPERTY` mark as well, or the collector cannot see what is inside it.
+
+## Unreal: its own containers, strings and build file
+
+Unreal does not use the standard library's containers in its own code. It has equivalents that predate much of the standard, are tuned for games, and are understood by the reflection system. Reading engine code is mostly a matter of knowing the mapping.
+
+`TArray<T>` is `std::vector<T>`: `Add` for `push_back`, `Num()` for `size()`. `TMap<Key, Value>` is a hash map, so it is `std::unordered_map`: `Add`, `Find`, which returns a pointer that is null when the key is missing, and `FindOrAdd`, which behaves like the square brackets. `TSet<T>` is `std::unordered_set`.
+
+There are three kinds of text. **`FString`** is a string you can change: `std::string`'s role. **`FName`** is an identifier: it is stored once in a global table and comparing two is as cheap as comparing two numbers. Tags, bone names and asset names are `FName`s. **`FText`** is text a player will read, and carries what is needed to translate it.
+
+Sizes are spelled out: `int32`, `uint8`, `int64`. `float` and `double` keep their names.
+
+@prog deep_libraries_unreal_types fragment note=unreal name=MirrorCharacter.cpp_(one_more_function)
+void AMirrorCharacter::ListNearbyActors()
+{
+    TArray<AActor*> Nearby;   //#array
+    GetOverlappingActors(Nearby);   //#fill
+
+    TMap<FName, int32> CountByTag;   //#map
+    for (AActor* Actor : Nearby)   //#loop
+    {
+        for (const FName& Tag : Actor->Tags)
+        {
+            CountByTag.FindOrAdd(Tag) += 1;   //#findoradd
+        }
+    }
+
+    const FString Summary = FString::Printf(TEXT("%d actors nearby"), Nearby.Num());   //#string
+    UE_LOG(LogTemp, Display, TEXT("%s"), *Summary);
+
+    if (const int32* Doors = CountByTag.Find(FName(TEXT("Door"))))   //#find
+    {
+        UE_LOG(LogTemp, Display, TEXT("%d of them are doors"), *Doors);   //#deref
+    }
+}
+@end
+@note array+fill
+An empty array of actor pointers, filled by an engine function that takes it by reference. Local raw pointers used within one function: borrowing.
+@note map+loop+findoradd
+A map from tag to count. Range-for works on Unreal's containers. `FindOrAdd` returns a reference to the count, creating it at zero if the tag is new.
+@note string
+An `FString` built from a pattern. `Num()` is the element count.
+@note find+deref
+`Find` returns a pointer to the value, or null. The `if` declares the pointer and tests it in one line, and the star reads the count.
+@prog deep_libraries_unreal_build fragment note=unreal name=MirrorGame.Build.cs
+using UnrealBuildTool;
+
+public class MirrorGame : ModuleRules   //#module
+{
+    public MirrorGame(ReadOnlyTargetRules Target) : base(Target)
+    {
+        PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+
+        PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput" });   //#depends
+    }
+}
+@end
+@note module
+This file is C#, not C++. It describes one module to the Unreal Build Tool, in place of a `CMakeLists.txt`.
+@note depends
+The engine modules this module uses. Including a header from a module that is not listed here is the usual cause of an *unresolved external symbol* or *undefined symbol* error in an Unreal project: the header was found, and the compiled code was never linked.
+@watch
+- Standard library types work inside your own functions. They cannot be `UPROPERTY` members, because the reflection system does not know them.
+- `FName` comparison ignores case. Two names that differ only in capitals are the same name.
+- Epic has said 5.8, released in June 2026, is the last planned major version of Unreal Engine 5, with Unreal Engine 6 to follow. Everything in this part is the long-standing core that has not changed between 5.x versions.
+@card you
+Reading order for the engine's own source: a class's header first, for its `UPROPERTY` members and virtual functions. They tell you what the designers meant you to set and to override. Then the source file's `BeginPlay` and `Tick`.
+@card giants
+Epic's coding standard gives the history: the engine avoided the C and C++ standard libraries partly to replace slow implementations with its own, which give more control over memory allocation. It adds that the standard library has matured since, and that the better option is now preferred where one exists.
+
+## SDL: a window, an event loop, and nothing else
+
+SDL, the Simple DirectMedia Layer, is a C library. It does one job: it gives a program a window, input from keyboard, mouse and controllers, sound, and a surface to draw on, with the same code on macOS, Windows, Linux, consoles and phones. It has no buttons and no layout. Games and emulators use it as the floor to stand on and draw everything themselves.
+
+Being C, it has no classes, no constructors and no destructors. Every resource comes from a `Create` function that returns a pointer, and goes back through a matching `Destroy` function. That is precisely the shape part 10 wrapped in a `std::unique_ptr` with a custom deleter, and the program below does so.
+
+The structure is the one every game has had since before you played Ocarina. Start up. Then loop: collect every event that has happened since the last frame, update, draw, show. An **event** is a small struct describing one thing the person did. `SDL_PollEvent` fills one in and returns true while there are more.
+
+Drawing in SDL is to a hidden surface. `SDL_RenderPresent` swaps it onto the screen in one step, so a half-drawn frame is never seen.
+
+@prog deep_libraries_sdl fragment note=sdl name=sdl_window.cpp
+#include <SDL3/SDL.h>   // SDL: windows, input, drawing
+#include <memory>       // std::unique_ptr: one owner, here with SDL's own function as the deleter
+
+int main(int, char**)
+{
+    if (SDL_Init(SDL_INIT_VIDEO) == false)   //#init
+    {
+        SDL_Log("SDL could not start: %s", SDL_GetError());   //#error
+        return 1;
+    }
+
+    {
+        std::unique_ptr<SDL_Window, void (*)(SDL_Window*)> window {SDL_CreateWindow("Lap timer", 800, 450, SDL_WINDOW_RESIZABLE), SDL_DestroyWindow};   //#window
+        std::unique_ptr<SDL_Renderer, void (*)(SDL_Renderer*)> renderer {SDL_CreateRenderer(window.get(), nullptr), SDL_DestroyRenderer};   //#renderer
+
+        bool running {true};
+        while (running)   //#loop
+        {
+            SDL_Event event;   //#event
+            while (SDL_PollEvent(&event))   //#poll
+            {
+                if (event.type == SDL_EVENT_QUIT)   //#quit
+                {
+                    running = false;
+                }
+                if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE)   //#key
+                {
+                    running = false;
+                }
+            }
+
+            SDL_SetRenderDrawColor(renderer.get(), 0, 0, 0, 255);   //#clear
+            SDL_RenderClear(renderer.get());   //#clear
+
+            SDL_FRect lapBar {100.0f, 200.0f, 600.0f, 50.0f};   //#rect
+            SDL_SetRenderDrawColor(renderer.get(), 255, 255, 255, 255);   //#rect
+            SDL_RenderFillRect(renderer.get(), &lapBar);   //#rect
+
+            SDL_RenderPresent(renderer.get());   //#present
+        }
+    }   //#cleanup
+
+    SDL_Quit();   //#quitsdl
+    return 0;
+}
+@end
+@note init+error
+Start the video part of SDL. The function returns a `bool`. On failure, `SDL_GetError` returns the reason as text: the C way of reporting errors, a status and a message kept elsewhere.
+@note window+renderer
+A window and something to draw on it with. Each is created by a C function and owned by a `unique_ptr` whose deleter is SDL's matching destroy function.
+@note loop
+One trip round this loop is one frame.
+@note event+poll
+An event struct, filled in by `SDL_PollEvent` again and again until there are none left.
+@note quit+key
+The window's close button, and the Escape key. `event` is a union, from part 19: which member is valid depends on `type`.
+@note clear
+Set the colour to black, and fill the hidden surface with it. Colours are red, green, blue and opacity, each 0 to 255.
+@note rect
+A rectangle with fractional position and size, filled in white.
+@note present
+Show the finished frame.
+@note cleanup+quitsdl
+The block closes. The renderer is destroyed, then the window, in reverse order of creation, by their deleters. Only then is SDL shut down.
+@watch
+- `SDL_Event event;` is deliberately left without a starting value. It is a C union that `SDL_PollEvent` fills in before anything reads it.
+- SDL 2 and SDL 3 differ in many names and in what functions return. Code you find online is often SDL 2. The include line tells you: `SDL3/SDL.h` against `SDL2/SDL.h` or plain `SDL.h`.
+- Everything here runs on one thread. SDL expects its window and event functions to be called from the thread that started it.
+@card engine
+An engine has this loop at its centre, however much is built on top. Unreal's version collects input, ticks every actor that asked for it, renders, and presents. Your `Tick(float DeltaTime)` is called from inside it, and `DeltaTime` is how long the previous trip round took.
+@card you
+A lap-time overlay, a controller tester for the Logitech wheel, a small game from scratch: SDL is the right size for anything where you want a window and full control, and nothing decided for you.
+
+## Dear ImGui: an interface that is rebuilt every frame
+
+Dear ImGui is a C++ library for the panels programmers build for themselves: debug windows, tuning sliders, level editors, profilers. Its design is called **immediate mode**, and it is the opposite of how almost every other interface library works.
+
+There are no button objects. There is no window object to create and keep. Every frame, your code calls a function for each thing that should be on screen. `ImGui::Button("Reset")` draws a button *and returns true if it was clicked this frame*. The interface is not a structure you build once. It is whatever your code said during this frame, and it is gone the next frame unless your code says it again.
+
+The state lives in your own variables. A slider is given the address of a `float`, and it reads and writes that `float` directly. There is nothing to synchronise, because there is no second copy.
+
+`ImGui` is a namespace, not a class, so every call is `ImGui::Something`. The library does not open a window or talk to the graphics card itself. It hands a list of triangles to a small piece of glue code, called a backend, for whichever window and graphics library the program uses. SDL is one of the choices. The program below uses the library's own *null* backend, which draws nothing, so that it could be run on a machine with no screen.
+
+@prog deep_libraries_imgui fragment note=imgui name=imgui_panel.cpp
+#include "backends/imgui_impl_null.h"   // a stand-in for a real window and graphics card
+#include "imgui.h"                      // Dear ImGui: every widget function
+#include <cstdio>                       // std::printf: prints to the terminal
+
+int main()
+{
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();   //#context
+    ImGui_ImplNullPlatform_Init();   //#backend
+    ImGui_ImplNullRender_Init();   //#backend
+
+    float chargeLimitPercent {80.0f};   //#state
+    bool chillMode {false};   //#state
+    int resetPresses {0};   //#state
+
+    for (int frame {0}; frame < 3; ++frame)   //#loop
+    {
+        ImGui_ImplNullPlatform_NewFrame();
+        ImGui_ImplNullRender_NewFrame();
+        ImGui::NewFrame();   //#newframe
+
+        ImGui::Begin("Model S");   //#begin
+        ImGui::Text("Charge limit: %.0f per cent", chargeLimitPercent);   //#text
+        ImGui::SliderFloat("Limit", &chargeLimitPercent, 50.0f, 100.0f);   //#slider
+        ImGui::Checkbox("Chill mode", &chillMode);   //#checkbox
+        if (ImGui::Button("Reset"))   //#button
+        {
+            chargeLimitPercent = 80.0f;
+            resetPresses = resetPresses + 1;
+        }
+        ImGui::End();   //#end
+
+        ImGui::Render();   //#render
+        std::printf("frame %d drawn, limit %.0f, reset pressed %d times\n", frame, chargeLimitPercent, resetPresses);
+    }
+
+    ImGui_ImplNullRender_Shutdown();
+    ImGui_ImplNullPlatform_Shutdown();
+    ImGui::DestroyContext();   //#destroy
+    return 0;
+}
+@end
+@report What it printed
+frame 0 drawn, limit 80, reset pressed 0 times
+frame 1 drawn, limit 80, reset pressed 0 times
+frame 2 drawn, limit 80, reset pressed 0 times
+@end
+@note context+destroy
+One context holds all of the library's own state. Created once, destroyed once.
+@note backend
+The glue. In a real program these two lines name SDL, or another window library, and a graphics library.
+@note state
+The program's own variables. This is the only place the slider's value and the checkbox's tick exist.
+@note loop+newframe
+Three frames, where a real program loops for ever. Each begins with `NewFrame`.
+@note begin+end
+A window titled *Model S*. Everything between `Begin` and `End` is inside it.
+@note text+slider+checkbox
+A line of text with a `printf` pattern. A slider and a checkbox, each given the address of the variable it controls.
+@note button
+The button is drawn by the call, and the call's result says whether it was clicked. The code that handles the click sits directly under the button it belongs to.
+@note render
+Turn everything said this frame into triangles for the backend.
+@watch
+- Nothing was clicked, because nobody was there. With a real backend, the same code responds to the mouse without a single extra line.
+- Widgets are identified by their label. Two buttons with the same label in one window are the same button as far as the library is concerned. `PushID` and `PopID` tell them apart.
+- It is built for tools, not for a game's own menus. It makes no attempt at translation, accessibility or styling to match an operating system.
+@card engine
+Debug panels of this kind are how engine programmers tune a system while it runs: a slider wired straight to a physics constant. Unreal's editor uses its own interface framework, Slate, for the same purpose, and the community maintains plugins that add Dear ImGui to Unreal for quick tools.
+@card you
+The fastest way to put live numbers and sliders on anything you write: the order book's depth, a lap-time delta, jump height and gravity for a character you are tuning.
+
+## Qt: objects that stay, and signals between them
+
+Qt is the opposite design, and the one most desktop applications use: **retained mode**. You create widget objects once. They persist, they know how to draw themselves and lay themselves out, and the library runs the loop. Your code does not run every frame. It runs when something happens.
+
+Three ideas make Qt code readable.
+
+**The object tree.** Every Qt object can be given a parent. When a parent is destroyed, it destroys its children. So Qt code is full of `new` with no `delete`, and that is correct: the parent is the owner. It is ownership from part 10, decided when the program runs. The window at the top of the tree is an ordinary local variable, and when it dies the whole tree goes with it.
+
+**Signals and slots.** A widget announces that something happened by emitting a **signal**. Any function connected to that signal is then called. A function written to receive signals is called a **slot**, and since Qt 5 any lambda or member function will do. `QObject::connect` takes the sender, the signal, an object whose lifetime bounds the connection, and what to call. It is the callback list from part 12, built into every object.
+
+**The meta-object compiler.** Signals and slots are not C++. A class that declares its own must contain the macro `Q_OBJECT`, and a tool called `moc` reads the header and generates the C++ that makes them work. It is the same arrangement as Unreal's Header Tool.
+
+@prog deep_libraries_qt fragment note=qt name=lap_counter.cpp
+#include <QApplication>   // the object that runs a Qt program and its event loop
+#include <QLabel>         // a piece of text on screen
+#include <QPushButton>    // a button
+#include <QVBoxLayout>    // stacks widgets from top to bottom
+#include <QWidget>        // the base of everything visible; here, the window
+
+int main(int argumentCount, char** arguments)
+{
+    QApplication application(argumentCount, arguments);   //#app
+
+    QWidget window;   //#window
+    QVBoxLayout* layout = new QVBoxLayout(&window);   //#layout
+    QLabel* lapLabel = new QLabel("Laps: 0");   //#widgets
+    QPushButton* lapButton = new QPushButton("Lap finished");   //#widgets
+    layout->addWidget(lapLabel);   //#adopt
+    layout->addWidget(lapButton);   //#adopt
+
+    int laps = 0;
+    QObject::connect(lapButton, &QPushButton::clicked, lapLabel, [&laps, lapLabel]()   //#connect
+    {
+        laps = laps + 1;
+        lapLabel->setText("Laps: " + QString::number(laps));   //#slot
+    });
+
+    window.show();   //#show
+    return application.exec();   //#exec
+}
+@end
+@note app
+Every Qt program has one application object. It owns the event loop.
+@note window
+The window, as a local variable on the stack. It is the root of the tree.
+@note layout
+A layout created with the window as its parent. `new`, and no `delete` anywhere in the program.
+@note widgets+adopt
+A label and a button, created with no parent and then added to the layout. Adding them makes the window their parent.
+@note connect
+Sender: the button. Signal: its `clicked`, named with the address-of-member notation. Context: the label, so that the connection is removed if the label is destroyed. Then the lambda to call.
+@note slot
+The slot's work. `QString` is Qt's string type, as `FString` is Unreal's.
+@note show+exec
+Show the window, then hand control to Qt's loop. `exec` returns when the last window closes, and its result is the program's exit code. At the closing brace the window is destroyed, and the layout, label and button with it.
+@prog deep_libraries_qt_class fragment note=qt name=lapcounter.h
+#include <QObject>   // the base class of everything that can have signals, slots and a parent
+
+class LapCounter : public QObject
+{
+    Q_OBJECT   //#macro
+
+public:
+    explicit LapCounter(QObject* parent = nullptr);   //#parent
+
+public slots:   //#slots
+    void addLap();   //#slots
+
+signals:   //#signals
+    void lapsChanged(int laps);   //#signals
+
+private:
+    int laps_ = 0;
+};
+@end
+@note macro
+Marks the class for `moc`. Without it, the two sections below are not understood.
+@note parent c
+The constructor every Qt class has: an optional parent, passed up to the base class.
+@note slots
+A section of the class, introduced by a Qt keyword. Functions here can be connected to signals. They are also ordinary member functions.
+@note signals
+A signal is declared like a function and never defined by you. `moc` writes its body. You send it by writing `emit lapsChanged(laps_);`.
+@watch
+- `emit`, `signals` and `slots` are macros Qt defines. The compiler sees `emit` as nothing at all.
+- A lambda connected to a signal can outlive what it captured. The context object, the third argument to `connect`, is the protection: when it dies the connection goes.
+- Qt has its own containers and strings too: `QList`, `QHash`, `QString`.
+@card tesla
+Car screens are one of Qt's main uses. Qt's own site names Mercedes-Benz, Volkswagen and Ducati among the makers that build displays with it. I found no reliable source for what Tesla's own screen is built with, so this note is about cars in general. The fit is the one in this section: a dashboard is a tree of long-lived objects that change when a signal arrives from the car.
+@card you
+A proper Mac and Windows application with menus, dialogs and native text fields, from one codebase. The apps you have written in Swift and want on other systems are the kind of program Qt is for.
+
+## Choosing between them
+
+The three interface libraries are not competitors so much as three layers of help.
+
+**SDL** gives you a window and events and leaves everything else to you. Choose it when the program draws all of its own content: a game, an emulator, a visualiser.
+
+**Dear ImGui** sits on top of something like SDL and gives you panels in a few lines, redrawn every frame. Choose it for tools and for seeing inside a running program. It is the quickest of the three to get something useful from.
+
+**Qt** gives you a whole application framework and runs the loop itself. Choose it when the program is an application in the ordinary sense, with documents, menus and forms.
+
+**Unreal** is a different kind of thing altogether: not a library you add to your program, but a program you add your code to. It owns the loop, the objects and the build. That is why its dialect goes deepest, and why this part gave it the most room.
+
+What they share is what this guide has been about from the first page. Each has its own answer to *who owns this object*, *what runs when this line executes* and *how do I know when something failed*. You now have the standard answers. Reading any library is a matter of finding its versions of them.
+@card you
+Start where the work is. Unreal's dialect, because you are in it now. Dear ImGui the first time you want to watch a value change while your own code runs. SDL when you want to build something from the floor up. Qt when one of your apps needs to run everywhere.

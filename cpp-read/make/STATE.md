@@ -29,7 +29,11 @@ Written so the work can be picked up from here at any time. Update after every f
 - deep/a.txt to e.txt: parts 1 to 22 (57 sections, all programs pass). Long PDF builder works in the OrderBook look. A 156-page draft went to chat at 03:58.
 - Page: 150% on every screen, search by subject, live on the artifact and GitHub.
 
-## To do, in order
+## Done since (04:25)
+- Parts 1 to 23 written (66 sections). Long PDF 226 pages, Long tab on the page, subject index, all delivered to chat and GitHub.
+- Still to copy to Downloads/cpp-read when the Mac is reachable: index.html, cpp-read-long.pdf, code/long.
+
+## Original list (all done except the Downloads copy)
 1. Page: remove the phone-only smaller size; add search by subject; republish (artifact, GitHub).
 2. build_long.py: fix the syntax error in render() (triple-quoted footer inside a triple-quoted write), test with
    `python3 build_long.py only=init only=reading`, look at the pages.
