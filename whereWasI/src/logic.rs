@@ -130,7 +130,33 @@ impl Store {
 /// Builds the key identifying "the same app": executable name plus window
 /// class (so e.g. Chrome's browser windows and its dialogs are kept apart).
 pub fn app_key(exe: &str, class: &str) -> String {
-    format!("{}|{}", exe.to_ascii_lowercase(), class)
+    format!("{}|{}", exe.to_ascii_lowercase(), stable_class(class))
+}
+
+/// Some frameworks generate a different window class name on every launch;
+/// reduce those to their stable part so the app is recognised next time.
+///  - WinForms: `WindowsForms10.Window.8.app.0.141b42a_r6_ad1`
+///  - WPF:      `HwndWrapper[App.exe;;3f2c...guid]`
+///  - MFC:      `Afx:00400000:8:00010003:00000000:00000000`
+///  - ATL:      `ATL:00007FF6A1B2C3D0`
+pub fn stable_class(class: &str) -> &str {
+    if let Some(i) = class.find(".app.") {
+        if class.starts_with("WindowsForms") {
+            return &class[..i];
+        }
+    }
+    if let Some(i) = class.find('[') {
+        if class.starts_with("HwndWrapper") {
+            return &class[..i];
+        }
+    }
+    if class.starts_with("Afx:") {
+        return "Afx";
+    }
+    if class.starts_with("ATL:") {
+        return "ATL";
+    }
+    class
 }
 
 #[cfg(test)]
@@ -207,6 +233,18 @@ mod tests {
         t.normal.right = 10;
         s.push_closed("k", t);
         assert!(s.apps.get("k").map_or(true, |v| v.is_empty()));
+    }
+
+    #[test]
+    fn generated_class_names_are_stable() {
+        assert_eq!(
+            app_key("PowerShell.exe", "WindowsForms10.Window.8.app.0.141b42a_r6_ad1"),
+            "powershell.exe|WindowsForms10.Window.8"
+        );
+        assert_eq!(app_key("a.exe", "HwndWrapper[a.exe;;9b1d-guid]"), "a.exe|HwndWrapper");
+        assert_eq!(app_key("b.exe", "Afx:00400000:8:00010003:0:0"), "b.exe|Afx");
+        assert_eq!(app_key("c.exe", "ATL:00007FF6A1B2C3D0"), "c.exe|ATL");
+        assert_eq!(app_key("chrome.exe", "Chrome_WidgetWin_1"), "chrome.exe|Chrome_WidgetWin_1");
     }
 
     #[test]

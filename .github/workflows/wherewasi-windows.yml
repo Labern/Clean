@@ -1,0 +1,49 @@
+name: WhereWasI Windows
+
+# Real-Windows check for whereWasI/: build and unit-test with the MSVC
+# toolchain, then install the exact Setup.exe testers download and run the
+# end-to-end window restore test (tests/e2e.ps1) on the runner's desktop.
+# A cloud session reads the result through the Actions API.
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'whereWasI/**'
+      - '.github/workflows/wherewasi-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wherewasi-windows
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: whereWasI
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unit tests (MSVC)
+        run: cargo test --release
+
+      - name: Build (MSVC)
+        run: cargo build --release
+
+      - name: End-to-end restore test (shipped installer)
+        shell: powershell
+        run: ./tests/e2e.ps1 -Setup download/WhereWasI-Setup.exe
+
+      - name: Upload log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wherewasi-data
+          path: ${{ env.LOCALAPPDATA }}/WhereWasI/
+          if-no-files-found: ignore
