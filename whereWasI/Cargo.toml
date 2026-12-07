@@ -1,6 +1,6 @@
 [package]
 name = "wherewasi"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "Reopens every window exactly where you left it."
 license = "MIT"
@@ -29,6 +29,16 @@ features = [
   "Win32_System_SystemInformation",
   "Win32_Graphics_Dwm",
   "Win32_Graphics_Gdi",
+  "Win32_Networking_WinHttp",
+]
+
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.58"
+features = [
+  "Win32_Foundation",
+  "Win32_System_Com",
+  "Win32_System_Variant",
+  "Win32_UI_Accessibility",
 ]
 
 [build-dependencies]

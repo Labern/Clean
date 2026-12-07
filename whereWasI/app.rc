@@ -1,18 +1,18 @@
 1 ICON "assets/wherewasi.ico"
 1 24 "app.manifest"
 1 VERSIONINFO
-FILEVERSION 0,1,0,0
-PRODUCTVERSION 0,1,0,0
+FILEVERSION 0,2,0,0
+PRODUCTVERSION 0,2,0,0
 BEGIN
   BLOCK "StringFileInfo"
   BEGIN
     BLOCK "040904b0"
     BEGIN
       VALUE "CompanyName", "Labern"
-      VALUE "FileDescription", "WhereWasI - reopens windows where you left them"
-      VALUE "FileVersion", "0.1.0"
+      VALUE "FileDescription", "WhereWasI - reopens apps exactly as you left them"
+      VALUE "FileVersion", "0.2.0"
       VALUE "ProductName", "WhereWasI"
-      VALUE "ProductVersion", "0.1.0"
+      VALUE "ProductVersion", "0.2.0"
       VALUE "OriginalFilename", "WhereWasI.exe"
     END
   END

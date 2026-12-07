@@ -20,6 +20,22 @@ public static class W {
   [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h);
   [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowTextW(IntPtr h, System.Text.StringBuilder s, int n);
+  public delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc f, IntPtr l);
+  // Visible top-level windows whose title contains `part` (empty = all titled).
+  public static System.Collections.Generic.List<IntPtr> Find(string part) {
+    var r = new System.Collections.Generic.List<IntPtr>();
+    EnumWindows((h, l) => {
+      if (!IsWindowVisible(h)) return true;
+      var sb = new System.Text.StringBuilder(512); GetWindowTextW(h, sb, 512);
+      var t = sb.ToString();
+      if (t.Length > 0 && (part.Length == 0 || t.Contains(part))) r.Add(h);
+      return true; }, IntPtr.Zero);
+    return r;
+  }
+  public static string Title(IntPtr h) { var sb = new System.Text.StringBuilder(512); GetWindowTextW(h, sb, 512); return sb.ToString(); }
 }
 "@
 
@@ -139,7 +155,75 @@ $r = Rect $h
 Check 'remembered across app restart' (Near $r 60 90 720 520) "got $(Fmt $r)"
 Close-Subject $h
 
-# 5. pause stops restoring is UI-only; skipped. Quit cleanly.
+# --- 5. contents come back: real browsers, fully closed and reopened
+# Each browser gets a throwaway profile. Open a page, close the browser with
+# its X (WM_CLOSE), open it again with no address, and check the page is back.
+$Page = 'https://example.com/'
+$Want = 'Example Domain'
+
+function Wait-Title($part, $sec) {
+  $sw = [Diagnostics.Stopwatch]::StartNew()
+  while ($sw.Elapsed.TotalSeconds -lt $sec) {
+    $f = [W]::Find($part); if ($f.Count) { return $f[0] }
+    Start-Sleep -Milliseconds 200
+  }
+  return [IntPtr]::Zero
+}
+function Show-Windows($label) {
+  Write-Host "diag ($label) windows:"; foreach ($x in [W]::Find('')) { Write-Host "    '$([W]::Title($x))'" }
+}
+function Close-Browser($h, $procName) {
+  [W]::PostMessageW($h, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+  for ($i = 0; $i -lt 100 -and [W]::IsWindow($h); $i++) { Start-Sleep -Milliseconds 100 }
+  for ($i = 0; $i -lt 100 -and (Get-Process $procName -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 200 }
+  Start-Sleep -Seconds 2
+}
+function Test-Browser($name, $exePath, $procName, $argsFirst, $argsAgain) {
+  if (-not (Test-Path $exePath)) { Write-Host "SKIP  $name not installed ($exePath)"; return }
+  Get-Process $procName -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Seconds 1
+  Start-Process $exePath -ArgumentList $argsFirst | Out-Null
+  $h = Wait-Title $Want 40
+  if ($h -eq [IntPtr]::Zero) { Show-Windows $name; Check "$name opens the test page" $false ''; return }
+  Write-Host "$name showing: '$([W]::Title($h))'"
+  Start-Sleep -Seconds 3   # let it save its session
+  Close-Browser $h $procName
+  Check "$name closed" (([W]::Find($Want)).Count -eq 0) ''
+  Start-Process $exePath -ArgumentList $argsAgain | Out-Null
+  $h = Wait-Title $Want 25
+  if ($h -eq [IntPtr]::Zero) { Show-Windows "$name after reopen" }
+  Check "$name reopens with the page it had" ($h -ne [IntPtr]::Zero) $(if ($h -ne [IntPtr]::Zero) { "'$([W]::Title($h))'" } else { 'page did not come back' })
+  $blank = [W]::Find('New Tab') + [W]::Find('New tab')
+  Check "$name has no leftover blank window" ($blank.Count -eq 0) "$($blank.Count) blank"
+  foreach ($x in [W]::Find('')) { if ([W]::Title($x) -match 'Chrome|Edge|Firefox') { [W]::PostMessageW($x, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null } }
+  Start-Sleep -Seconds 3
+  Get-Process $procName -ErrorAction SilentlyContinue | Stop-Process -Force
+}
+
+$cr = '--no-first-run', '--no-default-browser-check', '--disable-search-engine-choice-screen', '--hide-crash-restore-bubble'
+$cd = Join-Path $tmp 'chrome-prof'
+Test-Browser 'Chrome' "$env:ProgramFiles\Google\Chrome\Application\chrome.exe" 'chrome' `
+  (@("--user-data-dir=$cd") + $cr + $Page) (@("--user-data-dir=$cd") + $cr)
+$ed = Join-Path $tmp 'edge-prof'
+Test-Browser 'Edge' "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe" 'msedge' `
+  (@("--user-data-dir=$ed") + $cr + $Page) (@("--user-data-dir=$ed") + $cr)
+
+# Firefox: a fresh named profile in the normal place (where WhereWasI looks).
+$ff = "$env:ProgramFiles\Mozilla Firefox\firefox.exe"
+if (Test-Path $ff) {
+  Start-Process $ff -ArgumentList '-CreateProfile', 'wwi' -Wait
+  $pd = Get-ChildItem "$env:APPDATA\Mozilla\Firefox\Profiles" -Directory | Where-Object Name -like '*.wwi' | Select-Object -First 1
+  # Quiet first run, so the test page is the only tab.
+  @('user_pref("browser.aboutwelcome.enabled", false);',
+    'user_pref("browser.startup.homepage_override.mstone", "ignore");',
+    'user_pref("browser.shell.checkDefaultBrowser", false);',
+    'user_pref("datareporting.policy.dataSubmissionPolicyBypassNotification", true);',
+    'user_pref("toolkit.telemetry.reportingpolicy.firstRun", false);',
+    'user_pref("trailhead.firstrun.didSeeAboutWelcome", true);') | Set-Content (Join-Path $pd.FullName 'user.js')
+  Test-Browser 'Firefox' $ff 'firefox' @('-P', 'wwi', '-no-remote', $Page) @('-P', 'wwi', '-no-remote')
+  Write-Host "Firefox user.js:"; Get-Content (Join-Path $pd.FullName 'user.js')
+} else { Write-Host "SKIP  Firefox not installed" }
+
+# 6. pause stops restoring is UI-only; skipped. Quit cleanly.
 Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
 
 Write-Host "`n----- log.txt -----"

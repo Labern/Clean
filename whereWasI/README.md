@@ -2,8 +2,8 @@
 
 <h1 align="center">WhereWasI</h1>
 
-<p align="center"><b>Close an app. Open it again. It's exactly where you left it.</b><br>
-Position, size, monitor and maximised state, for every app: Chrome, Edge, Firefox, Brave, Word, Excel, File Explorer, Notepad and the rest.</p>
+<p align="center"><b>Close an app. Open it again. It's exactly as you left it.</b><br>
+Your tabs, the page you were on, your documents, and the window's position, size and monitor.</p>
 
 <p align="center">
   <a href="https://github.com/Labern/Clean/raw/master/whereWasI/download/WhereWasI-Setup.exe"><b>⬇ Download WhereWasI for Windows (Setup.exe)</b></a><br>
@@ -23,21 +23,33 @@ Position, size, monitor and maximised state, for every app: Chrome, Edge, Firefo
 
 It starts with Windows automatically from now on.
 
+## What comes back
+
+Close an app with its **X**, as normal. When you open it again:
+
+| App | What comes back |
+|---|---|
+| **Chrome, Edge, Brave, Vivaldi, Opera** | All your tabs and windows |
+| **Firefox** | All your tabs and windows |
+| **Microsoft Store** | The app page you were on (e.g. ChatGPT), not the home page |
+| **Word, Excel, PowerPoint** | The documents you had open |
+| **Every app** | Position, size, monitor, maximised or snapped |
+
 ## Test it
 
-1. Open any app, such as Chrome.
-2. Drag the window somewhere obvious and resize it. Put it on your second monitor if you have one.
-3. **Close** the app.
-4. **Open it again.** Within about a second it jumps back to exactly that spot.
+1. Open **Chrome, Edge or Firefox** with a few tabs. Move the window somewhere obvious.
+2. **Close** it with the X.
+3. **Open it again** from the taskbar or Start menu. The tabs come back, in the same place.
+4. Open the **Microsoft Store** on any app's page. Close the Store, then reopen it. It goes back to that page.
+5. Open a saved **Word** document, close Word, then reopen Word from the Start menu. The document reopens.
 
 Then try these:
 
 - **Maximise** a window on monitor 2, close it, then reopen it.
 - **Snap** a window to half the screen (Win + ←), close it, then reopen it.
-- Open **two Word documents** side by side, close both, then reopen each one. Each goes back to its own place.
 - **Restart the PC**, then open your apps.
 
-> The window first appears where the app puts it, then moves into place a split second later. That's expected: Windows doesn't let any tool choose where another app's window opens.
+> Browsers may show a blank New Tab for a moment before your tabs come back, and windows may appear where the app puts them for a split second before moving into place. Both are expected: Windows doesn't let another program decide what an app opens with, so WhereWasI steps in the moment it appears.
 
 ## Feedback
 
@@ -60,12 +72,14 @@ You can also [open an issue](https://github.com/Labern/Clean/issues/new?title=Wh
 | **Forget all saved positions…** | Clears everything it has saved |
 | **Quit** | Exits until next login, or until you start it from the Start menu |
 
-## Known limits (v0.1)
+## Known limits (v0.2)
 
 - **Apps running as administrator** (e.g. Task Manager, admin terminals) can't be moved. Windows blocks it.
 - **Virtual desktops:** windows go back to their position, but not to a different virtual desktop.
 - **Full-screen games** are left alone.
-- **Inside the app:** this version restores the window itself. It doesn't restore tabs, scroll position or which page of a document you were on. Browsers can reopen their own tabs: in Chrome, go to **Settings → On start-up → Continue where you left off**.
+- **Inside other apps:** contents come back for the apps in the table above. For other apps, the window comes back to its place; what's inside depends on the app (many, like Notepad, restore themselves).
+- **Firefox:** WhereWasI turns on Firefox's own **Open previous windows and tabs** setting, and keeps it on.
+- **Word, Excel, PowerPoint:** only saved documents can be reopened (not a new, never-saved "Document1").
 - **Apps with several windows** (several Chrome windows, several Word docs) are matched by window title first, then by most recently closed.
 
 ## Uninstall
@@ -84,6 +98,11 @@ Go to **Settings → Apps → Installed apps → WhereWasI → Uninstall**. It a
 - When a new window of that app appears, the app waits for it to settle: the title has been stable for 300 ms, after at least 400 ms. It then picks a slot: same title first, otherwise the most recently closed, never one already occupied. It applies the slot with `SetWindowPlacement`, which works in workspace coordinates, so there's no taskbar creep. It re-checks at 0.3, 0.8, 1.6 and 3 s and re-applies if the app moved itself back.
 - Windows you are dragging, such as a Chrome tab being torn off into a new window, are never moved.
 - Open windows are saved to disk every 2 s, so a crash or power cut loses nothing.
+- Contents (`src/restore.rs`), per app, using each app's own front door:
+  - **Store:** a background thread reads the Store window through UI Automation, works out the product page (title above the Get button, plus ratings/screenshots), and looks up its Store id with the same catalogue service `winget` uses. On a fresh reopen it opens `ms-windows-store://pdp/?productid=<id>`.
+  - **Chromium browsers:** when the browser was fully closed with real pages and comes back on a blank New Tab, it sends the browser's own "reopen closed window" (Ctrl+Shift+T), then closes the leftover blank window.
+  - **Firefox:** `user_pref("browser.startup.page", 3)` in each profile's `user.js`.
+  - **Office:** document names from the title bar are matched to full paths in Office's own recent-files list (registry), and reopened when the app comes back on its start screen.
 
 Build it yourself:
 

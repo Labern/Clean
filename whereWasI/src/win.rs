@@ -8,6 +8,7 @@
 //! SetWindowPlacement, then re-check a few times in case the app moves itself.
 
 use crate::logic::{app_key, Rect, Slot, Store};
+use crate::restore::{Content, WinInfo, STORE_EXE};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::ffi::c_void;
@@ -115,7 +116,7 @@ const SKIP_CLASSES: &[&str] = &[
 // ---------------------------------------------------------------------------
 // small helpers
 
-fn w(s: &str) -> Vec<u16> {
+pub(crate) fn w(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
@@ -128,7 +129,7 @@ fn now_secs() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
-fn data_dir() -> PathBuf {
+pub(crate) fn data_dir() -> PathBuf {
     static DIR: OnceLock<PathBuf> = OnceLock::new();
     DIR.get_or_init(|| {
         let base = std::env::var_os("LOCALAPPDATA")
@@ -168,7 +169,7 @@ fn mouse_down() -> bool {
     unsafe { (GetAsyncKeyState(VK_LBUTTON as i32) as u16 & 0x8000) != 0 }
 }
 
-fn title(h: HWND) -> String {
+pub(crate) fn title(h: HWND) -> String {
     let mut buf = [0u16; 512];
     let n = unsafe { InternalGetWindowText(h, buf.as_mut_ptr(), buf.len() as i32) };
     String::from_utf16_lossy(&buf[..n.max(0) as usize])
@@ -344,7 +345,7 @@ fn mb(owner: HWND, text: &str, flags: u32) -> i32 {
     unsafe { MessageBoxW(owner, w(text).as_ptr(), w(APP_NAME).as_ptr(), flags | MB_SETFOREGROUND) }
 }
 
-fn shell_open(target: &str, args: Option<&str>) {
+pub(crate) fn shell_open(target: &str, args: Option<&str>) {
     let a = args.map(w);
     unsafe {
         ShellExecuteW(
@@ -358,7 +359,7 @@ fn shell_open(target: &str, args: Option<&str>) {
     }
 }
 
-fn url_encode(s: &str) -> String {
+pub(crate) fn url_encode(s: &str) -> String {
     let mut out = String::new();
     for b in s.bytes() {
         match b {
@@ -445,6 +446,7 @@ struct App {
     own_pid: u32,
     msg_taskbar_created: u32,
     restores: u64,
+    content: Content,
 }
 
 thread_local! {
@@ -494,6 +496,7 @@ impl App {
     }
 
     fn save(&mut self, force: bool) {
+        self.content.save();
         if !self.dirty && !force {
             return;
         }
@@ -526,6 +529,7 @@ impl App {
         let (key, exe) = if exe == "applicationframehost.exe" {
             match uwp_child_exe(h, pid) {
                 Some(child) => (app_key(&child, "uwp"), child),
+                None if title == "Microsoft Store" => (app_key(STORE_EXE, "uwp"), STORE_EXE.to_string()),
                 None if !title.is_empty() => (format!("uwp|{title}"), exe),
                 None => return None,
             }
@@ -623,6 +627,13 @@ impl App {
             EV_DESTROY => {
                 if let Some(t) = self.wins.remove(&h) {
                     if !t.key.is_empty() && !matches!(t.phase, Phase::Pending { .. }) {
+                        let remaining = self.wins.values().filter(|o| o.exe == t.exe).count();
+                        let discarded = self.content.discard.contains(&(h as isize));
+                        self.content.on_window_closed(h, &t.exe, &t.slot.title, remaining);
+                        if discarded {
+                            log(&format!("closed {} (leftover window, not remembered)", t.exe));
+                            return;
+                        }
                         let mut s = t.slot;
                         s.ts = now_secs();
                         log(&format!(
@@ -654,6 +665,13 @@ impl App {
         for h in busy {
             self.step(h);
         }
+        let infos: Vec<WinInfo> = self
+            .wins
+            .iter()
+            .filter(|(_, t)| !t.exe.is_empty())
+            .map(|(h, t)| WinInfo { hwnd: *h, exe: &t.exe })
+            .collect();
+        self.content.tick(&infos);
     }
 
     fn step(&mut self, h: HWND) {
@@ -756,7 +774,20 @@ impl App {
             .map(|(_, o)| o.slot.clone())
             .collect();
 
-        let target = if self.paused || drag {
+        if !self.paused {
+            let others: Vec<WinInfo> = self
+                .wins
+                .iter()
+                .filter(|(oh, o)| **oh != h && !o.exe.is_empty())
+                .map(|(oh, o)| WinInfo { hwnd: *oh, exe: &o.exe })
+                .collect();
+            self.content.on_window_ready(h, &exe, title_now, &others);
+        }
+        let hands_off = self.content.hands_off(&exe);
+        if hands_off {
+            log(&format!("skip {exe}: the app is restoring its own windows"));
+        }
+        let target = if self.paused || drag || hands_off {
             None
         } else {
             self.store.take_best(&key, title_now, &occupied)
@@ -930,19 +961,22 @@ fn show_menu(hwnd: HWND) {
 const HELP_TEXT: &str = "WhereWasI is running. Its icon is in the system tray, by the clock (click ^ if you can't see it).
 
 WHAT IT DOES
-Every app window you use is remembered: position, size, which monitor, maximised or not. Close an app, open it again, and it goes straight back to where it was.
+Close an app the normal way (the X). Open it again and it comes back as it was:
+- Every app: same position, size, monitor, maximised or not.
+- Chrome, Edge, Brave, Vivaldi, Opera: your tabs and windows come back.
+- Firefox: your tabs and windows come back.
+- Microsoft Store: back on the app page you were looking at.
+- Word, Excel, PowerPoint: the documents you had open reopen.
 
 TRY IT (1 minute)
-1. Open any app: Chrome, Edge, Firefox, Word, Notepad, File Explorer...
-2. Move and resize the window somewhere obvious (or onto another monitor).
-3. Close it.
-4. Open it again. Within a second it jumps back to exactly that spot.
-
-Also try: maximise a window on your second monitor, close, reopen.
+1. Open Chrome (or Edge or Firefox) with a few tabs. Move the window somewhere obvious.
+2. Close it with the X.
+3. Open it again from the taskbar or Start menu. Your tabs come back, in the same spot.
+4. Same with the Microsoft Store: open any app's page, close the Store, reopen it.
 
 GOOD TO KNOW
 - It starts with Windows automatically, so there's nothing to remember.
-- The window appears in the app's own spot for a split second, then moves. That's normal.
+- A browser may flash a blank New Tab for a moment before your tabs come back. That's normal.
 - Apps running as administrator can't be moved (Windows blocks it).
 - Right-click the tray icon to pause it, leave some apps alone, or send feedback.
 
@@ -1205,6 +1239,7 @@ pub fn run() {
             own_pid: GetCurrentProcessId(),
             msg_taskbar_created: RegisterWindowMessageW(w("TaskbarCreated").as_ptr()),
             restores: 0,
+            content: Content::new(),
         };
         app.reload_ignore();
         app.adopt_existing();

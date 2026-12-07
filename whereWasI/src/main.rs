@@ -1,6 +1,10 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+#[allow(dead_code)]
+mod content;
 mod logic;
+#[cfg(windows)]
+mod restore;
 #[cfg(windows)]
 mod win;
 

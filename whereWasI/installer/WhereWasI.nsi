@@ -1,12 +1,12 @@
 ; WhereWasI per-user installer (no admin rights needed).
-; Build: makensis -DVERSION=0.1.0 installer/WhereWasI.nsi
+; Build: makensis -DVERSION=0.2.0 installer/WhereWasI.nsi
 
 Unicode true
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
 
 !ifndef VERSION
-  !define VERSION "0.1.0"
+  !define VERSION "0.2.0"
 !endif
 !define APP "WhereWasI"
 !define EXE "WhereWasI.exe"
