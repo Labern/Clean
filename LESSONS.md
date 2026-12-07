@@ -179,3 +179,22 @@ moment something breaks. Each entry: what we saw, why, and the rule that prevent
   window is still missing.
 - **Rule:** in PowerShell P/Invoke, pass `[NullString]::Value` for a null string; and make a failing test print what it
   saw, so one run is enough to explain it (rule 9).
+
+### 7 Dec 2026 · WhereWasI · Maximising right after reopening was undone
+- **Saw:** CI: `FAIL maximised restored`. Log: `moved itself, re-applying` 3 s after the restore.
+- **Why:** after restoring a window, WhereWasI re-checked it for 3 s and put it back if it had moved, assuming the app
+  had moved itself. The user maximising it in that time looked the same, so it was undone.
+- **Fix:** a change between maximised, normal and minimised during the check is treated as the user and left alone;
+  the check window is now 2 s.
+- **Rule:** anything that "corrects" a window must be able to tell the user's action from the app's, and when it
+  can't, the user wins.
+
+### 7 Dec 2026 · WhereWasI · "Doesn't work. At all": it restored the frame, not the contents
+- **Saw:** tester had the Microsoft Store open on ChatGPT's page; it reopened in the right place, on the home page.
+  The owner: the app must open everything exactly as it was, contents included.
+- **Why:** v0.1 restored only window position and size. "Exactly as it was" was heard as geometry, when the owner
+  meant what was on screen.
+- **Fix:** v0.2 adds content restore where Windows or the app allows it (browsers' tabs, Office documents, Explorer
+  folders) and says plainly which apps cannot be restored from outside.
+- **Rule:** when the owner says "exactly as it was", that means what the person sees, not the window frame. Confirm
+  the observable result with a concrete example before building.

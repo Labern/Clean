@@ -75,7 +75,7 @@ const EV_UNCLOAKED: u32 = 0x8018;
 
 /// After a reposition, look again at these offsets and re-apply if the app
 /// moved itself back (Chrome, Office and Electron apps often do).
-const VERIFY_AT_MS: [u64; 4] = [300, 800, 1600, 3000];
+const VERIFY_AT_MS: [u64; 4] = [250, 600, 1200, 2000];
 const MAX_REAPPLY: u32 = 3;
 
 /// Processes whose windows are never touched.
@@ -612,6 +612,12 @@ impl App {
                     }
                 }
             }
+            EV_MINIMIZESTART if matches!(self.wins.get(&h).map(|t| &t.phase), Some(Phase::Verifying { .. })) => {
+                if let Some(t) = self.wins.get_mut(&h) {
+                    t.phase = Phase::Live;
+                }
+                self.refresh(h);
+            }
             EV_LOCATIONCHANGE | EV_MOVESIZEEND | EV_MINIMIZESTART | EV_MINIMIZEEND
             | EV_NAMECHANGE | EV_HIDE | EV_CLOAKED => self.refresh(h),
             EV_DESTROY => {
@@ -668,7 +674,19 @@ impl App {
                     return;
                 }
                 *checks += 1;
+                // A change of state (maximised <-> normal, or minimised) right
+                // after a restore is the user, not the app: never undo it.
+                if unsafe { IsIconic(h) } != 0 {
+                    t.phase = Phase::Live;
+                    return;
+                }
                 if let Some(cur) = read_slot(h) {
+                    if cur.maximized != target.maximized {
+                        log(&format!("  {}: user changed max state, leaving it", t.exe));
+                        t.phase = Phase::Live;
+                        self.refresh(h);
+                        return;
+                    }
                     if !cur.same_place(target) && *reapplies < MAX_REAPPLY && !mouse_down() {
                         *reapplies += 1;
                         log(&format!("  {} moved itself, re-applying ({})", t.exe, reapplies));
