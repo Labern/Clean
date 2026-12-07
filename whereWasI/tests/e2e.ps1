@@ -104,7 +104,11 @@ $h = Open-Subject; Start-Sleep -Seconds 2
 Start-Sleep -Seconds 2
 Write-Host "moved to: $(Fmt (Rect $h))"
 Close-Subject $h; Start-Sleep -Seconds 1
-$h = Open-Subject; Start-Sleep -Seconds 4
+$h = Open-Subject
+$sw = [Diagnostics.Stopwatch]::StartNew()
+while ($sw.ElapsedMilliseconds -lt 4000 -and -not (Near (Rect $h) 230 170 640 480)) { Start-Sleep -Milliseconds 20 }
+Write-Host "time from window found to back in place: $($sw.ElapsedMilliseconds) ms"
+Start-Sleep -Seconds 3
 $r = Rect $h
 Check 'position + size restored' (Near $r 230 170 640 480) "got $(Fmt $r), want [230,170 640x480]"
 

@@ -694,14 +694,26 @@ impl App {
                 }
                 let settled = age >= Duration::from_millis(400)
                     && title_since.elapsed() >= Duration::from_millis(300);
-                if !settled && age < Duration::from_millis(2500) {
-                    return;
-                }
                 let drag = *drag || mouse_down();
                 let title_now = ptitle.clone();
+                // Fast path: the title already names a window we saved (same
+                // document / page), so there is nothing to wait for.
+                let fast = !settled
+                    && age >= Duration::from_millis(100)
+                    && !title_now.is_empty()
+                    && self.has_saved_title(h, &title_now);
+                if !settled && !fast && age < Duration::from_millis(2500) {
+                    return;
+                }
                 self.resolve_pending(h, &title_now, drag, age);
             }
         }
+    }
+
+    fn has_saved_title(&self, h: HWND, title: &str) -> bool {
+        self.identify(h, title)
+            .and_then(|(key, _)| self.store.apps.get(&key))
+            .is_some_and(|v| v.iter().any(|s| s.title == title))
     }
 
     fn resolve_pending(&mut self, h: HWND, title_now: &str, drag: bool, age: Duration) {
@@ -1199,7 +1211,7 @@ pub fn run() {
             }
         }
 
-        SetTimer(hwnd, TIMER_TICK, 100, None);
+        SetTimer(hwnd, TIMER_TICK, 50, None);
         SetTimer(hwnd, TIMER_SAVE, 2000, None);
 
         // First run: show the instructions once.
