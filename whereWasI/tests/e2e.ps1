@@ -24,15 +24,27 @@ public static class W {
 "@
 
 $Title = 'WhereWasI Test Subject'
-$subject = Join-Path $env:RUNNER_TEMP 'subject.ps1'
-@"
-Add-Type -AssemblyName System.Windows.Forms
-`$f = New-Object System.Windows.Forms.Form
-`$f.Text = '$Title'
-`$f.StartPosition = 'WindowsDefaultLocation'
-`$f.Width = 500; `$f.Height = 380
-[System.Windows.Forms.Application]::Run(`$f)
-"@ | Set-Content -Encoding UTF8 $subject
+# The subject is a tiny compiled WinForms app (a separate process, normal
+# window, no position memory of its own). Launching it through a hidden
+# PowerShell does not work: Windows applies the parent's SW_HIDE to the
+# first window the child shows, so the window never appears.
+$tmp = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { $env:TEMP }
+$subjectExe = Join-Path $tmp 'WwiSubject.exe'
+if (-not (Test-Path $subjectExe)) {
+  Add-Type -OutputAssembly $subjectExe -OutputType WindowsApplication `
+    -ReferencedAssemblies System.Windows.Forms, System.Drawing -TypeDefinition @"
+using System.Windows.Forms;
+public static class Subject {
+  public static void Main() {
+    var f = new Form();
+    f.Text = "$Title";
+    f.StartPosition = FormStartPosition.WindowsDefaultLocation;
+    f.Width = 500; f.Height = 380;
+    Application.Run(f);
+  }
+}
+"@
+}
 
 $failures = @()
 function Check($name, $ok, $detail) {
@@ -41,7 +53,7 @@ function Check($name, $ok, $detail) {
 }
 
 function Open-Subject {
-  Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', $subject | Out-Null
+  Start-Process $subjectExe | Out-Null
   for ($i = 0; $i -lt 100; $i++) {
     $h = [W]::FindWindowW($null, $Title)
     if ($h -ne [IntPtr]::Zero) { return $h }

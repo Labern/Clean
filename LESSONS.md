@@ -162,3 +162,11 @@ moment something breaks. Each entry: what we saw, why, and the rule that prevent
   and the app writes `log.txt` so that run can be read back.
 - **Rule:** say plainly which parts are untested, and build in a log for the first real run.
 
+
+### 7 Dec 2026 · WhereWasI · CI test window "never appeared"
+- **Saw:** the first real-Windows run passed every install check, then failed with `subject window never appeared`.
+- **Why:** the test opened its WinForms window from `powershell -WindowStyle Hidden`. Windows hands the parent's
+  hide flag to the first window the child shows, so the test window was created hidden. A test bug, not an app bug.
+- **Fix:** the test window is now a tiny compiled exe started normally.
+- **Rule:** never launch a window you need to see through a hidden launcher; and when a test fails, first check
+  whether the test or the product is at fault before changing the product (rule 9).
