@@ -1,0 +1,417 @@
+=== bits | Bits, bytes and the named casts
+@keys bit byte flag mask bitwise and or xor not shift hex binary sizeof padding alignment layout reinterpret_cast const_cast dynamic_cast static_cast
+@src run jsf
+@lede
+Underneath every type is a row of bits. C++ lets you work on them directly: set one, clear one, test one, slide them left and right. Engines, network messages and hardware registers are full of this, and it is a small subject once each piece has a name.
+
+## Writing numbers bit by bit
+
+A byte is eight bits. A number can be written in binary with the prefix `0b`, one digit per bit, or in hexadecimal with the prefix `0x`, one digit per four bits. `0b00001010`, `0x0A` and `10` are the same number.
+
+## Flags and masks
+
+A **flag** is a single bit you care about, used as a yes or no. One byte can hold eight independent flags. A **mask** is a number with chosen bits set to 1, used to pick out or change those bits in another number.
+
+Six operators work on bits. They treat each bit position separately.
+
+@table Operator || What it does to each bit position
+`a & b` || 1 only where both are 1. *and*
+`a | b` || 1 where either is 1. *or*
+`a ^ b` || 1 where the two differ. *exclusive or*
+`~a` || Every bit turned over
+`a << count` || Every bit moved `count` places towards the high end. Zeros come in at the low end
+`a >> count` || Every bit moved `count` places towards the low end
+@end
+
+With a mask that has one bit set, four lines do everything that is ever done to a flag.
+
+@table To || You write || Why it works
+Turn the flag on || `flags |= mask;` || *or* with 1 gives 1. Every other bit is *or* with 0 and stays as it was
+Turn the flag off || `flags &= ~mask;` || `~mask` is 0 at the flag and 1 everywhere else. *and* with 0 gives 0, and with 1 leaves a bit alone
+Test the flag || `(flags & mask) != 0` || *and* keeps only the flag's bit. The result is zero only if that bit was off
+Flip the flag || `flags ^= mask;` || *exclusive or* with 1 turns a bit over
+@end
+
+Each of `|=`, `&=` and `^=` is the compound form: `flags |= mask` means `flags = flags | mask`.
+
+Shifts and masks together take a packed number apart. To read the third byte of a 32-bit value, shift it down sixteen places and *and* with `0xFF`, which keeps the lowest eight bits.
+
+## How a struct is laid out
+
+A struct's members are placed in the order they are declared, and the processor wants each one at an address that is a multiple of its own size. To arrange that, the compiler leaves unused bytes between members, called *padding*. The order of the members therefore changes the size of the struct. Largest members first wastes least.
+
+## The four named casts
+
+Part [[values]] used `static_cast`. There are four, and each names a different kind of conversion, so that a reader can see which is happening and a search can find the dangerous ones.
+
+@table Cast || What it does
+`static_cast<Type>(value)` || An ordinary conversion between related types: number to number, enum to number
+`dynamic_cast<Derived*>(basePointer)` || Checks, while the program runs, whether the object really is a Derived. Gives `nullptr` if it is not. Needs a virtual function in the base
+`const_cast<Type>(value)` || Removes `const`. Almost always a sign that something is wrong
+`reinterpret_cast<Type>(value)` || Treats the same bytes as a different type. For hardware addresses and raw memory, and nowhere else
+@end
+
+The C form, `(int) value`, will do whichever of these it needs to without saying which. That is why modern code avoids it.
+
+The program models the doors of a car as four flags in one byte. It is not Tesla's code.
+
+@prog bits
+#include <cstdint>    // std::uint8_t, std::uint32_t, std::int64_t: whole numbers of an exact size
+#include <iostream>   // std::cout: prints text to the terminal
+
+constexpr std::uint8_t frontLeftDoor {0b00000001};   //#masks
+constexpr std::uint8_t frontRightDoor {0b00000010};   //#masks
+constexpr std::uint8_t rearLeftDoor {0b00000100};   //#masks
+constexpr std::uint8_t rearRightDoor {0b00001000};   //#masks
+
+struct LooselyPacked   //#loose
+{
+    std::uint8_t gear;
+    std::int64_t odometer;
+    std::uint8_t doors;
+};
+
+struct TightlyPacked   //#tight
+{
+    std::int64_t odometer;
+    std::uint8_t gear;
+    std::uint8_t doors;
+};
+
+int main()
+{
+    std::uint8_t openDoors {0};   //#flags
+
+    openDoors |= frontLeftDoor;   //#set
+    openDoors |= rearRightDoor;   //#set
+    std::cout << "two doors open, as a number: " << static_cast<int>(openDoors) << "\n";   //#number
+
+    bool rearRightIsOpen {(openDoors & rearRightDoor) != 0};   //#test
+    bool rearLeftIsOpen {(openDoors & rearLeftDoor) != 0};   //#test
+    std::cout << "rear right open: " << rearRightIsOpen << ", rear left open: " << rearLeftIsOpen << "\n";
+
+    openDoors &= ~frontLeftDoor;   //#clear
+    openDoors ^= frontRightDoor;   //#flip
+    std::cout << "after closing one and flipping another: " << static_cast<int>(openDoors) << "\n";
+
+    std::cout << "1 << 3 is " << (1 << 3) << ", and 0x0F is " << 0x0F << "\n";   //#shift
+
+    std::uint32_t colour {0x33AAFF};   //#packed
+    std::uint32_t red {(colour >> 16) & 0xFF};   //#unpack
+    std::uint32_t green {(colour >> 8) & 0xFF};   //#unpack
+    std::uint32_t blue {colour & 0xFF};   //#unpack
+    std::cout << "red " << red << ", green " << green << ", blue " << blue << "\n";
+
+    std::cout << "loosely packed: " << sizeof(LooselyPacked) << " bytes, tightly packed: ";
+    std::cout << sizeof(TightlyPacked) << " bytes\n";   //#sizes
+    return 0;
+}
+@end
+@note masks :: constexpr std::uint8_t name {0b00000001};
+**Four masks, one bit each.** Written in binary so the bit can be seen. As numbers they are 1, 2, 4 and 8.
+@note flags
+**One byte, eight possible flags, all off.**
+@note set :: flags |= mask;
+**Two flags turned on.** The byte is now `00001001`.
+@note number
+**Only the pattern matters.** As a number that byte is 9, which means nothing. What matters is which bits are 1.
+@note test :: (flags & mask) != 0
+**Is this flag on?** *and* with the mask leaves that one bit. The rear right is on. The rear left is not.
+@note clear :: flags &= ~mask;
+**One flag turned off.** `~frontLeftDoor` is `11111110`. *and* with it clears the lowest bit and keeps the rest.
+@note flip :: flags ^= mask;
+**One flag turned over.** The front right door was closed and is now open. The byte is `00001010`, which is 10.
+@note shift :: value << count
+**Moving bits.** A 1 moved three places up is 8. `0x0F` is the low four bits set: 15.
+@note packed+unpack :: (value >> count) & mask
+**Three bytes packed into one number, and taken out again.** Shift the wanted byte down to the bottom, then keep the low eight bits. `0x33` is 51, `0xAA` is 170, `0xFF` is 255.
+@note loose+tight+sizes
+**The same three members in two orders.** In the first, seven unused bytes follow `gear` so that `odometer` sits at a multiple of eight, and seven more follow `doors`. 24 bytes. In the second, the two small members share the space after the large one. 16 bytes.
+
+@watch
+- `&` and `|` work on bits. `&&` and `||` work on true and false. `if (flags & mask)` and `if (flags && mask)` ask different questions.
+- `==` and `!=` bind more tightly than `&`. `flags & mask != 0` is read as `flags & (mask != 0)`. Keep the brackets.
+- Shifting by more places than the type has bits, or shifting a negative number left, is undefined behaviour.
+- The layout of a struct, padding included, is decided by the compiler for the machine. Do not write a struct's raw bytes to a file or a network and expect another machine to read them.
+@cards machine
+
+=== threads | Threads
+@keys thread jthread mutex lock_guard atomic data race concurrency join shared lock parallel
+@src run
+@lede
+A thread is a second line of execution inside the same program, sharing the same memory. Two threads let a program do two things at once. They also let two pieces of code change the same variable at once, and almost everything about threads is about preventing that.
+
+A program starts with one thread, running `main`. Creating a `std::thread` starts another, running a function you give it, at the same time as the first. On a processor with several cores they really do run simultaneously.
+
+`std::jthread`, from C++20, is the kind to use. Its destructor waits for the thread to finish. Waiting for a thread is called *joining* it. A plain `std::thread` must be joined by hand before it is destroyed, or the program is ended.
+
+## The problem
+
+All threads see the same variables. `count = count + 1` is three steps for the processor: read the value, add one, write it back. If two threads do this at the same moment, both can read the same old value, and one addition is lost. When two threads touch the same variable, at least one of them writes, and nothing coordinates them, that is a *data race*. A data race is undefined behaviour.
+
+There are two tools.
+
+**std::atomic.** `std::atomic<int>` is an int on which each operation happens as one indivisible step. `++counter` on an atomic can never be interleaved with another thread's `++counter`. It is the right tool for a single number.
+
+**std::mutex.** A mutex is a lock. Only one thread can hold it at a time. A thread that wants it while another holds it waits. Code that touches shared data takes the lock first and releases it after, so only one thread is ever in that code.
+
+The lock must be released on every path, including an early return or an exception. That is the job resource acquisition is initialisation was made for. `std::lock_guard<std::mutex>` is a small object that takes the lock in its constructor and releases it in its destructor. The lock is held for exactly as long as the guard exists.
+
+@prog threads threads
+#include <atomic>     // std::atomic: a value several threads may change safely
+#include <iostream>   // std::cout: prints text to the terminal
+#include <mutex>      // std::mutex and std::lock_guard: one thread at a time
+#include <thread>     // std::jthread: a thread that waits for itself when destroyed
+#include <vector>     // std::vector: a row of values that can grow
+
+int main()
+{
+    std::atomic<int> ordersCounted {0};   //#atomic
+    std::vector<int> pricesSeen {};   //#shared
+    std::mutex pricesLock {};   //#mutex
+
+    auto takeOrders = [&ordersCounted, &pricesSeen, &pricesLock](int firstPrice)   //#work
+    {
+        for (int order {0}; order < 1000; ++order)
+        {
+            ++ordersCounted;   //#increment
+            std::lock_guard<std::mutex> guard {pricesLock};   //#guard
+            pricesSeen.push_back(firstPrice + order);   //#push
+        }   //#unlock
+    };
+
+    {
+        std::jthread firstTaker {takeOrders, 15000};   //#start
+        std::jthread secondTaker {takeOrders, 16000};   //#start
+    }   //#join
+
+    std::cout << ordersCounted.load() << " orders counted, ";   //#result
+    std::cout << pricesSeen.size() << " prices stored\n";   //#result
+    return 0;
+}
+@end
+@note atomic :: std::atomic<Type> name {value};
+**A counter both threads may change.** Each operation on it is one indivisible step.
+@note shared+mutex :: std::mutex name {};
+**Shared data, and the lock that protects it.** A vector is not safe to change from two threads at once: `push_back` moves several pointers. The mutex itself holds no data. The rule that it guards `pricesSeen` exists only in the code that follows it.
+@note work
+**The work each thread will do.** A lambda that captures the three shared objects by reference and takes a starting price.
+@note increment
+**Safe without a lock.** The atomic makes the addition indivisible.
+@note guard+push+unlock :: std::lock_guard<std::mutex> name {mutex};
+**Lock, change, unlock.** Creating the guard takes the lock, waiting if the other thread has it. The `push_back` then runs with no other thread inside. At the closing brace of the loop body the guard is destroyed and the lock is released, a thousand times over.
+@note start :: std::jthread name {function, arguments};
+**Two threads start.** Each begins running the lambda at once, with its own starting price. From here three threads are running: these two, and `main`.
+@note join
+**Both are waited for here.** At the closing brace the two `std::jthread` objects are destroyed, and each destructor waits for its thread to finish.
+@note result
+**Nothing was lost.** Two thousand counted and two thousand stored, on every run. Without the atomic and the lock, the numbers would differ from run to run.
+
+@watch
+- A data race does not show up reliably. The program can pass a thousand runs and fail on the next. It has to be prevented by design, not found by testing.
+- A lambda run by a thread must not capture by reference anything that is destroyed before the thread finishes.
+- Two threads that each hold one lock and wait for the other's wait for ever. This is a *deadlock*. Take locks in the same order everywhere.
+- Hold a lock for as short a time as possible. While one thread holds it, every other thread that needs it is standing still.
+@cards threads
+
+=== dialects | Older C++, C, and Unreal: code you did not write
+@keys dialect older legacy c style typedef null define macro printf malloc free unreal uclass uproperty generated_body prefix forward declaration cast enum struct
+@src run jsf misra epic tesla google llvm
+@lede
+Every codebase writes C++ in its own way. Code from before 2011 looks different from code written now. C looks different again. Unreal adds a layer of its own on top. Underneath, all of it is made of the lines in part [[reading]], and the differences are a short list.
+
+## Older C++ and C
+
+Modern C++ dates from the 2011 standard. Before it there was no `auto`, no `nullptr`, no range-based for, no lambdas, no `override`, no brace initialisation, no smart pointers in common use. C has none of those and no classes, templates or references either. Reading older code is mostly a matter of recognising the older spelling of something you know.
+
+@table Older spelling || What it is || Modern spelling
+`NULL` or `0` for a pointer || A pointer to nothing || `nullptr`
+`typedef unsigned char u8;` || A second name for a type. The new name comes last || `using u8 = unsigned char;`
+`#define MAX_CATS 4` || A text replacement done before compiling. No type, no scope || `constexpr int maxCats {4};`
+`#define SQUARE(x) ((x) * (x))` || A macro that takes arguments. Text replacement that looks like a function || A function, or a function template
+`(int) value` || A C cast. It does not say which kind of conversion it is || `static_cast<int>(value)`
+`enum Room { ROOM_KITCHEN };` || A plain enum. Its names are bare and turn into numbers freely || `enum class Room { Kitchen };`
+`typedef struct { ... } Name;` || C's way of naming a struct so that `struct` need not be repeated || `struct Name { ... };`
+`const char* name` || A C string: the address of the first character, ending at a zero byte || `std::string`, `std::string_view`
+`int values [4];` and a separate length || A built-in row. Passed to a function it becomes a pointer and forgets its length || `std::array`, `std::vector`, `std::span`
+`malloc` and `free` || C's heap. No constructors or destructors run || `std::make_unique`, containers
+`printf("%d\n", value);` || C's printing. Each `%` code must match the type of its argument || `std::cout`
+`for (i = 0; i < n; i++)` with `int i;` declared above || The counting loop, with its variable declared at the top of the function || The range-based for
+`virtual void f();` in a derived class || Replacing a virtual function, with nothing to check it || `void f() override;`
+@end
+
+A line that begins with `#` is an instruction to the preprocessor, from part [[names]]. `#define` is the one to understand. It records a name and a replacement text. From then on, wherever the name appears, the replacement is pasted in before the compiler sees the code. A *macro* is a name defined this way. One that takes arguments, such as `SQUARE(x)`, is a *function-like macro*. It is not a function. Its argument is pasted in as text, which is why careful macros wrap everything in brackets.
+
+The program below is written entirely in the older style, and it compiles as C++ today. Each note gives the modern form.
+
+@prog older
+#include <cstdio>    // std::printf: C's way of printing
+#include <cstdlib>   // std::malloc and std::free: C's way of asking for memory
+#include <cstring>   // std::strlen: counts the characters in a C string
+
+#define MAX_CATS 4   //#define
+#define SQUARE(x) ((x) * (x))   //#macro
+
+typedef unsigned char u8;   //#typedef
+
+typedef struct   //#cstruct
+{
+    const char* name;   //#cstring
+    u8 isKitten;
+} CatRecord;   //#cstruct
+
+enum Room   //#plainenum
+{
+    ROOM_KITCHEN,
+    ROOM_BEDROOM
+};
+
+int main()
+{
+    CatRecord cats [MAX_CATS] =   //#carray
+    {
+        {"Misato", 1}, {"Pen Pen", 1}, {"Ranni", 0}, {"Big Man", 0}
+    };
+
+    int kittens = 0;   //#cinit
+    int i;   //#cloop
+    for (i = 0; i < MAX_CATS; i++)   //#cloop
+    {
+        if (cats[i].isKitten)   //#truthy
+        {
+            kittens++;
+        }
+    }
+
+    int* lapTimes = (int*) std::malloc(MAX_CATS * sizeof(int));   //#malloc
+    if (lapTimes == NULL)   //#null
+    {
+        return 1;
+    }
+    lapTimes[0] = SQUARE(3);   //#usemacro
+
+    std::printf("%d kittens out of %d cats\n", kittens, MAX_CATS);   //#printf
+    std::printf("%s is %d letters long\n", cats[0].name, (int) std::strlen(cats[0].name));   //#ccast
+    std::printf("the macro gave %d\n", lapTimes[0]);
+    std::free(lapTimes);   //#free
+
+    Room room = ROOM_BEDROOM;   //#bare
+    int roomAsNumber = room;   //#converts
+    std::printf("ROOM_BEDROOM is %d\n", roomAsNumber);
+    return 0;
+}
+@end
+@note define :: #define NAME replacement
+**A macro used as a constant.** Before compiling, every `MAX_CATS` in the file is replaced by the text `4`. It has no type and ignores namespaces and braces. Names in capitals usually mean a macro. Modern form: `constexpr int maxCats {4};`.
+@note macro+usemacro :: #define NAME(argument) replacement
+**A function-like macro.** `SQUARE(3)` becomes the text `((3) * (3))`. Modern form: a function, which checks types and evaluates its argument once.
+@note typedef :: typedef ExistingType NewName;
+**An alias, the old way round.** `u8` is another name for `unsigned char`. Modern form: `using u8 = unsigned char;`.
+@note cstruct :: typedef struct\n{\n    ...\n} Name;
+**A struct with no name of its own, given one by typedef.** In C a struct's name must otherwise be written `struct Name` every time. C++ never needed this, and it is in every C header.
+@note cstring :: const char* name
+**A C string.** A pointer to the first character. The text ends at the first byte that is zero, and nothing stores its length. `std::strlen` finds the length by counting up to that zero.
+@note plainenum+bare+converts :: enum Name\n{\n    VALUE\n};
+**A plain enum.** Its values are written bare, without `Room::`, which is why old code puts a prefix in the names themselves. It converts to an `int` with no cast. Modern form: `enum class`.
+@note carray :: Type name [count] =\n{\n    ...\n};
+**A built-in row of structs, set with an equals sign and braces.** Each inner pair of braces is one `CatRecord`.
+@note cinit+cloop :: int i;\nfor (i = 0; i < count; i++)
+**Equals for starting values, and a loop variable declared before the loop.** `i++` adds one, like `++i`. Modern form: a range-based for.
+@note truthy
+**A number used as a condition.** Zero is false and anything else is true.
+@note malloc+null+free :: Type* name = (Type*) std::malloc(bytes);
+**C's heap.** `malloc` is given a number of bytes and returns an address with no type, which the C cast in front turns into an `int*`. It returns `NULL` on failure. `free` gives the memory back. Modern form: `std::vector<int> lapTimes (4);`.
+@note printf+ccast :: std::printf("format", values);
+**C's printing.** The first argument is a pattern. `%d` stands for an int and `%s` for a C string, filled in from the arguments that follow, in order. Nothing checks that they match except compiler warnings. `(int)` is a C cast.
+
+## Unreal's dialect
+
+Unreal is modern C++ with three additions.
+
+**Names carry prefixes.** Epic's coding standard lists them: `T` for template classes, `U` for classes that inherit from `UObject`, `A` for those that inherit from `AActor`, `S` for those that inherit from `SWidget`, `I` for abstract interfaces, `E` for enums, and `F` for most other classes. A `bool` variable must start with a lower-case `b`.
+
+**Macros in capitals mark things for the engine.** `UCLASS()`, `GENERATED_BODY()`, `UPROPERTY(...)` and `UFUNCTION(...)` are macros. To the C++ compiler they are almost nothing. They are read by a separate program that runs before the compiler, the Unreal Header Tool, which writes a companion file of generated code making the marked classes, members and functions known to the editor, to Blueprints and to the engine's memory management.
+
+**The engine has its own library.** `TArray`, `TMap`, `FString` and `TObjectPtr` stand where `std::vector`, `std::unordered_map`, `std::string` and a pointer would. Exact-size numbers are `int32` and `uint8`. `Super::` names the base class, where this guide wrote the base's name.
+
+One more piece of syntax appears at the top of most headers. A *forward declaration*, `class Name;`, tells the compiler that a class of that name exists without saying what is in it. That is enough to declare pointers and references to it, and it avoids including a whole header.
+
+The header below is the shape of a character class. It is modelled on the kind of class you wrote for the mirror character. It is not your file.
+
+@prog unreal_header fragment dir=unreal as=MirrorCharacter.h
+#pragma once   //#once
+
+#include "CoreMinimal.h"   //#includes
+#include "GameFramework/Character.h"   //#includes
+#include "MirrorCharacter.generated.h"   //#includes
+
+class UInputAction;   //#forward
+struct FInputActionValue;   //#forward
+
+UCLASS()   //#uclass
+class MIRRORGAME_API AMirrorCharacter : public ACharacter   //#class
+{
+    GENERATED_BODY()   //#body
+
+public:
+    AMirrorCharacter();   //#ctor
+
+    virtual void Tick(float DeltaTime) override;   //#overrides
+    virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;   //#overrides
+
+protected:
+    virtual void BeginPlay() override;   //#overrides
+
+    void Move(const FInputActionValue& Value);   //#handler
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")   //#property
+    TObjectPtr<UInputAction> MoveAction;   //#property
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mirror")   //#value
+    float MirrorJumpVelocity = 600.0f;   //#value
+
+    UPROPERTY(EditAnywhere, Category = "Mirror")   //#target
+    TObjectPtr<ACharacter> CharacterToMirror;   //#target
+};
+@end
+@note once :: #pragma once
+**The include guard in its one-line form.**
+@note includes
+**Three includes, in an order Unreal fixes.** The engine's basic types. The parent class's header. And last, always last, the file the Header Tool writes for this class.
+@note forward :: class Name;
+**Forward declarations.** The header only mentions these two types through a pointer and a reference, so it does not need their headers.
+@note uclass+body :: UCLASS()\nGENERATED_BODY()
+**Two macros.** `UCLASS()` marks the class for the Header Tool. `GENERATED_BODY()` is where the generated code is pasted into the class. Neither ends in a semicolon.
+@note class :: class MODULE_API AName : public ACharacter
+**An ordinary class heading with two Unreal touches.** `MIRRORGAME_API` is a macro that makes the class usable from other modules of the game. The `A` prefix says it is an actor. After the colon, plain public inheritance from part [[inheritance]].
+@note ctor
+**Kind: constructor, declared.** Its body is in the `.cpp` file, as `AMirrorCharacter::AMirrorCharacter()`.
+@note overrides :: virtual ReturnType Name(parameters) override;
+**Virtual functions of the engine's base classes, replaced.** The engine calls `BeginPlay` once when the character enters the level and `Tick` every frame, through a base pointer. Unreal's style writes both `virtual` and `override`.
+@note handler
+**An ordinary member function.** It takes its parameter by const reference, as part [[funcs]] described.
+@note property+value+target :: UPROPERTY(specifiers)\nType Name;
+**A data member marked for the engine.** The macro sits on the line above the member. Its words say how the editor and Blueprints may see the member. `TObjectPtr<UInputAction>` is a class template filled in with a type: Unreal's pointer to an engine object. `600.0f` is a `float` literal, and Unreal's style gives members their defaults with an equals sign.
+
+## A method for any file you did not write
+
+@table Step || What to do
+1 || Find the dialect. Capital macros and prefixed names: an engine. `typedef struct` and `malloc`: C. `auto`, lambdas and smart pointers: modern C++
+2 || Read the includes. They say what the file depends on, and the project's own headers are its dictionary
+3 || Sort each line into its kind, as in part [[reading]]. Declaration, definition, creation, assignment, expression or statement
+4 || For each type you do not know, find where it is declared. An alias, a macro or a template usually hides something you do know
+5 || For each function, read its heading before its body: what goes in, what comes out, what it may change
+6 || For each object, ask who owns it and when it dies
+7 || Say each line aloud in English. If you can, you have read it
+@end
+
+@watch
+- A macro is not bound by namespaces, classes or braces. A macro named `max` will replace every `max` in every file that comes after it.
+- Function-like macros evaluate their arguments as often as they appear in the replacement. `SQUARE(i++)` adds one to `i` twice.
+- In Unreal, never write a semicolon after `UCLASS()` or `GENERATED_BODY()`, and keep the `.generated.h` include last.
+- Old code is not wrong because it is old. `typedef`, `NULL` and plain loops still compile and still work. Recognise them and read on.
+@cards dialects
+@card engine
+Epic's coding standard is a dialect by addition: prefixes on every type, its own containers, its own macros. Under them, it says, Unreal *compiles with a language version of C++20 by default*.
+@card you
+The Ocarina of Time decompilation is C. Stroustrup's books are modern standard C++. Unreal is Epic's dialect. The same six kinds of line are under all three.

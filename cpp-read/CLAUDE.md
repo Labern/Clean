@@ -6,7 +6,11 @@ one web page with a tab for each. Live at https://labern.github.io/Clean/cpp-rea
 - `index.html` — the web page. Tabs Short / Medium / Long. As you scroll, the note being read lights up its lines
   in the program beside it. A four-notch text size slider in the bar: the first notch is the original size and is the
   default, the last is 150% (his instructions, 7 Dec 2026). Every pixel length in the page's CSS is multiplied by `--s`.
-- `cpp-read-short.pdf`, `cpp-read-medium.pdf` — landscape pages so the layout holds at 150% type. Kept as they are.
+- `cpp-read-short.pdf` — the short guide, rewritten 8 Dec 2026 at his request ("Make a better one", then "We go deep" and
+  "the STL in immense detail"): 32 parts, 39 programs, A4 portrait in the OrderBook look. Parts 1 to 13 the language,
+  14 to 29 the deep subjects with templates first and the standard library piece by piece, 30 to 32 bits, threads, dialects.
+  Source: `make/short2/*.txt`, built by `make/build_short2.py` (markup at the top of that file), programs in `code/short/`.
+- `cpp-read-medium.pdf` — landscape pages. Kept as it is. Its code face still joins `!=` into one shape (see LESSONS.md).
 - `cpp-read-long.pdf` — the long guide, 226 pages, A4 portrait, in the OrderBook look (DM Sans, white on black, a white
   rule under headings, colour only in code). 23 parts; part 23 is libraries: Unreal, SDL, Dear ImGui, Qt.
 - Search: the button at the top right of the page finds parts and notes by subject in the tab that is open.
@@ -29,6 +33,10 @@ one web page with a tab for each. Live at https://labern.github.io/Clean/cpp-rea
   OrderBook style.
 
 ## Building
+`python3 make/build_short2.py check` compiles and runs the short guide's programs and runs the checks;
+without `check` it also writes the Short tab into `index.html`, `cpp-read-short.pdf`, and `/tmp/cpp-read-short/out/artifact.html`.
+The older builders below are for the medium and long guides.
+
 `python3 build_short.py`, `build_medium.py`, `build_long.py` (add `check` to only compile and run the programs, or
 `only=key` for one part), then `build_html.py` for the page (`out/index.html` for the artifact, `out/github.html` for
 GitHub, which adds the PDF and file links). `make/STATE.md` records where the work stands.

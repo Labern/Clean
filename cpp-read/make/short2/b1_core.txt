@@ -1,0 +1,590 @@
+=== pointers | Pointers, and where const goes
+@keys pointer address star ampersand arrow nullptr null dereference reference const right to left dangling auto
+@src run jsf epic chromium
+@lede
+A pointer is a variable that holds the address of another object. Once that sentence is solid, the three symbols that go with it stop being noise: one makes an address, one follows it, and one follows it to a member.
+
+Every object lives somewhere in memory, and the place has a number: its *address*. A **pointer** is a variable whose value is an address. On a 64-bit machine a pointer is eight bytes, whatever it points at.
+
+The symbols `*` and `&` each have two jobs, and which job depends on where they stand.
+
+@table Where it stands || What it means
+`Cat* name` in a declaration || `*` is part of the type: pointer to Cat
+`*name` in an expression || Follow the pointer: the Cat it points at
+`Cat& name` in a declaration || `&` is part of the type: reference to Cat
+`&name` in an expression || The address of `name`
+`name->member` || Follow the pointer, then reach a member. Short for `(*name).member`
+@end
+
+**nullptr** is the value of a pointer that points at nothing. Following a null pointer is undefined behaviour, so code that receives a pointer checks it first.
+
+## A pointer and a reference
+
+Both are an address in the machine. They differ in what you may do with them.
+
+@table A reference || A pointer
+Must be attached to an object when it is created || May be created pointing at nothing
+Stays attached to that object for good || Can be aimed at a different object later
+Is never null || Can be `nullptr`
+Is used like the object itself: `name.member` || Needs `*` or `->` to reach the object
+@end
+
+So a reference says: there is an object, and it will not change. A pointer says: there may be an object, and which one may change.
+
+## Reading const
+
+`const` applies to whatever is on its left. If nothing is on its left, it applies to what is on its right. The reliable method is to read the declaration from right to left.
+
+`const Cat* name` reads: `name` is a pointer, to a Cat, that is const. The Cat cannot be changed through this pointer. The pointer itself can be aimed elsewhere.
+
+`Cat* const name` reads: `name` is a const pointer, to a Cat. The pointer cannot be aimed elsewhere. The Cat can be changed through it.
+
+`const Cat* const name` is both at once.
+
+@prog pointers
+#include <iostream>   // std::cout: prints text to the terminal
+#include <string>     // std::string: text that looks after its own memory
+
+struct Cat
+{
+    std::string name;
+    int gramsEaten;
+};
+
+int main()
+{
+    Cat misato {"Misato", 0};
+    Cat penPen {"Pen Pen", 0};
+
+    Cat* catAtTheBowl {&misato};   //#ptr
+    catAtTheBowl->gramsEaten = 30;   //#arrow
+    (*catAtTheBowl).gramsEaten = 35;   //#deref
+
+    catAtTheBowl = &penPen;   //#reaim
+    catAtTheBowl->gramsEaten = 20;   //#reaim
+
+    Cat& sameCatAsMisato {misato};   //#ref
+    sameCatAsMisato.gramsEaten = 40;   //#refuse
+
+    const Cat* catToLookAt {&penPen};   //#ptrtoconst
+    Cat* const ownerOfTheBowl {&misato};   //#constptr
+    ownerOfTheBowl->gramsEaten = 45;   //#constptr
+
+    catAtTheBowl = nullptr;   //#null
+    if (catAtTheBowl == nullptr)   //#check
+    {
+        std::cout << "nobody is at the bowl\n";
+    }
+
+    std::cout << misato.name << " ate " << misato.gramsEaten << "\n";
+    std::cout << catToLookAt->name << " ate " << catToLookAt->gramsEaten << "\n";
+    std::cout << "a pointer is " << sizeof(catAtTheBowl) << " bytes\n";   //#size
+    return 0;
+}
+@end
+@note ptr :: Type* name {&object};
+**A pointer, set to an address.** On the left, the type is `Cat*`: pointer to Cat. On the right, `&misato` is an expression: the address of `misato`. The variable now holds the place in memory where Misato's struct lives.
+@note arrow :: pointer->member
+**Follow, then reach.** Go to the Cat this pointer points at, and set its `gramsEaten`. `misato.gramsEaten` is now 30.
+@note deref :: (*pointer).member
+**The same thing written in two steps.** `*catAtTheBowl` is the Cat. The dot reaches its member. The brackets are needed because the dot would otherwise bind first. `->` exists so that nobody has to write this.
+@note reaim
+**The pointer is aimed at another cat.** The same variable now holds Pen Pen's address, and the next line changes Pen Pen.
+@note ref+refuse :: Type& name {object};
+**A reference: a second name.** No `&` on the right, and no `*` or `->` to use it. Setting `sameCatAsMisato.gramsEaten` sets Misato's.
+@note ptrtoconst :: const Type* name
+**Pointer to a const Cat.** Looking is allowed. `catToLookAt->gramsEaten = 99;` would not compile.
+@note constptr :: Type* const name
+**Const pointer to a Cat.** The cat can be changed through it, as the next line does. `ownerOfTheBowl = &penPen;` would not compile.
+@note null+check :: pointer = nullptr;\nif (pointer == nullptr)
+**Pointing at nothing, and checking.** Older code writes `NULL` or `0` here.
+@note size
+**Eight bytes.** The same for a pointer to a `Cat`, to an `int` or to anything else. It is only an address.
+
+@watch
+- `Cat* first, second;` declares one pointer and one Cat. The star belongs to the first name only. Declare one variable per line.
+- A pointer or reference to an object does not keep the object alive. When the object is gone, the address is still held and is now wrong. This is a *dangling* pointer.
+- `auto copyOfCat {sameCatAsMisato};` makes a copy. `auto` drops `&` and `const`. Write `auto&` or `const auto&` to keep them.
+@cards references
+@card tesla
+A sensor that is not fitted to every car is reached through a pointer that may be null, and the code that uses it checks first. A sensor every car has is passed by reference, and no check is needed.
+@card you
+A reference when there is always an object. A plain pointer to say: this may be absent, and I do not own it. `const` on everything you only read.
+
+=== classes | Classes
+@keys class struct member function data member constructor private public this static method invariant explicit initialiser list const member function underscore
+@src run google epic
+@lede
+A class is a struct that decides who may touch what. It keeps its data private, offers functions as the only way in, and so can promise that its data is never in a state that makes no sense.
+
+A struct's members are open to all code. That is right for a plain bundle of values. It is wrong when the values must obey a rule. A bowl that holds 200 grams must never report 500. A rule like that, one that must hold for the whole life of an object, is called an *invariant*. A class exists to protect one.
+
+**private and public.** Members after `private:` can be used only by the class's own functions. Members after `public:` can be used by any code. The data goes in the private section. The functions that outside code is meant to call go in the public one.
+
+**Member functions and data members.** A function declared inside a class is a *member function*. It is called on an object with a dot: `kittenBowl.add(120)`. Inside it, the object's members are used by their bare names. A variable declared inside a class is a *data member*. In this guide, as in Google's code, a data member's name ends in an underscore, so that every line shows which names belong to the object.
+
+**this.** Inside a member function, `this` is a pointer to the object the function was called on. `gramsInBowl_` on its own is short for `this->gramsInBowl_`. The call `kittenBowl.add(120)` passes the address of `kittenBowl` to `add` as a hidden first argument, and `this` is that address.
+
+**The constructor.** A constructor is a function with the same name as the class and no return type, not even `void`. It runs when an object is created, and its job is to put the object into a valid state. Between its parameter list and its body comes the *member initialiser list*: a colon, then each member with its starting value in braces. The members are created with those values before the body runs.
+
+**explicit.** A constructor that takes one argument can otherwise be used by the compiler to convert silently, so that an `int` is accepted where a `Bowl` was expected. `explicit` forbids that. Put it on every one-argument constructor.
+
+**const after the round brackets.** `int gramsInBowl() const` is a member function that promises not to change the object. The compiler holds it to that. Through a `const Bowl&`, only member functions marked this way can be called. It is the read-only idea of part [[funcs]] applied to the hidden `this` parameter.
+
+**static.** A `static` data member belongs to the class and not to any one object. There is one copy, shared by all. A `static` member function has no `this` and is called on the class: `Bowl::bowlsMade()`.
+
+**struct and class are the same thing.** The only difference the language makes is the default: members of a `struct` start public, and members of a `class` start private. By convention a struct is a bundle of open values and a class has an invariant.
+
+@prog classes
+#include <iostream>   // std::cout: prints text to the terminal
+
+class Bowl
+{
+public:   //#public
+    explicit Bowl(int capacityInGrams)   //#ctor
+        : capacityInGrams_ {capacityInGrams}   //#initlist
+    {
+        ++bowlsMade_;   //#count
+    }
+
+    bool add(int grams)   //#memfn
+    {
+        if (grams < 0 || gramsInBowl_ + grams > capacityInGrams_)   //#invariant
+        {
+            return false;   //#invariant
+        }
+        this->gramsInBowl_ = this->gramsInBowl_ + grams;   //#this
+        return true;
+    }
+
+    int gramsInBowl() const   //#constfn
+    {
+        return gramsInBowl_;
+    }
+
+    static int bowlsMade();   //#staticfn
+
+private:   //#private
+    int capacityInGrams_;   //#member
+    int gramsInBowl_ {0};   //#defaultmember
+    static int bowlsMade_;   //#staticmember
+};
+
+int Bowl::bowlsMade_ {0};   //#staticdef
+
+int Bowl::bowlsMade()   //#outside
+{
+    return bowlsMade_;
+}
+
+void report(const Bowl& bowlToReport)   //#constobj
+{
+    std::cout << bowlToReport.gramsInBowl() << " grams in the bowl\n";   //#constobj
+}
+
+int main()
+{
+    Bowl kittenBowl {200};   //#make
+    kittenBowl.add(120);   //#call
+    bool hugeRefillAccepted {kittenBowl.add(500)};   //#refused
+    report(kittenBowl);
+    std::cout << "the 500 gram refill was accepted: " << hugeRefillAccepted << "\n";
+
+    Bowl adultBowl {300};
+    adultBowl.add(150);
+    std::cout << Bowl::bowlsMade() << " bowls made\n";   //#staticcall
+    return 0;
+}
+@end
+@note public+private :: public:\nprivate:
+**Two sections.** Everything from `public:` down to `private:` is open to all code. Everything after `private:` is for the class's own functions. `kittenBowl.gramsInBowl_ = 9999;` in `main` would not compile. A member function's body may use members declared further down the class, which is why the public part can come first.
+@note ctor :: explicit ClassName(parameters)
+**Kind: constructor.** Same name as the class, no return type. It runs in `main`, when `kittenBowl` is created.
+@note initlist :: : member_ {value}
+**The member initialiser list.** After the colon: create `capacityInGrams_` holding the parameter's value. With more than one member, each further line starts with a comma.
+@note count+staticmember :: static Type member_;
+**One counter for the whole class.** Every `Bowl` shares `bowlsMade_`. Each constructor call adds one to it.
+@note memfn :: ReturnType name(parameters)
+**Kind: member function.** Called on one bowl, it works on that bowl's members.
+@note invariant
+**The rule is enforced in one place.** `||` is *or*. A refill that is negative, or that would overfill the bowl, is refused. Because the data is private, no other code can go round this check.
+@note this :: this->member_
+**The object the function was called on.** Written out in full here once. Everywhere else the `this->` is left off and means the same.
+@note constfn :: ReturnType name() const
+**Kind: const member function.** The `const` after the brackets is a promise not to change the bowl.
+@note staticfn+outside :: static ReturnType name();\nReturnType ClassName::name()
+**Declared inside the class, defined outside it.** The first is the declaration. The second is the definition, and `Bowl::` in front of the name says which class the function belongs to. The word `static` is written only inside the class.
+@note member+defaultmember :: Type member_;\nType member_ {value};
+**The data members.** The second has a default, so the constructor does not need to mention it.
+@note staticdef :: Type ClassName::member_ {value};
+**The one shared counter is created here.** A static data member is declared in the class and defined once outside it.
+@note constobj :: const ClassName& name
+**A read-only bowl.** Through this reference only `const` member functions can be called. `bowlToReport.add(5);` would not compile.
+@note make+call+refused :: ClassName name {arguments};\nobject.function(arguments)
+**An object is created and used.** The braces hand 200 to the constructor. The first `add` succeeds. The second would overfill the bowl, so it returns `false` and the bowl still holds 120.
+@note staticcall :: ClassName::function()
+**A static member function is called on the class.** No object is named.
+
+@watch
+- A constructor has no return type. If you see a return type and the class's name, you are looking at something else.
+- Members are created in the order they are declared in the class, whatever order the initialiser list is written in.
+- A member function that does not change the object should say `const`. Without it, the function cannot be called through a `const` reference.
+@cards classes
+
+=== names | Names, files and the build
+@keys namespace scope colons qualified header source include guard pragma once inline linker object file preprocessor unnamed namespace define macro
+@src run google llvm epic
+@lede
+A large program is thousands of names in hundreds of files. C++ has one symbol for saying which name you mean, and a fixed sequence of steps for turning the files into one program. Both are short stories once told in order.
+
+## The two colons
+
+`::` means *inside*. On its left is the thing that owns the name. On its right is the name.
+
+@table You see || What is on the left
+`std::cout` || A namespace: the standard library's
+`track::fasterOf` || A namespace of your own
+`Room::Kitchen` || An enum class
+`Bowl::bowlsMade()` || A class, reaching a static member
+`int Bowl::bowlsMade()` || A class, in the definition of one of its member functions
+`::name` with nothing on the left || The global namespace: outside every other
+@end
+
+A **namespace** is a named region that names live in. `namespace track { ... }` puts everything between its braces inside `track`. Two libraries can both have a function called `start` as long as they are in different namespaces. A namespace with no name, `namespace { ... }`, makes its contents visible only in the file it is written in.
+
+## From text to a program
+
+A C++ program is built in three steps.
+
+@table Step || What it does
+The preprocessor || Handles every line that starts with `#`. `#include` is replaced by the whole text of the named file. `#define` records a name to be replaced later
+The compiler || Turns one source file, with its includes pasted in, into one *object file*: machine code with a list of the names it defines and the names it still needs
+The linker || Joins the object files into one program, matching every needed name to the one place it is defined
+@end
+
+That explains how the code is split across files.
+
+A **header** file, ending `.hpp` or `.h`, holds declarations: the things other files need to know exist. A **source** file, ending `.cpp`, holds definitions: the bodies. Each source file includes the headers for whatever it uses. The compiler handles each source file alone and never sees the others. The linker is the only step that sees all of them.
+
+Because a header is pasted into every file that includes it, three more ideas follow.
+
+**The include guard.** If a header is pasted twice into one file, everything in it is declared twice. The guard prevents it. `#ifndef NAME` means: carry on only if NAME has not been defined. `#define NAME` defines it. `#endif` closes the block. The second time round, NAME exists and the whole file is skipped. `#pragma once` on the first line is a shorter way to ask for the same thing.
+
+**One definition.** A function may be defined in one source file only. If two object files both define it, the linker stops with an error.
+
+**inline.** A function whose body is written in a header is defined in every file that includes it. `inline` in front of it tells the linker that these are all the same function and it should keep one.
+
+The program is three files: a header, a source file that defines what the header declares, and `main`.
+
+@prog lap dir=laps as=lap.hpp nocompile
+#ifndef PARADOXICA_LAP_HPP   //#guard
+#define PARADOXICA_LAP_HPP   //#guard
+
+namespace track   //#ns
+{
+    constexpr int millisecondsPerSecond {1000};   //#shared
+
+    int toMilliseconds(int minutes, int seconds, int milliseconds);   //#decl
+
+    inline int fasterOf(int firstLap, int secondLap)   //#inline
+    {
+        if (firstLap < secondLap)
+        {
+            return firstLap;
+        }
+        return secondLap;
+    }
+}
+
+#endif   //#guard
+@end
+@prog lapcpp dir=laps as=lap.cpp nocompile
+#include "lap.hpp"   // track::toMilliseconds: declared there, defined here   //#own
+
+namespace   //#unnamed
+{
+    constexpr int secondsPerMinute {60};   //#unnamed
+}
+
+int track::toMilliseconds(int minutes, int seconds, int milliseconds)   //#def
+{
+    return (minutes * secondsPerMinute + seconds) * millisecondsPerSecond + milliseconds;
+}
+@end
+@prog laps dir=laps as=main.cpp link=lap.cpp
+#include <iostream>   // std::cout: prints text to the terminal
+#include "lap.hpp"    // track::toMilliseconds, track::fasterOf   //#include
+
+int main()
+{
+    int firstLap {track::toMilliseconds(1, 23, 456)};   //#qualified
+    int secondLap {track::toMilliseconds(1, 22, 980)};
+    std::cout << "faster lap: " << track::fasterOf(firstLap, secondLap) << " ms\n";
+    return 0;
+}
+@end
+@note guard :: #ifndef NAME\n#define NAME\n...\n#endif
+**The include guard.** First inclusion: the name is not defined, so the file is read and the name becomes defined. Any later inclusion in the same source file: the name exists, and everything down to `#endif` is skipped.
+@note ns :: namespace name\n{\n    ...\n}
+**Everything in these braces is inside `track`.** Outside them, each name is written `track::name`.
+@note shared
+**A constant in a header.** Every file that includes the header gets it. `constexpr` values are allowed to appear in many files.
+@note decl
+**A declaration, for other files to see.** No body. The body is in `lap.cpp`.
+@note inline :: inline ReturnType name(parameters)\n{\n    ...\n}
+**A body in a header.** Both `lap.cpp` and `main.cpp` include this file, so both object files contain this function. `inline` makes that legal.
+@note own
+**The source file includes its own header first.** Quotation marks mean: look beside this file. Angle brackets mean: look where the libraries live.
+@note unnamed :: namespace\n{\n    ...\n}
+**Visible in this file only.** No other file can see `secondsPerMinute`, and another file may have its own.
+@note def :: ReturnType namespace::name(parameters)
+**The definition.** `track::` in front of the name says this is the function the header declared. Inside its body, names from `track` need no prefix.
+@note include
+**The header is pasted in here.** After this line, `main.cpp` knows that the two functions exist.
+@note qualified :: namespace::name(arguments)
+**A call across files.** The compiler checks the call against the declaration. The linker later joins it to the body in `lap.cpp`.
+
+@watch
+- `using namespace std;` empties a whole namespace into the file, and names start to collide. This guide never writes it. Google's and LLVM's rules forbid it.
+- "Undefined reference" comes from the linker: a name was declared and used, and no object file defines it. "Multiple definition" is the opposite: two object files define it.
+- A change to a header recompiles every source file that includes it. This is why headers are kept to declarations.
+@cards names
+@card engine
+Unreal's reflected classes cannot sit in a namespace, so Epic uses letter prefixes instead. Its coding standard lists them: `U` for classes that inherit from `UObject`, `A` for actors, `F` for most other classes, `T` for templates, `E` for enums.
+
+=== memory | Memory and lifetime
+@keys stack heap free store new delete destructor lifetime scope leak dangling resource acquisition initialisation array block
+@src run jsf misra chromium llvm
+@lede
+Every object is created at one moment and destroyed at another. Where an object lives decides when those moments come. C++ gives you a function that runs at the second moment, and most of what makes the language safe is built on it.
+
+## Three places an object can live
+
+**Static storage.** Objects declared outside every function, and `static` ones, exist for the whole run of the program.
+
+**The stack.** An object declared inside a function lives on the stack. It is created when the program reaches its declaration, and it is destroyed when the program leaves the pair of braces it was declared in. Objects in the same block are destroyed in the reverse of the order they were created. None of this is written by you. The closing brace does it.
+
+**The heap.** `new` creates an object in a separate region of memory, the heap, and gives back its address. An object made with `new` has no closing brace. It lives until `delete` is called on its address. The stack is managed for you. The heap is managed by you.
+
+`new Type {arguments}` makes one object. `delete pointer;` destroys it. `new Type [count]` makes a row of them, and that form is destroyed with `delete [] pointer;`. The two forms must be matched.
+
+## The destructor
+
+A **destructor** is a member function named `~` followed by the class's name. It has no return type and no parameters. It runs at the moment an object is destroyed: at the closing brace for an object on the stack, at `delete` for one on the heap. You never call it by name.
+
+Put these two facts together. A constructor can acquire something: memory, a file, a lock. A destructor can release it. An object on the stack is destroyed at its closing brace, whatever route the program takes to get there. So if the thing is acquired in a constructor and released in the destructor, it cannot be forgotten. This idea has a long name, *resource acquisition is initialisation*, and it is the reason modern C++ rarely writes `delete` by hand.
+
+The class below owns a row of lap times on the heap. Its constructor asks for the memory and its destructor gives it back.
+
+Two lines in it need a word now. They end in `= delete`, and they tell the compiler that a `LapRecorder` cannot be copied. A copy would hold the same address, and both destructors would then release the same memory. Part [[special]] is about those two lines. Here they only make the class safe.
+
+@prog memory
+#include <iostream>   // std::cout: prints text to the terminal
+
+class LapRecorder
+{
+public:
+    explicit LapRecorder(int mostLaps)   //#ctor
+        : lapTimes_ {new int [mostLaps]}   //#new
+        , mostLaps_ {mostLaps}
+    {
+        std::cout << "recorder made, room for " << mostLaps_ << " laps\n";
+    }
+
+    ~LapRecorder()   //#dtor
+    {
+        delete [] lapTimes_;   //#delete
+        std::cout << "recorder with room for " << mostLaps_ << " laps destroyed\n";
+    }
+
+    LapRecorder(const LapRecorder& other) = delete;   //#nocopy
+    LapRecorder&   //#nocopy
+    operator=(const LapRecorder& other) = delete;   //#nocopy
+
+    void record(int lapTime)
+    {
+        if (lapsRecorded_ < mostLaps_)
+        {
+            lapTimes_[lapsRecorded_] = lapTime;   //#store
+            ++lapsRecorded_;
+        }
+    }
+
+private:
+    int* lapTimes_;   //#pointer
+    int mostLaps_;
+    int lapsRecorded_ {0};
+};
+
+int main()
+{
+    LapRecorder practice {3};   //#stack
+    {   //#block
+        LapRecorder qualifying {12};   //#block
+        qualifying.record(83456);
+    }   //#blockend
+    std::cout << "after the inner braces\n";
+
+    LapRecorder* race {new LapRecorder {50}};   //#heap
+    race->record(84012);
+    delete race;   //#deleteobj
+    std::cout << "end of main\n";
+    return 0;
+}   //#end
+@end
+@note ctor+new :: new Type [count]
+**Kind: constructor. It acquires.** `new int [mostLaps]` asks the heap for a row of `mostLaps` ints and gives back the address of the first. That address is stored in the member `lapTimes_`.
+@note dtor+delete :: ~ClassName()\ndelete [] pointer;
+**Kind: destructor. It releases.** The row was made with the square-bracket form of `new`, so it is released with the square-bracket form of `delete`.
+@note nocopy :: ClassName(const ClassName& other) = delete;
+**Copying is switched off.** The first line is a constructor. The second, split over two lines, is the function that would run for `second = first`. Both are removed. Part [[special]] explains each.
+@note pointer+store
+**The object holds an address, not the row.** A `LapRecorder` is 16 bytes on the stack. The lap times themselves are on the heap, and `lapTimes_[position]` reaches them through the pointer.
+@note stack
+**On the stack.** `practice` lives until the closing brace of `main`.
+@note block+blockend
+**A pair of braces is a lifetime.** `qualifying` is created inside the inner braces and destroyed at their closing brace. The destructor's message is printed before "after the inner braces".
+@note heap :: Type* name {new Type {arguments}};
+**On the heap.** `race` is a pointer on the stack. The `LapRecorder` it points at is on the heap, and that recorder's row of 50 is a second piece of heap memory.
+@note deleteobj :: delete pointer;
+**The heap object dies here, because the line says so.** Its destructor runs, and that releases the row. Without this line the recorder and its row would never be released. That is a *leak*.
+@note end
+**The closing brace of main.** `practice` is the only stack object left, and its destructor runs here, after "end of main" is printed.
+
+@watch
+- Every `new` needs exactly one `delete`. None is a leak. Two is undefined behaviour.
+- `new Type [n]` pairs with `delete []`. `new Type` pairs with `delete`. Crossing them is undefined behaviour.
+- After `delete race;` the pointer still holds the old address. Using it is undefined behaviour. Part [[ownership]] replaces this whole pattern with a type that cannot get it wrong.
+@cards memory
+
+=== inheritance | Inheritance and virtual functions
+@keys inheritance virtual override base derived polymorphism abstract interface pure virtual table protected final slicing virtual destructor
+@src run google llvm
+@lede
+Inheritance lets one class be a more specific version of another. Virtual functions let code written for the general class run the specific version without knowing which one it has. The second idea is the one that matters, and it rests on one hidden pointer.
+
+**Deriving.** `class ModelS : public Car` makes `ModelS` a *derived* class of the *base* class `Car`. A `ModelS` object contains everything a `Car` contains, followed by whatever `ModelS` adds. Because of that, a `ModelS` can be used wherever a `Car&` or a `Car*` is expected.
+
+A derived class's constructor first hands arguments to its base's constructor. This is written in the member initialiser list, with the base's name: `: Car {"..."}`.
+
+**protected.** A third level of access, between private and public. Protected members can be used by the class and by classes derived from it, and by nothing else.
+
+**virtual.** Take a `Car&` that refers to a `ModelS`, and call a member function through it. Without `virtual`, the compiler picks the function by the type of the reference, and `Car`'s version runs. With `virtual` on the function in `Car`, the choice is made while the program runs, by the type of the object, and `ModelS`'s version runs. Code written against `Car` then does the right thing for every kind of car, including kinds written later. This is *polymorphism*.
+
+**override.** Written after the heading of a function in a derived class. It states that this function replaces a virtual one in the base. If no such function exists in the base, because of a misspelt name or a missing `const`, the compiler refuses. Without `override` the same mistake would quietly create a new and unrelated function.
+
+**Pure virtual.** `= 0` after a virtual function's declaration means the base class provides no body. A class with a pure virtual function is *abstract*. No object of it can be created. It exists to be derived from, and every derived class must supply the function.
+
+**How it works in the machine.** For each class that has virtual functions the compiler builds one table of function addresses, the *virtual function table*. Every object of such a class carries one hidden pointer to its class's table. A virtual call reads that pointer, looks up the address in the table, and calls it. The cost is one pointer per object and one extra lookup per call.
+
+**The virtual destructor.** If an object may be deleted through a pointer to its base, the base's destructor must be `virtual`. Otherwise only the base's destructor runs. `virtual ~Car() = default;` says: virtual, and otherwise the ordinary one the compiler would write.
+
+@prog inheritance
+#include <iostream>   // std::cout: prints text to the terminal
+#include <string>     // std::string: text that looks after its own memory
+#include <vector>     // std::vector: a row of values that can grow
+
+class Car
+{
+public:
+    explicit Car(std::string name)
+        : name_ {name}
+    {
+    }
+
+    virtual ~Car() = default;   //#vdtor
+
+    virtual std::string energySource() const = 0;   //#pure
+
+    virtual std::string describe() const   //#virtual
+    {
+        return name_ + " runs on " + energySource();   //#inner
+    }
+
+protected:   //#protected
+    std::string name_;   //#protected
+};
+
+class ModelS : public Car   //#derive
+{
+public:
+    ModelS()
+        : Car {"Model S Performance"}   //#basector
+    {
+    }
+
+    std::string energySource() const override   //#override
+    {
+        return "electricity";
+    }
+};
+
+class E92 : public Car
+{
+public:
+    E92()
+        : Car {"E92"}
+    {
+    }
+
+    std::string energySource() const override
+    {
+        return "petrol";
+    }
+
+    std::string describe() const override   //#replace
+    {
+        return Car::describe() + ", and the " + name_ + " needs a fuel station";   //#callbase
+    }
+};
+
+void printCar(const Car& anyCar)   //#baseref
+{
+    std::cout << anyCar.describe() << "\n";   //#dispatch
+}
+
+int main()
+{
+    ModelS theTesla {};
+    E92 theBmw {};
+
+    printCar(theTesla);   //#pass
+    printCar(theBmw);   //#pass
+
+    std::vector<const Car*> garage {&theTesla, &theBmw};   //#mixed
+    for (const Car* parkedCar : garage)   //#mixed
+    {
+        std::cout << parkedCar->energySource() << "\n";   //#mixed
+    }
+    return 0;
+}
+@end
+@note vdtor :: virtual ~ClassName() = default;
+**A virtual destructor.** `= default` asks the compiler for the ordinary destructor. `virtual` makes it safe to destroy a derived object through a `Car*`.
+@note pure :: virtual ReturnType name() const = 0;
+**Pure virtual.** `Car` says every car has an energy source and does not say what it is. `Car` is now abstract: `Car someCar {"..."};` would not compile.
+@note virtual+inner :: virtual ReturnType name() const
+**A virtual function with a body.** Derived classes may replace it and need not. Inside it, the call to `energySource()` is itself virtual, so it reaches the derived class's version.
+@note protected :: protected:
+**Open to derived classes only.** `E92` uses `name_` in its own `describe`. `main` cannot.
+@note derive :: class Derived : public Base
+**ModelS is a kind of Car.** `public` here means the outside world may know it and use a `ModelS` as a `Car`.
+@note basector :: : Base {arguments}
+**The base part is built first.** The `Car` inside this `ModelS` is constructed with the name.
+@note override :: ReturnType name() const override
+**This replaces Car's pure virtual function.** The heading matches the base's exactly, `const` included. `override` has the compiler check that.
+@note replace+callbase :: Base::name()
+**Replacing a function that has a body, and still using the original.** `Car::describe()` calls the base class's version by its full name. Unreal writes the same call as `Super::`.
+@note baseref+dispatch
+**Written once, for every car.** `anyCar` is a reference to the base. The call goes through the object's hidden pointer to its class's table, so each car runs its own `describe`.
+@note pass
+**A derived object passed where a base reference is expected.** No conversion is written. A `ModelS` is a `Car`.
+@note mixed
+**One row, two kinds of car.** The vector holds addresses of `Car`. Each call lands in the right class.
+
+@watch
+- Leave out `virtual` in the base and the base's version runs through a base reference, whatever the object really is.
+- `Car copyOfCar {theBmw};` would copy only the `Car` part and drop the rest. This is called *slicing*. Hold derived objects by reference or by pointer.
+- A base class with any virtual function needs a virtual destructor.
+@cards inheritance
+

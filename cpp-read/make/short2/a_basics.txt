@@ -1,0 +1,567 @@
+=== reading | How to read a line
+@keys declaration definition statement expression creation assignment brackets symbols kinds prototype include main cout
+@src run google llvm
+@lede
+Before asking what a line does, ask what kind of line it is. There are six kinds, and the first words of the line tell you which. Every later part of this guide leans on this one.
+
+A C++ file is a list of lines, and each line does one of a small number of jobs. Most trouble in reading comes from not knowing which job a line is doing. So the first skill is to sort the line before trying to understand it.
+
+**A declaration** introduces a name and says what kind of thing it is. It ends in a semicolon and has no body. It is a promise that the thing exists somewhere. **A definition** is the thing itself: for a function, the heading followed by a body in braces. C has the same split. A C prototype is a declaration.
+
+**A creation** has a type in front of a name. Memory is set aside and a starting value goes in. **An assignment** has no type in front. The object is already there and its value is being replaced. The two can look almost the same, and for your own classes they run different functions. Part [[special]] is built on that difference.
+
+**An expression** is anything that produces a value: `2 + 3`, a call to a function, the name of a variable. **A statement** is something that is done: a choice with `if`, a loop, a `return`, or an expression followed by a semicolon.
+
+## The four kinds of bracket
+
+C++ has four pairs of brackets, and each pair has a small number of meanings. Which meaning applies is decided by what stands directly in front of the bracket.
+
+@table In front of the bracket || What the bracket means
+`name (` || A call to a function, or the list of parameters in its declaration. `gramsPerMeal(110, 2)`
+`if (` and `while (` and `for (` || The condition the statement tests
+`Type name {` || The starting value of a new object. `int grams {120};`
+A line that is only `{` || The start of a body or a block. It ends at the matching `}`
+`name [` || One element of a row, counted from zero. `lapTimes[0]` is the first
+`Name <` after a template's name || What the template is filled in with. `std::vector<int>` is a vector of int. Part [[templates]]
+`a < b` between two values || Less than
+@end
+
+## The program
+
+The program below works out a meal for the kittens. Three things in it are new.
+
+`#include <iostream>` pastes in the standard library's declarations for printing. `std::cout` is the library's object that stands for the terminal, and `<<` sends the value on its right to it. `std::` in front of a name says the name belongs to the standard library.
+
+`main` is the function every program starts in. The number it returns goes back to whatever started the program, and `0` means it went well.
+
+The function `gramsPerMeal` is declared at the top, used inside `main`, and defined at the bottom. That order is why the declaration is there. When the compiler reaches the call inside `main` it must already know that the name is a function taking two whole numbers.
+
+@prog reading
+#include <iostream>   // std::cout: prints text to the terminal
+
+int gramsPerMeal(int gramsPerDay, int mealsPerDay);   //#decl
+
+int main()
+{
+    int gramsPerDay {120};   //#create
+    gramsPerDay = 110;   //#assign
+    int gramsForOneMeal {gramsPerMeal(gramsPerDay, 2)};   //#expr
+
+    if (gramsForOneMeal < 60)   //#stmt
+    {   //#stmt
+        std::cout << "Misato and Pen Pen get " << gramsForOneMeal << " grams a meal\n";   //#stmt
+    }   //#stmt
+
+    return 0;
+}
+
+int gramsPerMeal(int gramsPerDay, int mealsPerDay)   //#def
+{   //#def
+    return gramsPerDay / mealsPerDay;   //#def
+}   //#def
+@end
+@note decl :: int gramsPerMeal(int, int);
+**Declaration.** A name and its types, then a semicolon and no body. Read aloud: there is a function called gramsPerMeal, it takes two ints, and it returns an int. The parameter names are optional here. They are kept because they say what the numbers mean.
+@note create :: Type name {value};
+**Creation.** A type in front of a name. Four bytes are set aside, named `gramsPerDay`, and 120 is stored in them.
+@note assign :: name = value;
+**Assignment.** No type in front, so nothing new is made. The object from the line above now holds 110.
+@note expr :: gramsPerMeal(gramsPerDay, 2)
+**Expression inside a creation.** The call produces a value, 55, and that value becomes the starting value of `gramsForOneMeal`. The outer braces belong to the creation. The round brackets belong to the call.
+@note stmt :: if (condition)\n{\n    ...\n}
+**Statement.** A choice. The round brackets hold the condition. The braces hold what is done when it is true. `"..."` is text, and `\n` inside it is the end of a line.
+@note def :: int gramsPerMeal(int gramsPerDay, int mealsPerDay)\n{\n    ...\n}
+**Definition.** The same heading as the declaration at the top, now with a body. A program may declare a function as many times as it likes. It must define it exactly once.
+
+@watch
+- A type in front decides everything. `Bowl second = first;` creates. `second = first;` assigns. Same symbol, different function.
+- `Type name();` with empty round brackets declares a function. It creates nothing.
+- `*` and `&` change meaning with position. Part [[pointers]] gives the whole table.
+@cards reading
+@card you
+Every time you open code you did not write: Unreal source, the Ocarina of Time decompilation, a page of Stroustrup.
+
+=== values | Values and types
+@keys int integer whole number double float fraction bool char type const constexpr auto cast alias using size signed unsigned sizeof overflow division remainder
+@src run epic core google
+@lede
+Every value has a type. The type says two things: how many bytes the value takes, and what you are allowed to do with it. C++ makes you say both, because on real hardware both matter.
+
+**Whole numbers.** `int` is the everyday whole number. The language only promises it is at least 16 bits. On every desktop, phone and console you will use it is 32 bits, so it holds about two thousand million either side of zero. When the exact number of bits matters, the header `<cstdint>` gives names that state it: `std::int32_t` is a signed 32-bit whole number, `std::uint8_t` is an unsigned 8-bit one. *Signed* means it can be negative. *Unsigned* means it starts at zero and uses the freed bit to reach twice as high.
+
+**Fractions.** `double` is a 64-bit number with a fractional part. `float` is the 32-bit version: half the memory and far less precision. A literal with a decimal point, such as `1000.0`, is a `double`.
+
+**Yes or no, and characters.** `bool` holds `true` or `false`. `char` is one byte. It is a small whole number that is printed as the character with that number, so `'A'` is stored as 65.
+
+**Values that cannot change.** `const` in front of a type means the value cannot be changed after it is created. The compiler refuses any later assignment. `constexpr` is stronger: the value cannot change and must be known while the program is being compiled, before it ever runs. Anything the compiler itself needs, such as the size of an array, has to be `constexpr`.
+
+**Letting the compiler name the type.** `auto` in place of a type means: use the type of the starting value. The type is still fixed for good. It is simply not written out.
+
+**Converting on purpose.** `static_cast<double>(x)` produces the value of `x` as a `double`. The type you want goes in the angle brackets and the value goes in the round ones. It is written long so that a reader sees a conversion is happening and that it was meant.
+
+**A second name for a type.** `using Milliseconds = std::int32_t;` makes `Milliseconds` another name for the same type. Nothing new exists in the machine. The reader now knows what the number measures.
+
+**Arithmetic on whole numbers.** `/` between two whole numbers throws the remainder away: `83456 / 1000` is 83. `%` gives the remainder: `83456 % 1000` is 456. `sizeof(Type)` is the number of bytes a type takes.
+
+The program takes one lap time in milliseconds and looks at it through each of these.
+
+@prog values
+#include <cstdint>    // std::int32_t, std::uint8_t: whole numbers with an exact number of bits
+#include <iostream>   // std::cout: prints text to the terminal
+
+using Milliseconds = std::int32_t;   //#alias
+
+int main()
+{
+    constexpr int lapsInTheRace {5};   //#constexpr
+    const Milliseconds bestLap {83456};   //#const
+    Milliseconds totalTime {bestLap * lapsInTheRace};
+
+    int wholeSeconds {bestLap / 1000};   //#divide
+    int leftOver {bestLap % 1000};   //#divide
+    double seconds {static_cast<double>(bestLap) / 1000.0};   //#cast
+
+    std::uint8_t oneByteCounter {255};   //#wrap
+    oneByteCounter = oneByteCounter + 1;   //#wrap
+
+    auto averageLap {totalTime / lapsInTheRace};   //#auto
+    bool underNinetySeconds {seconds < 90.0};   //#bool
+    char grade {'A'};   //#char
+
+    std::cout << wholeSeconds << " seconds and " << leftOver << " milliseconds\n";
+    std::cout << seconds << " as a double\n";
+    std::cout << "255 + 1 in one byte: " << static_cast<int>(oneByteCounter) << "\n";   //#printbyte
+    std::cout << "average " << averageLap << ", under ninety: " << underNinetySeconds << "\n";
+    std::cout << "grade " << grade << " is stored as " << static_cast<int>(grade) << "\n";
+    std::cout << "int: " << sizeof(int) << " bytes, double: " << sizeof(double) << " bytes\n";   //#sizeof
+    return 0;
+}
+@end
+@note alias :: using NewName = ExistingType;
+**An alias.** From here on `Milliseconds` and `std::int32_t` are the same type. Older code writes the same thing as `typedef std::int32_t Milliseconds;`, with the two names the other way round.
+@note constexpr :: constexpr int name {value};
+**Fixed, and known while compiling.** The compiler can use `lapsInTheRace` anywhere it needs a number in advance.
+@note const :: const Type name {value};
+**Fixed once set.** A later `bestLap = 80000;` would not compile.
+@note divide :: a / b\na % b
+**Whole-number division and remainder.** 83456 divided by 1000 is 83 with 456 left over. Nothing is rounded. The fractional part is discarded.
+@note cast :: static_cast<Type>(value)
+**A conversion you asked for.** `bestLap` is turned into a `double` first, so the division keeps its fraction: 83.456.
+@note wrap :: std::uint8_t name {255};
+**One unsigned byte holds 0 to 255.** Adding 1 to 255 has nowhere to go, so the value wraps round to 0. For unsigned types this wrapping is defined by the language.
+@note auto :: auto name {value};
+**The compiler works out the type.** A `Milliseconds` divided by an `int` is an `int`, so `averageLap` is an `int`.
+@note bool
+**A comparison produces a bool.** `seconds < 90.0` is either `true` or `false`. Printed, `true` appears as 1.
+@note char
+**A character is a small number.** The single quotes make a `char`. Double quotes make text.
+@note printbyte
+**Why the cast when printing.** `std::uint8_t` is a kind of `char`, so printing it directly would print a character. Converting to `int` prints the number.
+@note sizeof :: sizeof(Type)
+**Bytes taken.** Worked out by the compiler, not at run time.
+
+@watch
+- `/` on two whole numbers discards the remainder. `7 / 2` is 3. Make one side a `double` if you want 3.5.
+- An unsigned number that goes below zero wraps round to its largest value. A signed number that goes past its limit is undefined behaviour: the language makes no promise about what happens.
+- Money and prices are whole numbers of the smallest unit. `0.1` cannot be stored exactly in a `double`.
+@cards values
+@card engine
+Unreal names its own exact sizes. Epic's standard lists `uint8` for one unsigned byte and `int32` for a signed four-byte whole number, and gives the reason: the plain `int` types *vary in size across platforms*.
+@card you
+In your exchange: prices as whole pence in a `std::int64_t`, and an alias `Price` so that a function's heading says what the number is.
+
+=== init | Starting values: nothing, braces, round brackets and equals
+@keys initialisation initialization initialise braces brackets equals starting value default list narrowing zero vector string size
+@src run core
+@lede
+There are four ways to write the starting value of a new object. They look interchangeable and are not. One of them can leave a number holding rubbish, and two of them mean different things for the same library type.
+
+**Nothing.** `int grams;` sets aside four bytes and puts nothing in them. They hold whatever the last use of that memory left behind. Reading the variable before giving it a value is undefined behaviour. This is the one form to avoid for numbers.
+
+**Braces.** `int grams {42};` stores 42. Empty braces, `int grams {};`, store zero. Braces have one more property: they refuse a value that does not fit. `int grams {2.9};` does not compile, because storing 2.9 in an `int` would lose the .9. The name for that loss is *narrowing*.
+
+**Equals.** `int grams = 42;` also stores 42. Because a type stands in front, this is a creation and not an assignment. It does not refuse narrowing: `int grams = 2.9;` compiles and stores 2.
+
+**Round brackets.** `int grams (42);` stores 42 as well. This is the oldest form for calling a constructor, which part [[classes]] explains.
+
+## Where the forms part company
+
+Two library types are used from here on. `std::vector<int>` is a row of `int` values that can grow. `std::string` is text that looks after its own memory. A dot after an object reaches something that belongs to it: `lapTimes.size()` asks a vector how many values it holds.
+
+For these types the bracket you choose changes the meaning. Round brackets on a vector give a count: `(3)` is three values, all zero. Braces give the values themselves: `{3}` is one value, the number 3. The same split holds for `std::string`: `(5, '-')` is five dashes.
+
+@prog init
+#include <iostream>   // std::cout: prints text to the terminal
+#include <string>     // std::string: text that looks after its own memory
+#include <vector>     // std::vector: a row of values that can grow
+
+int main()
+{
+    int gramsWithEmptyBraces {};   //#zero
+    int gramsWithBraces {42};   //#braces
+    int gramsWithEquals = 42;   //#equals
+    int gramsWithRoundBrackets (42);   //#round
+
+    double tyrePressureInBar {2.9};
+    int pressureCutShort = tyrePressureInBar;   //#narrow
+
+    std::vector<int> threeZeros (3);   //#count
+    std::vector<int> oneThree {3};   //#list
+    std::string fiveDashes (5, '-');   //#string
+    std::string catName {"Ranni"};   //#text
+
+    std::cout << gramsWithEmptyBraces << " " << gramsWithBraces << " ";
+    std::cout << gramsWithEquals << " " << gramsWithRoundBrackets << "\n";
+    std::cout << "2.9 stored in an int: " << pressureCutShort << "\n";
+    std::cout << "round brackets made " << threeZeros.size() << " values\n";   //#size
+    std::cout << "braces made " << oneThree.size() << " value\n";
+    std::cout << fiveDashes << " " << catName << "\n";
+    return 0;
+}
+@end
+@note zero :: Type name {};
+**Empty braces mean zero.** For a number, 0. For a `bool`, false. For a pointer, pointing at nothing.
+@note braces :: Type name {value};
+**The form used throughout this guide.** It stores the value and would refuse one that does not fit.
+@note equals :: Type name = value;
+**Creation written with an equals sign.** The type in front is what makes it a creation.
+@note round :: Type name (value);
+**The oldest form.** Same result for an `int`.
+@note narrow
+**Narrowing let through.** The `double` holds 2.9. The `int` receives 2. With braces on this line the compiler would have stopped the build.
+@note count :: std::vector<int> name (count);
+**Round brackets: a count.** Three values, each zero.
+@note list :: std::vector<int> name {values};
+**Braces: the values.** One value, the number 3.
+@note string+text :: std::string name (count, character);\nstd::string name {"text"};
+**The same split for text.** Five copies of one character, or the characters you wrote.
+@note size :: object.function()
+**Asking an object a question.** The dot reaches a function that belongs to the vector. The empty round brackets call it.
+
+@watch
+- A number created with no starting value holds leftover memory. Put braces on every declaration.
+- `std::vector<int> row (3);` and `std::vector<int> row {3};` are different rows. Round brackets count. Braces list.
+- `=` with a type in front never assigns. `int laps = 5;` is a creation.
+@cards init
+@card you
+Braces on every declaration. Round brackets only when you mean a count or a size: `std::vector<int> zeros (3);` and `std::string dashes (5, '-');`.
+
+=== funcs | Functions and how values reach them
+@keys function parameter argument return void by value by reference const reference ampersand overload overloading default argument signature copy
+@src run epic google core
+@lede
+A function's heading tells you what goes in, what comes out, and whether the function can change what you hand it. The last of those is decided by one symbol in the parameter list.
+
+A function has four pieces: the type it returns, its name, its parameters in round brackets, and its body in braces. `void` as the return type means it returns nothing. The values you pass in a call are the *arguments*. The names that receive them inside the function are the *parameters*.
+
+There are three ways an argument can reach a parameter, and the parameter's type says which.
+
+**By value.** `void feed(int grams)`. The parameter is a new object, and the argument is copied into it. The function works on its own copy. Whatever it does, the caller's variable is untouched.
+
+**By reference.** `void feed(int& grams)`. An `&` after a type in a declaration means *reference to*. A reference is a second name for an object that already exists. Nothing is copied. Inside the function, `grams` is the caller's variable, and changing it changes the caller's variable. In the machine, what is passed is the address of the caller's object, eight bytes on a 64-bit processor.
+
+**By const reference.** `void show(const std::string& name)`. Still a second name and still no copy, but `const` means the function may only read through it. This is the standard way to pass anything larger than a few bytes that a function only needs to look at. A `std::string` or a `std::vector` passed by value is copied whole, character by character. Passed by const reference, eight bytes travel.
+
+## Several functions with one name
+
+Two functions may share a name if their parameter lists differ. This is *overloading*. The compiler picks which one a call means by looking at the arguments. A function's name together with its parameter types is its *signature*, and it is the signature that must be unique.
+
+A parameter may also carry a *default argument*: `int meals = 1`. A call that leaves that argument out gets the default.
+
+@prog funcs
+#include <iostream>   // std::cout: prints text to the terminal
+#include <string>     // std::string: text that looks after its own memory
+
+void addTreatByValue(int gramsInBowl)   //#byvalue
+{
+    gramsInBowl = gramsInBowl + 5;
+    std::cout << "inside, by value: " << gramsInBowl << "\n";
+}
+
+void addTreatByReference(int& gramsInBowl)   //#byref
+{
+    gramsInBowl = gramsInBowl + 5;
+    std::cout << "inside, by reference: " << gramsInBowl << "\n";
+}
+
+void announce(const std::string& catName, int gramsInBowl)   //#constref
+{
+    std::cout << catName << " has " << gramsInBowl << " grams\n";
+}
+
+void announce(const std::string& catName)   //#overload
+{
+    std::cout << catName << " has an empty bowl\n";
+}
+
+int gramsLeftAfter(int gramsInBowl, int gramsPerMeal, int meals = 1)   //#default
+{
+    return gramsInBowl - gramsPerMeal * meals;   //#return
+}
+
+int main()
+{
+    int gramsInBowl {50};
+
+    addTreatByValue(gramsInBowl);   //#callvalue
+    std::cout << "outside, after by value: " << gramsInBowl << "\n";   //#callvalue
+
+    addTreatByReference(gramsInBowl);   //#callref
+    std::cout << "outside, after by reference: " << gramsInBowl << "\n";   //#callref
+
+    std::string catName {"Pen Pen"};
+    announce(catName, gramsInBowl);   //#pick
+    announce(catName);   //#pick
+
+    std::cout << gramsLeftAfter(gramsInBowl, 20) << " grams after one meal\n";   //#usedefault
+    std::cout << gramsLeftAfter(gramsInBowl, 20, 2) << " grams after two\n";   //#usedefault
+    return 0;
+}
+@end
+@note byvalue :: void name(Type parameter)
+**By value.** `gramsInBowl` here is a new `int`, a copy of the argument. The name is the same as the one in `main`, and it is a different object.
+@note byref :: void name(Type& parameter)
+**By reference.** The `&` makes `gramsInBowl` a second name for the caller's variable. The body is word for word the same as the function above. Only the heading differs.
+@note callvalue
+**The call looks the same either way.** After the by-value call, the variable in `main` still holds 50. The function changed its copy.
+@note callref
+**Same call, different result.** The variable in `main` now holds 55. Nothing at the call says so. You have to read the function's heading to know.
+@note constref :: void name(const Type& parameter)
+**By const reference.** The string is not copied, and the function cannot alter it. Read the type from right to left: a reference, to a `std::string`, that is const.
+@note overload
+**Overloading.** A second function called `announce`, with one parameter instead of two. The two are separate functions that share a name.
+@note pick
+**The compiler picks by the arguments.** Two arguments: the first `announce`. One argument: the second.
+@note default+usedefault :: Type parameter = value
+**A default argument.** Called with two arguments, `meals` is 1. Called with three, it is what you passed. Defaults must be the last parameters in the list.
+@note return :: return expression;
+**Returning by value.** The result of the expression is handed back to the caller, and the function ends.
+
+@watch
+- A call does not show whether its argument can be changed. `addTreat(grams)` reads the same for by value and by reference. The heading is the only place that says.
+- Passing a `std::string` or `std::vector` by value copies all of it. Use `const Type&` unless the function needs its own copy.
+- Never return a reference to a variable created inside the function. The variable is gone when the function ends, and the reference is left naming nothing.
+@card tesla
+A reading from a wheel-speed sensor is handed to five functions. `const WheelSpeed&` gives each one the same reading without five copies, and without any of them being able to alter it.
+@card plane
+A function's heading is what a reviewer reads first: what goes in, what comes out, and what the function is allowed to change. `const` on a reference parameter turns the last of those into something the compiler enforces.
+@card engine
+Epic's coding standard: *Pass function arguments by const pointer or reference if those arguments are not intended to be modified by the function.* That is why Unreal's headings are full of `const FVector&` and `const FString&`.
+@card you
+`const Type&` for anything bigger than a few bytes that a function only reads. By value for numbers. `Type&` only when changing the caller's object is the point of the function.
+@card giants
+Google's guide and the C++ Core Guidelines give the same default: inputs by value when they are small, and by reference to const when they are not.
+
+=== loops | Choices and loops
+@keys if else while for range-for loop break continue comparison equals not equal and or size_t index increment
+@src run epic core
+@lede
+A program decides and repeats. C++ has one statement for deciding that you will meet on every page, and three for repeating. The third, the range-based for, is the one modern code uses most.
+
+**Comparisons.** `==` is equal, `!=` is not equal, and `<`, `<=`, `>`, `>=` are the four orderings. Each produces a `bool`. `&&` is *and*, `||` is *or*, and `!` in front of a value is *not*. A single `=` is assignment and is never a comparison.
+
+**if and else.** `if (condition)` runs its block when the condition is true. An `else` block after it runs otherwise.
+
+**while.** `while (condition)` runs its block again and again for as long as the condition is true. The condition is tested before each pass.
+
+**for.** `for (start; condition; step)` is a `while` with its bookkeeping gathered on one line. The start runs once. The condition is tested before each pass. The step runs after each pass. `++position` adds one to `position`, and `--position` subtracts one.
+
+**The range-based for.** `for (int lapTime : lapTimes)` reads: for each `lapTime` in `lapTimes`. There is no position to manage. The part before the colon is an ordinary declaration, and the three ways of passing from part [[funcs]] apply to it exactly. `int lapTime` copies each element. `int& lapTime` is the element itself, so assigning to it changes the row. `const int& lapTime` reads the element without copying it.
+
+**break and continue.** `break` leaves the loop at once. `continue` skips the rest of this pass and goes to the next.
+
+A vector's positions and its `size()` are of type `std::size_t`, an unsigned whole number wide enough for any size the machine allows. A loop that counts positions uses it too, so that the comparison is between two values of the same type.
+
+@prog loops
+#include <cstddef>    // std::size_t: the whole-number type used for sizes and positions
+#include <iostream>   // std::cout: prints text to the terminal
+#include <vector>     // std::vector: a row of values that can grow
+
+int main()
+{
+    std::vector<int> lapTimes {84012, 83456, 91250, 82977};   //#row
+
+    int fastestLap {lapTimes[0]};   //#index
+    for (std::size_t position {1}; position < lapTimes.size(); ++position)   //#for
+    {
+        if (lapTimes[position] < fastestLap)   //#if
+        {
+            fastestLap = lapTimes[position];
+        }
+    }
+
+    int lapsUnderNinetySeconds {0};
+    for (int lapTime : lapTimes)   //#rangecopy
+    {
+        if (lapTime >= 90000)   //#continue
+        {
+            continue;   //#continue
+        }
+        ++lapsUnderNinetySeconds;
+    }
+
+    for (int& lapTime : lapTimes)   //#rangeref
+    {
+        if (lapTime != fastestLap && lapTime > 90000)   //#noteq
+        {
+            lapTime = 90000;   //#change
+        }
+    }
+
+    int lapsToGo {3};
+    while (lapsToGo > 0)   //#while
+    {
+        std::cout << lapsToGo << " to go\n";
+        --lapsToGo;
+    }
+
+    for (const int& lapTime : lapTimes)   //#rangeconst
+    {
+        std::cout << lapTime << " ";
+    }
+    std::cout << "\nfastest " << fastestLap << ", under ninety seconds: ";
+    std::cout << lapsUnderNinetySeconds << "\n";
+    return 0;
+}
+@end
+@note row
+**Four lap times in milliseconds.** The braces list the values, as in part [[init]].
+@note index :: row[position]
+**One element.** Square brackets after a row's name pick an element, counting from zero. `lapTimes[0]` is the first lap.
+@note for :: for (start; condition; step)
+**The counting loop.** Start at position 1. Carry on while the position is less than the size. Add one after each pass. Positions run from 0 to `size() - 1`, which is why the test is `<` and not `<=`.
+@note if :: if (condition)
+**A choice inside the loop.** When this lap is quicker than the best so far, it becomes the best so far.
+@note rangecopy :: for (Type name : row)
+**For each lap time in the row.** `lapTime` is a copy of each element in turn.
+@note continue :: continue;
+**Skip this pass.** A lap of ninety seconds or more is not counted. The loop moves on to the next lap.
+@note rangeref :: for (Type& name : row)
+**For each element itself.** With `&`, `lapTime` is a second name for the element in the row.
+@note noteq+change :: a != b && c > d
+**Not equal, and.** Both sides must be true. The slow lap of 91250 is changed to 90000 in the row itself, because the loop variable is a reference.
+@note while :: while (condition)
+**Repeat while true.** Three passes. On the fourth test `lapsToGo` is 0 and the loop ends.
+@note rangeconst :: for (const Type& name : row)
+**Read each element, copy nothing.** For an `int` the saving is nil. For a row of strings it is the difference between copying every string and copying none.
+
+@watch
+- `=` assigns and `==` compares. `if (laps = 3)` stores 3 and is then true. Compilers warn about it.
+- Positions start at 0. The last valid one is `size() - 1`. `row[row.size()]` is past the end, and plain `[]` does not check.
+- `for (int lapTime : lapTimes)` cannot change the row. It changes a copy. Write `int&` when the row itself must change.
+@card tesla
+A controller is a loop that never ends: read the sensors, decide, command the motors, many times a second. Inside it, every `for` has a bound that is known in advance.
+@card plane
+A loop with a fixed, visible bound has a running time that can be measured before flight. That is the property flight code is written to keep.
+@card engine
+A game is one loop: read input, update every actor, draw, repeat, once per frame. Epic's standard says of the range-based for that it is *preferred to keep the code easier to understand and more maintainable.*
+@card you
+The matching loop of the exchange: while the best bid meets the best ask, trade. Every pass over lap times, and every pass over the four cats.
+@card giants
+The C++ Core Guidelines, ES.71: prefer the range form to the counting form when there is a choice. There is no position to get wrong.
+
+=== structs | Structs and enums
+@keys struct member dot enum class enumeration switch case aggregate underlying type scoped plain enum
+@src run epic core google
+@lede
+A struct puts several values under one name. An enum class makes a type whose only possible values are the names you list. Between them they let the types in a program say what the program is about.
+
+**A struct** is a type you define by listing its *members*, each with a type and a name. An object of the struct holds one of each. A dot reaches a member: `penPen.name`. A struct with nothing but members can be created by listing its values in braces, in the order the members were declared. A member may also be given a default in the struct itself.
+
+In memory a struct is its members laid one after another. There is nothing else in it.
+
+**An enum class** is a type with a fixed list of named values. `enum class Room { Kitchen, LivingRoom, Bedroom };` makes a type `Room` that can hold one of three values and nothing else. A value is always written with its type in front: `Room::Kitchen`. The `::` means *inside*: Kitchen, inside Room.
+
+In memory an enum class is a whole number. The first name is 0, the next 1, and so on. A colon and a type after the name choose how many bytes it takes: `enum class Room : std::uint8_t` is one byte. The number stays hidden. A `Room` will not turn into an `int`, and an `int` will not turn into a `Room`, unless you write a `static_cast`. That refusal is what the type is for.
+
+**switch** chooses between the values of one expression. Each `case` names a value and ends in a colon. The lines after it run when the expression has that value. With an enum class, the compiler can warn when a `case` for one of the names is missing.
+
+**The older enum.** Written without `class`, `enum Room { Kitchen, Bedroom };` puts its names straight into the surrounding code, so `Kitchen` is written bare, and its values turn into numbers without being asked. You will meet it in C and in older C++. Part [[dialects]] returns to it.
+
+The program is a house with cats in it. Each cat carries its own room.
+
+@prog structs
+#include <cstdint>    // std::uint8_t: an unsigned whole number of exactly 8 bits
+#include <iostream>   // std::cout: prints text to the terminal
+#include <string>     // std::string: text that looks after its own memory
+
+enum class Room : std::uint8_t   //#enum
+{
+    Kitchen,
+    LivingRoom,
+    Bedroom
+};
+
+struct Cat   //#struct
+{
+    std::string name;   //#member
+    Room currentRoom;   //#member
+    bool isKitten {false};   //#default
+};
+
+std::string nameOfRoom(Room room)
+{
+    switch (room)   //#switch
+    {
+        case Room::Kitchen:   //#case
+            return "kitchen";
+        case Room::LivingRoom:
+            return "living room";
+        case Room::Bedroom:
+            return "bedroom";
+    }
+    return "nowhere";
+}
+
+void moveCat(Cat& catToBeMoved, Room newRoom)   //#byref
+{
+    catToBeMoved.currentRoom = newRoom;   //#dot
+}
+
+int main()
+{
+    Cat ranni {"Ranni", Room::Bedroom};   //#aggregate
+    Cat penPen {"Pen Pen", Room::Kitchen, true};   //#aggregate
+
+    moveCat(penPen, Room::LivingRoom);   //#enumuse
+
+    std::cout << ranni.name << " is in the " << nameOfRoom(ranni.currentRoom) << "\n";
+    std::cout << penPen.name << " is in the " << nameOfRoom(penPen.currentRoom) << "\n";
+    std::cout << "LivingRoom is stored as " << static_cast<int>(Room::LivingRoom) << "\n";   //#enumcast
+    std::cout << "a Room takes " << sizeof(Room) << " byte\n";   //#size
+    return 0;
+}
+@end
+@note enum :: enum class Name : type\n{\n    First,\n    Second\n};
+**A type with three possible values.** After the colon, the whole-number type it is stored in. The closing brace of a type's definition is followed by a semicolon.
+@note struct+member :: struct Name\n{\n    Type member;\n};
+**A type made of members.** Every `Cat` holds a name and a room. The cat carries its own room. No second list has to be kept in step with a list of cats.
+@note default :: Type member {value};
+**A default for a member.** A `Cat` created without a third value is not a kitten.
+@note switch+case :: switch (value)\n{\n    case Type::Name:\n        ...\n}
+**One branch per value.** `room` is compared with each `case` in turn. Each branch here ends in `return`, so nothing runs on into the next. Where a branch does not return, it ends with `break;`.
+@note byref+dot :: object.member
+**A struct passed by reference.** `catToBeMoved` is a second name for the caller's cat. The dot reaches its `currentRoom`, and the assignment changes the caller's cat.
+@note aggregate :: Type name {first, second, third};
+**Created by listing the members' values in order.** Ranni is given two values, so `isKitten` takes its default.
+@note enumuse :: Type::Value
+**An enum value is written with its type.** `Room::LivingRoom`, never a bare `LivingRoom` and never `1`.
+@note enumcast
+**The number underneath, shown on purpose.** Without the cast this line would not compile.
+@note size
+**One byte.** The `std::uint8_t` after the colon decided that.
+
+@watch
+- The closing brace of a `struct`, `class` or `enum` is followed by a semicolon. The closing brace of a function is not.
+- Listing a struct's values in braces depends on the order of its members. Reorder the members and every such line changes meaning.
+- In a `switch`, a branch that does not end in `break;` or `return` carries on into the next one.
+@card tesla
+A message from one controller to another is a struct: fixed members in a fixed order, the same on both ends. The state of a charge port is an enum class, so a number that is not one of the named states cannot be stored by accident.
+@card plane
+A mode that can only be one of five named values is far easier to prove correct than an `int` that could hold any of four thousand million.
+@card engine
+Epic's standard calls enum classes *a replacement for old-style namespaced enums*. Unreal prefixes its enums with `E` and its plain structs with `F`.
+@card you
+`Side` and `Order` in the exchange. A `Cat` that holds its own room.
+@card giants
+The C++ Core Guidelines, Enum.3: prefer class enums over plain enums. Google's guide: use a struct only for passive objects that carry data, and a class for everything else.

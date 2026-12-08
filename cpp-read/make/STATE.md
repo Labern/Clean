@@ -51,3 +51,13 @@ Written so the work can be picked up from here at any time. Update after every f
 - JSF AV Rules quoted so far: 8, 119, 142, 143, 175, 185, 206, 208 (seen in the document). 209 not yet seen: do not quote until checked.
 - C++26: technical work finished March 2026, approval ballot not unanimous, finished again November 2026 (Herb Sutter's trip reports).
 - Sanitizers: g++ only on the build machine (clang's are not installed). Real reports captured in /tmp may be gone: re-run.
+
+## 8 Dec 2026: the short guide rewritten
+- His words: "Your resource on C++ wasn't good enough. Make a better one — the short version — that is longer than the current
+  short one, but uses better examples and more detail." "Spend time at the end focusing, one by one, on templates, operator
+  functions, special member functions." Then: map, unordered_map, cin, istream, >>, iterators, what ::iterator really is,
+  .find, pairs in maps, vectors; "at the top: templates"; every class word (virtual, explicit, inline, override, polymorphism);
+  "the STL in immense detail".
+- Done: `make/short2/*.txt` (32 parts), `make/build_short2.py`, `code/short/`, Short tab of `index.html`, `cpp-read-short.pdf` (167 pages).
+- Not done: the medium PDF still renders `!=` with a ligature. Language facts were checked by compiling and running the
+  programs; Epic's coding standard was read on the day; the other where-it-is-used notes are carried over from the first edition.

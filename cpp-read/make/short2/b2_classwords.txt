@@ -1,0 +1,190 @@
+=== classwords | Every word a class can carry
+@keys virtual explicit inline override final static const mutable friend constexpr noexcept nodiscard default delete pure abstract polymorphism protected private public inheritance multiple using nested keyword
+@src run epic google
+@lede
+A class header is mostly small words standing in front of and behind its members: virtual, explicit, static, const, override, final, friend, mutable, inline. Each one is a single fact about the member it is attached to. This part lists all of them, where each stands, and what it tells you.
+
+Parts [[classes]] and [[inheritance]] introduced the common ones as they were needed. Here they are together with the rest, so that any class declaration can be read word by word.
+
+## Where a word stands decides what it applies to
+
+A member function's declaration has three zones. Words in front of the return type describe how the function exists. The heading in the middle is the return type, name and parameters. Words behind the closing round bracket describe what the function promises. A full example, with every zone filled:
+
+`[[nodiscard]] virtual int read() const noexcept override;`
+
+Read it in order. The caller should not ignore the result. The function is virtual. It returns an int, is called `read`, and takes nothing. It does not change the object. It throws nothing. It replaces a virtual function of the base class.
+
+## Words in front of a member function
+
+@table Word || What it tells you
+`virtual` || Which version runs is chosen while the program runs, by the real type of the object. Part [[inheritance]]
+`static` || The function belongs to the class, not to an object. It has no `this`. Called as `ClassName::function()`
+`explicit` || On a constructor or a conversion operator: the compiler will never use it for a conversion you did not write
+`inline` || The function may be defined in several source files, and the linker keeps one. A function whose body is written inside the class is inline already
+`constexpr` || The function can be run by the compiler, so its result can be used where a constant is needed
+`friend` || The function named is not a member, and it is allowed to use this class's private members
+`[[nodiscard]]` || The compiler warns when a caller throws the returned value away
+@end
+
+## Words behind a member function
+
+@table Word || What it tells you
+`const` || The function does not change the object. It is the only kind that can be called through a `const` reference
+`noexcept` || The function throws no exception. Part [[errors]]
+`override` || The function replaces a virtual function of a base class. The compiler checks that it really does
+`final` || The function replaces a virtual function, and no class derived from this one may replace it again
+`= 0` || Pure virtual: no body here. Every derived class that is to have objects must supply one
+`= default` || The compiler writes its usual version of this function
+`= delete` || The function does not exist. Code that would call it does not compile
+@end
+
+Where several appear, the order is fixed: `const`, then `noexcept`, then `override` or `final`, then `= 0`.
+
+## Words on a data member
+
+@table Word || What it tells you
+`static` || One copy, shared by every object of the class. Written `inline static`, it can be given its value inside the class. Otherwise it is defined once outside, as in part [[classes]]
+`static constexpr` || A shared constant, known while compiling
+`const` || Fixed for the life of the object, once the constructor has set it
+`mutable` || May be changed even inside a `const` member function. Used for things that are not part of the object's visible value: a count of reads, a cached answer, a lock
+@end
+
+## Words on the class itself
+
+@table You see || What it tells you
+`class Name final` || No class may be derived from this one
+`class Derived : public Base` || Derived is a kind of Base. Any code may use a Derived as a Base
+`class Derived : private Base` || Derived is built using Base, and outside code may not treat it as one. `protected` in this position is the same, except that further derived classes may
+`class Derived : public First, public Second` || Two base classes. Derived contains both and can be used as either
+`: virtual public Base` || If two of a class's bases share this base, the class contains one copy of it instead of two
+`using Reading = int;` inside a class || A type that belongs to the class, written `ClassName::Reading` from outside. The standard library's `std::vector<int>::iterator` is a name of this kind
+`friend class Other;` inside a class || Every member function of `Other` may use this class's private members
+@end
+
+## Polymorphism, in one paragraph
+
+The word means one piece of code working with objects of different types. C++ does it in two ways. *Run-time* polymorphism is the virtual function: code holds a reference to a base class, and each object runs its own version. The choice is made while the program runs and costs one lookup in the class's table. *Compile-time* polymorphism is overloading, from part [[funcs]], and templates, from part [[templates]]: the compiler picks or writes the right function before the program runs, and it costs nothing at run time. Virtual functions are for when the type is not known until the program is running. Templates are for when it is known while compiling.
+
+The program is a model of tyre pressure sensors. It is not Tesla's code. It uses each word that the earlier parts did not.
+
+@prog classwords
+#include <iostream>   // std::cout: prints text to the terminal
+#include <string>     // std::string: text that looks after its own memory
+
+class Sensor
+{
+public:
+    using Reading = int;   //#alias
+
+    virtual ~Sensor() = default;
+
+    [[nodiscard]] virtual Reading read() const = 0;   //#nodiscard
+
+    virtual std::string name() const
+    {
+        return "sensor";
+    }
+};
+
+class TyreSensor final : public Sensor   //#finalclass
+{
+public:
+    static constexpr int tyresOnTheCar {4};   //#staticconstexpr
+    inline static int sensorsMade {0};   //#inlinestatic
+
+    explicit TyreSensor(Reading pressureInMillibar)   //#explicit
+        : pressureInMillibar_ {pressureInMillibar}
+    {
+        ++sensorsMade;
+    }
+
+    [[nodiscard]] Reading read() const override   //#override
+    {
+        ++timesRead_;   //#mutableuse
+        return pressureInMillibar_;
+    }
+
+    std::string name() const override
+    {
+        return "tyre sensor";
+    }
+
+    static constexpr int millibarPerBar() noexcept   //#constexprfn
+    {
+        return 1000;
+    }
+
+    int timesRead() const noexcept   //#noexcept
+    {
+        return timesRead_;
+    }
+
+    friend bool samePressure(const TyreSensor& left, const TyreSensor& right);   //#friend
+
+private:
+    Reading pressureInMillibar_;
+    mutable int timesRead_ {0};   //#mutable
+};
+
+bool samePressure(const TyreSensor& left, const TyreSensor& right)   //#frienddef
+{
+    return left.pressureInMillibar_ == right.pressureInMillibar_;   //#frienddef
+}
+
+int main()
+{
+    TyreSensor frontLeft {2900};
+    TyreSensor frontRight {2900};
+
+    const Sensor& anySensor {frontLeft};   //#baseref
+    Sensor::Reading pressure {anySensor.read()};   //#usealias
+    std::cout << anySensor.name() << " reads " << pressure << " millibar\n";
+
+    std::cout << "same pressure: " << samePressure(frontLeft, frontRight) << "\n";   //#usefriend
+    std::cout << "front left was read " << frontLeft.timesRead() << " time\n";
+    std::cout << TyreSensor::sensorsMade << " sensors made, for a car with ";   //#usestatic
+    std::cout << TyreSensor::tyresOnTheCar << " tyres\n";   //#usestatic
+    std::cout << TyreSensor::millibarPerBar() << " millibar in a bar\n";
+    return 0;
+}
+@end
+@note alias+usealias :: using Name = Type;\nClassName::Name
+**A type that belongs to the class.** Inside `Sensor`, `Reading` is another name for `int`. Outside, it is `Sensor::Reading`. If readings later need to be a `double`, one line changes.
+@note nodiscard :: [[nodiscard]] virtual ReturnType name() const = 0;
+**Four facts on one line.** The result should be used. The function is virtual. It does not change the sensor. It has no body here, so `Sensor` is abstract.
+@note finalclass :: class Name final : public Base
+**A kind of Sensor, and the end of the line.** `class WinterTyreSensor : public TyreSensor` would not compile.
+@note staticconstexpr :: static constexpr Type name {value};
+**A constant shared by the whole class.** No object holds it. It is written `TyreSensor::tyresOnTheCar`.
+@note inlinestatic :: inline static Type name {value};
+**A shared variable, given its value inside the class.** Without `inline` it would need the separate definition outside the class that part [[classes]] used.
+@note explicit :: explicit ClassName(parameter)
+**No silent conversion.** A function that takes a `TyreSensor` cannot be handed the bare number 2900.
+@note override :: ReturnType name() const override
+**Replaces the pure virtual function.** `const` first, then `override`.
+@note mutable+mutableuse :: mutable Type member_ {value};
+**Changed inside a const function.** `read()` is `const`: it does not change what the sensor measures. It does count how often it was read, and `mutable` is what allows that one member to change.
+@note constexprfn+noexcept :: static constexpr ReturnType name() noexcept
+**Runnable by the compiler, and throws nothing.** Three front words and one back word, each an independent fact.
+@note friend+frienddef+usefriend :: friend ReturnType name(parameters);
+**A function outside the class that may see inside it.** `samePressure` is not a member. It is called without a dot. The `friend` line in the class is what lets it read `pressureInMillibar_`.
+@note baseref
+**Run-time polymorphism.** The reference is to the base. `read()` and `name()` run `TyreSensor`'s versions.
+@note usestatic
+**Static members are reached through the class.** Two sensors were made, so the shared counter holds 2.
+
+@watch
+- `const` in front of a member function describes its return type. `const` behind the round brackets describes the function. `const int& value() const` has one of each.
+- `static` means three different things in C++: on a class member, one shared copy. On a local variable, it keeps its value between calls. On a function or variable outside any class, it is visible only in its own file.
+- A `friend` declaration is a grant, written by the class that is giving access. A function cannot make itself a friend.
+- `final` and `override` are words only in these positions. Elsewhere they are ordinary names, which is why old code with a variable called `final` still compiles.
+@card tesla
+One abstract sensor type with a pure virtual read, and one final class for each kind of sensor fitted to the car. The control loop holds them all through the base type and never names a kind.
+@card plane
+Each of these words is a statement a reviewer can check without running anything: this function changes nothing, this class is never derived from, this constructor never converts silently.
+@card engine
+Epic's coding standard: *The `override` and `final` keywords are valid for use, and their use is strongly encouraged.* Every `Tick` and `BeginPlay` you write in Unreal carries `virtual` in front and `override` behind.
+@card you
+Reading any class in a header you did not write. Every word in front of or behind a member is in the tables above.
+@card giants
+Google's guide requires `explicit` on constructors that can be called with one argument, and `override` or `final` on every function that replaces a virtual one.

@@ -224,3 +224,25 @@ moment something breaks. Each entry: what we saw, why, and the rule that prevent
 - **Fix:** pass empty `VARIANT`s for every optional argument.
 - **Rule:** across processes, a COM "optional" pointer still has to point at something. CI against the real app
   found it; reading the signature did not.
+
+### 8 Dec 2026 · cpp-read · `!=` shown as a not-equals sign in the short and medium guides
+- **Saw:** the owner: "You also made many mistakes like replacing != with the not equals symbol. Not acceptable."
+- **Why:** the text was right (`!=` in the HTML and in the PDF's text layer). The code face was JetBrains Mono, which draws
+  `!=`, `<=`, `>=` and `->` as single joined shapes (ligatures) unless told not to. Nobody looked closely at a rendered `!=`.
+- **Fix:** the new short guide sets code in Menlo / DejaVu Sans Mono, and the page now has
+  `code,pre{font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0}` for every tab. `build_short2.py` stops
+  the build if a not-equals, arrow or similar character is in its output. The medium PDF still has the joined shapes:
+  it has not been rebuilt.
+- **Rule:** code is never set in a face with ligatures switched on. Before sending, look at a rendered `!=` and `->`.
+
+### 8 Dec 2026 · cpp-read · A part-number token swallowed `[[nodiscard]]`
+- **Saw:** the build stopped with `KeyError: 'nodiscard'`.
+- **Why:** part references are written `[[key]]` and replaced by the part's number. C++ attributes use the same brackets.
+- **Fix:** only keys that are real parts are replaced; anything else is left as written.
+- **Rule:** a markup token must not be valid text in the language the guide is about. Check before choosing one.
+
+### 8 Dec 2026 · cpp-read · Line numbers typed into notes were wrong
+- **Saw:** notes said "line 49", "line 27"; the listings had those lines elsewhere (the build line shifts everything by one).
+- **Why:** the numbers were written by hand before the listing was final.
+- **Fix:** notes no longer state line numbers in prose; the builder prints each note's lines itself from the tags.
+- **Rule:** never type a line number. Let the build work it out, or say where the line is in words.

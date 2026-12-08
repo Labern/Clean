@@ -1,0 +1,495 @@
+=== ownership | Ownership: the smart pointers
+@keys ownership unique_ptr shared_ptr weak_ptr smart pointer make_unique make_shared move owner resource acquisition initialisation use_count reset get borrow
+@src run chromium google jsf
+@lede
+Every object made with new has an owner: the code that must delete it. The smart pointers make that owner an object, so the delete happens in a destructor and cannot be forgotten. They are also the first place where templates, the special member functions and operator functions all meet in one small class.
+
+Part [[memory]] ended with a plain pointer, a `new` and a `delete` that had to be remembered. The fix is the idea from the same part: acquire in a constructor, release in a destructor. A **smart pointer** is a small class that holds a plain pointer and deletes what it points at in its own destructor. It is used like a pointer, because it has `operator->` and `operator*`.
+
+To see that nothing in it is new, the first program builds one. It is a class template, from part [[templates]], so it can own any type. It has a destructor, deleted copy functions and a pair of move functions, from part [[special]]: there is one owner, and ownership can be handed on but not duplicated. It has three operator functions, from part [[operators]].
+
+@prog sole_owner
+#include <iostream>   // std::cout: prints text to the terminal
+#include <string>     // std::string: text that looks after its own memory
+#include <utility>    // std::move: marks an object as one that may be emptied
+
+struct Car
+{
+    std::string name;
+};
+
+template <typename T>   //#template
+class SoleOwner   //#template
+{
+public:
+    explicit SoleOwner(T* objectToOwn)   //#take
+        : object_ {objectToOwn}
+    {
+    }
+
+    ~SoleOwner()   //#dtor
+    {
+        delete object_;   //#dtor
+    }
+
+    SoleOwner(const SoleOwner& other) = delete;   //#nocopy
+    SoleOwner&   //#nocopy
+    operator=(const SoleOwner& other) = delete;   //#nocopy
+
+    SoleOwner(SoleOwner&& other) noexcept   //#move
+        : object_ {other.object_}
+    {
+        other.object_ = nullptr;   //#move
+    }
+
+    SoleOwner&
+    operator=(SoleOwner&& other) noexcept
+    {
+        if (this != &other)
+        {
+            delete object_;
+            object_ = other.object_;
+            other.object_ = nullptr;
+        }
+        return *this;
+    }
+
+    T*   //#arrow
+    operator->() const   //#arrow
+    {
+        return object_;
+    }
+
+    T&   //#star
+    operator*() const   //#star
+    {
+        return *object_;
+    }
+
+    explicit operator bool() const   //#tobool
+    {
+        return object_ != nullptr;
+    }
+
+private:
+    T* object_;   //#member
+};
+
+int main()
+{
+    SoleOwner<Car> garageSpace {new Car {"Model S Performance"}};   //#make
+    std::cout << garageSpace->name << "\n";   //#usearrow
+
+    SoleOwner<Car> newGarageSpace {std::move(garageSpace)};   //#usemove
+    if (!garageSpace)   //#usebool
+    {
+        std::cout << "the first space is empty\n";
+    }
+    std::cout << (*newGarageSpace).name << " is in the new space\n";   //#usestar
+    return 0;
+}   //#end
+@end
+@note template+member :: template <typename T>\nclass Name
+**A class template holding one pointer.** A `SoleOwner<Car>` is eight bytes: the address of a `Car` on the heap.
+@note take
+**Kind: ordinary constructor.** It is handed an address and becomes responsible for it.
+@note dtor
+**Kind: destructor.** The owned object is deleted when the owner dies. Deleting a null pointer does nothing, so an emptied owner is safe.
+@note nocopy
+**Kind: copy constructor and copy assignment operator, both deleted.** Two owners of one object would delete it twice. So copying does not compile.
+@note move
+**Kind: move constructor.** The address changes hands and the old owner is set to null. Exactly the move constructor of part [[special]], one member long.
+@note arrow+usearrow :: T*\noperator->() const
+**Kind: operator function.** `garageSpace->name` calls this, gets the plain pointer back, and then the built-in `->` reaches `name`. This one function is what makes the object usable as a pointer.
+@note star+usestar :: T&\noperator*() const
+**Kind: operator function.** `*newGarageSpace` gives the `Car` itself, by reference.
+@note tobool+usebool
+**Kind: conversion operator.** It lets the owner be tested: does it own anything?
+@note make
+**The `new` is handed straight to an owner.** No plain pointer to the car is ever kept.
+@note usemove
+**Ownership moves.** `SoleOwner<Car> second {garageSpace};` would not compile. With `std::move` the move constructor runs.
+@note end
+**No `delete` is written anywhere in `main`.** At this brace `newGarageSpace` is destroyed and deletes the car. `garageSpace` is destroyed too, and holds null.
+
+## The library's versions
+
+The standard library's `std::unique_ptr<T>`, from the header `<memory>`, is `SoleOwner` with more care taken. It is the size of a plain pointer and costs nothing extra to use.
+
+`std::make_unique<Car>(arguments)` creates a `Car` on the heap from the arguments and returns the `std::unique_ptr<Car>` that owns it. With it, the word `new` never appears in your code.
+
+`std::shared_ptr<T>` is for the rarer case where an object has several owners and none of them knows which will finish last. Copying a shared pointer is allowed. Beside the object it keeps a count of owners. Each copy adds one, each destruction subtracts one, and the object is deleted when the count reaches zero. `use_count()` reports it. `std::weak_ptr<T>` watches an object held by shared pointers without being counted as an owner.
+
+## How a function's heading states ownership
+
+@table Parameter type || What the function is saying
+`const Car&` || I only look at the car. You keep it
+`Car&` || I may change the car. You keep it
+`Car*` || The same as a reference, and the car may be absent
+`std::unique_ptr<Car>` || Give me the car. I own it now. The caller must write `std::move`
+`std::shared_ptr<Car>` || I will keep a share of the car
+@end
+
+@prog smart_pointers
+#include <cstddef>    // std::size_t: the whole-number type used for sizes and positions
+#include <iostream>   // std::cout: prints text to the terminal
+#include <memory>     // std::unique_ptr, std::shared_ptr, std::make_unique, std::make_shared
+#include <string>     // std::string: text that looks after its own memory
+#include <utility>    // std::move: marks an object as one that may be emptied
+#include <vector>     // std::vector: a row of values that can grow
+
+struct Car
+{
+    std::string name;
+};
+
+void wash(const Car& carToWash)   //#borrow
+{
+    std::cout << "washing the " << carToWash.name << "\n";
+}
+
+class Garage
+{
+public:
+    void take(std::unique_ptr<Car> arrivingCar)   //#sink
+    {
+        cars_.push_back(std::move(arrivingCar));   //#store
+    }
+
+    std::size_t carsInside() const
+    {
+        return cars_.size();
+    }
+
+private:
+    std::vector<std::unique_ptr<Car>> cars_;   //#rowofowners
+};
+
+int main()
+{
+    std::unique_ptr<Car> theTesla {std::make_unique<Car>("Model S Performance")};   //#make
+    wash(*theTesla);   //#deref
+
+    Garage garage {};
+    garage.take(std::move(theTesla));   //#give
+    if (theTesla == nullptr)   //#gone
+    {
+        std::cout << "theTesla no longer owns a car\n";
+    }
+
+    std::shared_ptr<Car> theBmw {std::make_shared<Car>("E92")};   //#shared
+    std::shared_ptr<Car> secondKey {theBmw};   //#second
+    std::cout << "owners of the E92: " << theBmw.use_count() << "\n";   //#count
+    secondKey.reset();   //#reset
+    std::cout << "owners of the E92: " << theBmw.use_count() << "\n";
+    std::cout << garage.carsInside() << " car in the garage\n";
+    return 0;
+}
+@end
+@note make :: std::unique_ptr<Type> name {std::make_unique<Type>(arguments)};
+**A car on the heap, and its one owner.** The angle brackets say what is being made. The round brackets hold what it is made from.
+@note borrow+deref
+**Lending without giving.** `*theTesla` is the car itself, and `wash` takes it by const reference. Ownership does not move.
+@note sink+give :: void name(std::unique_ptr<Type> parameter)
+**Handing over.** The parameter is a unique pointer taken by value, so the caller must give one up. `garage.take(theTesla);` would not compile. `std::move` makes the transfer visible at the call.
+@note store+rowofowners
+**A vector of owners.** The parameter has a name, so inside the function it is an lvalue and must be moved again to go into the vector. When the garage is destroyed, the vector destroys each owner, and each owner deletes its car.
+@note gone
+**After the move, the old owner is null.** The library guarantees this for `std::unique_ptr`.
+@note shared+second+count
+**Two owners of one car.** Copying a shared pointer is allowed. The count goes to 2.
+@note reset :: pointer.reset();
+**One owner lets go.** The count drops to 1. The car is deleted when the last owner goes, here at the end of `main`.
+
+@watch
+- `std::unique_ptr` is the default. Reach for `std::shared_ptr` only when there really is more than one owner.
+- Never hand the same plain pointer to two smart pointers. Each will delete it.
+- Two objects that hold shared pointers to each other keep each other alive for ever. One of the two links should be a `std::weak_ptr`.
+- A smart pointer owns. A plain pointer or a reference borrows. Do not store a borrowed pointer for longer than the owner lives.
+@cards ownership
+
+=== lambdas | Functions as values: lambdas
+@keys lambda function pointer callback std::function capture closure function object mutable generic auto callable
+@src run epic
+@lede
+A function can be handed to another function, stored, and called later. C++ has three ways to write one that can travel like that: a pointer to a function, an object with a call operator, and a lambda. The third is a short way of writing the second.
+
+A function that takes another function as a parameter lets the caller supply a rule. `countLapsThat(lapTimes, rule)` counts the laps for which `rule` says yes, and the caller decides what the rule is. Anything that can be called with round brackets is a *callable*, and there are three kinds.
+
+**A pointer to a function.** A function's code has an address. `bool (*rule)(int)` declares `rule` as a pointer to a function that takes an `int` and returns a `bool`. The round brackets around `*rule` are needed, because without them the line would declare a function that returns a pointer. This is the C way. It cannot carry any data with it.
+
+**A function object.** An object of a class that has `operator()`, as `FasterThan` did in part [[operators]]. It can carry data in its members.
+
+**A lambda.** A function object written in place, without naming a class. Its form is:
+
+`[captures](parameters) { body }`
+
+The square brackets are the *capture list*. They name the variables from the surrounding code that the lambda takes with it. The round brackets are the parameters, as for any function. The braces are the body.
+
+When the compiler meets a lambda it writes an unnamed class. Each captured variable becomes a data member. The body becomes that class's `operator()`. The lambda expression creates one object of that class. Because the class has no name you can write, the object is held with `auto`.
+
+@table Capture || What the lambda holds
+`[]` || Nothing
+`[target]` || A copy of `target`, taken when the lambda is created
+`[&slowLapsSeen]` || A reference to `slowLapsSeen`. The lambda sees and changes the original
+`[=]` || A copy of every local variable the body uses
+`[&]` || A reference to every local variable the body uses
+`[this]` || Inside a member function: the object's `this` pointer, so the body can use its members
+@end
+
+A value captured by copy cannot be changed inside the body unless the word `mutable` follows the parameter list. A parameter written `auto` makes the lambda work for any type, like a template.
+
+**std::function.** Each lambda has its own unnamed type, so a function that must accept any callable needs a type that can hold them all. `std::function<bool(int)>` is one: a box that can hold a function pointer, a function object or a lambda, as long as it takes an `int` and returns a `bool`. The shape goes in the angle brackets: return type first, parameter types in round brackets.
+
+@prog lambdas
+#include <functional>   // std::function: a box for anything callable with a given shape
+#include <iostream>     // std::cout: prints text to the terminal
+#include <vector>       // std::vector: a row of values that can grow
+
+bool isUnderNinetySeconds(int lapTime)   //#plainfn
+{
+    return lapTime < 90000;
+}
+
+int countLapsThat(const std::vector<int>& lapTimes, const std::function<bool(int)>& rule)   //#takes
+{
+    int matches {0};
+    for (int lapTime : lapTimes)
+    {
+        if (rule(lapTime))   //#callrule
+        {
+            ++matches;
+        }
+    }
+    return matches;
+}
+
+int main()
+{
+    std::vector<int> lapTimes {84012, 83456, 91250, 82977};
+
+    bool (*pointerToRule)(int) {&isUnderNinetySeconds};   //#fnptr
+    std::cout << countLapsThat(lapTimes, pointerToRule) << " under ninety seconds\n";   //#usefnptr
+
+    int target {83500};
+    auto beatsTarget = [target](int lapTime)   //#lambda
+    {
+        return lapTime < target;   //#lambda
+    };
+    std::cout << countLapsThat(lapTimes, beatsTarget) << " beat the target\n";   //#uselambda
+
+    int slowLapsSeen {0};
+    auto notesSlowLaps = [&slowLapsSeen](int lapTime)   //#byref
+    {
+        if (lapTime > 90000)
+        {
+            ++slowLapsSeen;   //#byref
+        }
+        return lapTime > 90000;
+    };
+    countLapsThat(lapTimes, notesSlowLaps);
+    std::cout << slowLapsSeen << " slow lap seen through the reference\n";   //#seen
+
+    target = 99999;   //#later
+    std::cout << countLapsThat(lapTimes, beatsTarget) << " still beat the copied target\n";   //#later
+
+    std::cout << "the lambda object is " << sizeof(beatsTarget) << " bytes\n";   //#size
+    return 0;
+}
+@end
+@note plainfn+fnptr+usefnptr :: ReturnType (*name)(ParameterTypes) {&function};
+**A pointer to a function.** Read from the name outwards: `pointerToRule` is a pointer, to a function taking an `int`, returning a `bool`. It holds the address of `isUnderNinetySeconds`.
+@note takes :: const std::function<ReturnType(ParameterTypes)>& name
+**A parameter that accepts any callable of this shape.** The function does not know or care which of the three kinds it is given.
+@note callrule
+**Calling whatever was passed.** For a lambda this is a call to its `operator()`.
+@note lambda :: auto name = [captured](parameters)\n{\n    body\n};
+**A lambda that carries one int.** `[target]` copies `target` into the lambda object. The return type is worked out from the `return` statement. A semicolon follows the closing brace, because the whole thing is one declaration.
+@note uselambda
+**The lambda is passed like any value.** It is wrapped in a `std::function` on the way in.
+@note byref
+**Capture by reference.** The lambda holds the address of `slowLapsSeen`, so the `++` inside the body changes the variable in `main`.
+@note seen
+**The original was changed.** One lap was over ninety seconds.
+@note later
+**A copy is taken once.** `target` is changed to 99999 after the lambda was made. The lambda still compares against 83500, the value it copied, so the answer is still 2.
+@note size
+**Four bytes.** The lambda object is exactly its one captured `int`. A lambda that captures nothing is an empty object.
+
+@watch
+- A lambda that captures by reference must not outlive what it refers to. Returned from a function or stored for later, its references are left dangling.
+- `[=]` and `[&]` hide what is being captured. Naming each variable shows the reader what the lambda depends on.
+- `std::function` has a cost: a call through it is an indirect call, and a large lambda stored in it may use the heap. A template parameter or `auto` avoids both.
+@cards functions
+@card engine
+Unreal's input binding is this idea: when Jump is pressed, call this member function on this character. Epic's coding standard asks for explicit captures rather than `[&]` and `[=]`.
+@card you
+Every `std::sort` and `std::find_if` takes one. The rule each trading bot applies. A callback for when an order fills.
+
+=== streams | Streams: cout, cin and the two arrows
+@keys stream cout cin cerr istream ostream iostream extraction insertion getline istringstream stringstream ifstream ofstream file fail eof clear input output operator>> operator<<
+@src run llvm
+@lede
+A stream is a sequence of characters with a position in it. Output streams take values and write them as characters. Input streams read characters and turn them into values. The two operators << and >> are operator functions, and once that is seen, every line of input and output reads as a chain of calls.
+
+## Output
+
+`std::ostream` is the library's class for an output stream. `std::cout` is one object of that class, created before `main` starts and connected to the terminal. `std::cerr` is a second, meant for error messages.
+
+`std::cout << 42` is a call to an operator function: `operator<<`, with the stream on the left and the value on the right. The library provides one overload for each built-in type and for `std::string`. Each converts its value to characters, writes them to the stream, and returns the stream by reference. That return is why the calls chain from left to right. `<<` is called the *insertion* operator.
+
+## Input
+
+`std::istream` is the class for an input stream. `std::cin` is one object of it, connected to the keyboard.
+
+`std::cin >> quantity` is a call to `operator>>`, the *extraction* operator. What it does depends on the type of the variable on the right, and it always goes in the same four steps. It skips any spaces and line ends. It reads characters for as long as they can be part of a value of that type. It stops at the first character that cannot, and leaves that character in the stream. It converts what it read and stores it in the variable. For an `int` it reads digits. For a `std::string` it reads up to the next space, so one `>>` reads one word.
+
+Like `<<`, it returns the stream, so `input >> side >> quantity >> price` reads three values in order.
+
+## When reading goes wrong
+
+If the characters waiting do not fit the type, for instance letters where an `int` is wanted, the extraction fails. The stream then goes into a *failed state*. In that state every further read does nothing at all. The same happens when the input runs out.
+
+A stream can be used as a condition: it has an `explicit operator bool` that is true while the stream is in a good state. So `if (std::cin >> quantity)` means: try to read, and tell me whether it worked. `while (std::cin >> value)` reads values until one fails or the input ends. This is the standard way to read.
+
+`eof()` is true when the stream stopped because the input ran out. `clear()` puts a failed stream back into the good state. The characters that caused the failure are still waiting, and have to be read as text or skipped.
+
+## Whole lines
+
+`std::getline(stream, text)` reads everything up to the end of the line into a `std::string`, spaces included, and throws the line end away. It is a function, not an operator, and it too returns the stream.
+
+## Your own types
+
+`operator>>` can be written for a struct of yours, just as `operator<<` was in part [[operators]]. It takes the stream by reference and the object by reference, reads the members, and returns the stream.
+
+The first program reads from `std::cin`. The box under it shows what was typed.
+
+@prog cin
+#include <iostream>   // std::cin, std::cout, and std::istream, the type of std::cin
+#include <string>     // std::string, and std::getline: reads one whole line
+
+struct Order
+{
+    std::string side;
+    int quantity {0};
+    int priceInPence {0};
+};
+
+std::istream&   //#extract
+operator>>(std::istream& input, Order& order)   //#extract
+{
+    input >> order.side >> order.quantity >> order.priceInPence;   //#chain
+    return input;   //#retstream
+}
+
+int main()
+{
+    std::string traderName {};
+    std::getline(std::cin, traderName);   //#getline
+
+    Order nextOrder {};
+    int ordersRead {0};
+    int totalQuantity {0};
+    while (std::cin >> nextOrder)   //#loop
+    {
+        ++ordersRead;
+        totalQuantity = totalQuantity + nextOrder.quantity;
+        std::cout << nextOrder.side << " " << nextOrder.quantity;   //#out
+        std::cout << " at " << nextOrder.priceInPence << "\n";
+    }
+
+    std::cout << traderName << " sent " << ordersRead << " orders, ";
+    std::cout << totalQuantity << " in all\n";
+    if (!std::cin.eof())   //#why
+    {
+        std::cout << "reading stopped at something that was not an order\n";
+    }
+    return 0;
+}
+@end
+@stdin
+Big Man
+buy 10 15025
+sell 4 15100
+buy many 15000
+@end
+@note extract :: std::istream&\noperator>>(std::istream& input, Type& value)
+**Kind: operator function, non-member.** The mirror of the printing operator. The order is taken by plain reference, not const, because reading changes it.
+@note chain
+**Three extractions in a row.** One word into `side`, then digits into `quantity`, then digits into `priceInPence`. Each `>>` returns the stream for the next. If one fails, those after it do nothing.
+@note retstream
+**The stream goes back to the caller, with its state.** That is what the `while` in `main` tests.
+@note getline :: std::getline(stream, text);
+**One whole line.** The name has a space in it. `std::cin >> traderName` would have stopped after "Big".
+@note loop :: while (stream >> value)
+**Read until it fails.** Each pass calls our `operator>>`, which returns the stream, which is then tested. The first two lines of orders succeed. On the third, "many" is not a number, the stream fails, and the loop ends.
+@note out
+**Output is the same idea in the other direction.** Each `<<` is a call that returns `std::cout`.
+@note why :: stream.eof()
+**Why did it stop?** Not because the input ran out, so something did not fit.
+
+## Streams that are not the terminal
+
+The point of the stream classes is that the same code works on any source or destination.
+
+`std::istringstream`, from `<sstream>`, is an input stream that reads from a string. In memory it is a copy of the text and one whole number: the position of the next character to read. Each `>>` moves the number forward. It is how a line of text is split into values.
+
+`std::ofstream` and `std::ifstream`, from `<fstream>`, are an output stream and an input stream connected to a file. The constructor opens the file. The destructor closes it. That is resource acquisition is initialisation from part [[memory]], applied to a file.
+
+Because `std::cin` is a `std::istream`, and the string and file streams are kinds of `std::istream`, a function that takes a `std::istream&` can read from any of them. The `operator>>` written above already works on all three.
+
+@prog other_streams
+#include <fstream>    // std::ofstream, std::ifstream: streams that write and read files
+#include <iostream>   // std::cout: prints text to the terminal
+#include <sstream>    // std::istringstream: a stream that reads from a string
+#include <string>     // std::string, and std::getline: reads one whole line
+
+int main()
+{
+    std::istringstream lapText {"84012 83456 fast 82977"};   //#sstream
+    int lapTime {0};
+    int lapsRead {0};
+    while (lapText >> lapTime)   //#until
+    {
+        ++lapsRead;
+    }
+    std::cout << lapsRead << " laps read before the stream failed\n";
+
+    lapText.clear();   //#clear
+    std::string wordInTheWay {};
+    lapText >> wordInTheWay >> lapTime;   //#resume
+    std::cout << "skipped \"" << wordInTheWay << "\", then read " << lapTime << "\n";
+
+    {
+        std::ofstream journal {"journal.txt"};   //#ofstream
+        journal << "buy 10 15025\n" << "sell 4 15100\n";   //#write
+    }   //#close
+
+    std::ifstream savedJournal {"journal.txt"};   //#ifstream
+    std::string line {};
+    while (std::getline(savedJournal, line))   //#lines
+    {
+        std::cout << "journal: " << line << "\n";
+    }
+    return 0;
+}
+@end
+@note sstream :: std::istringstream name {"text"};
+**A stream made from a string.** It holds the text and a position, which starts at 0.
+@note until
+**Two numbers, then a word.** 84012 and 83456 are read. "fast" cannot be an `int`, so the third extraction fails and the loop ends.
+@note clear+resume :: stream.clear();
+**Back to the good state.** The position has not moved past "fast". Reading it as a `std::string` consumes it, and the next `>>` reads 82977.
+@note ofstream+write+close :: std::ofstream name {"file"};
+**A file opened for writing.** The same `<<` as for `std::cout`. At the closing brace the stream is destroyed, and its destructor closes the file.
+@note ifstream+lines :: std::ifstream name {"file"};\nwhile (std::getline(stream, text))
+**The file read back, a line at a time.** `std::getline` returns the stream, and the loop runs until there are no more lines.
+
+@watch
+- After `std::cin >> number`, the line end that followed the number is still waiting. A `std::getline` straight after it reads an empty line. Read whole lines throughout, or skip the line end first.
+- Always test the read itself: `while (input >> value)`. Testing `eof()` before reading goes round one time too many.
+- A failed stream stays failed. Every later `>>` silently does nothing until `clear()` is called.
+- `std::endl` ends the line and also forces everything written so far out to its destination, which is slow in a loop. `"\n"` only ends the line.
+@cards text
+@card you
+The exchange's journal: every command appended to a text file so that the book can be rebuilt on start-up. A command line that reads `buy 10 15025`.

@@ -1,0 +1,212 @@
+=== templates | Templates
+@keys template generic typename class angle brackets instantiation deduction specialisation variadic pack fold concept requires non-type parameter header
+@src run epic llvm
+@lede
+A template is a pattern. You write a function or a class once, with a placeholder where a type would be, and the compiler writes the real thing for each type you use it with. The angle brackets that looked like noise are two things only: the list of placeholders, and the list of what fills them.
+
+## The problem templates solve
+
+A function that returns the smaller of two ints is three lines. The same function for doubles is the same three lines with a different type. So is the one for strings. Without templates you write it once per type, or give up type checking as C does with `void*` and macros.
+
+A **function template** is written once. In front of the function goes `template <typename T>`. That line says: what follows is a pattern, and `T` stands for a type to be supplied later. Inside the function, `T` is used wherever the type would be written. The name `T` is a convention. Any name will do.
+
+## What the compiler does with it
+
+A template is not code that runs. It is instructions for generating code. When the compiler meets a call such as `smallerOf(84012, 83456)`, it works out that `T` must be `int`, writes a real function with `int` in place of `T`, and compiles that. This is called *instantiation*. A call with two doubles produces a second, separate function. The finished program contains one function per type used, each as fast as if written by hand. Types the template is never used with cost nothing.
+
+Working out `T` from the arguments is *deduction*. You may also state it yourself: `smallerOf<double>(3, 2.5)` puts the type in angle brackets after the name. You have to when the arguments disagree. `smallerOf(3, 2.5)` does not compile, because one argument says `int` and the other says `double`.
+
+So angle brackets appear in two places and mean two things. After the word `template` they hold *parameters*: the placeholders. After a name they hold *arguments*: what fills the placeholders.
+
+## What the type must be able to do
+
+The body of `smallerOf` compares two values with `<`. So it works for any type that has a `<`, and for no other. Nothing in the heading says so. Use it with a type that has no `<` and the error appears deep inside the template's body.
+
+C++20 lets the heading say it. A **concept** is a named requirement on a type. `requires std::totally_ordered<T>` after the template line means: this template may only be used with types that can be compared with `<`, `==` and their relatives. A type that cannot is refused at the call, with a message naming the requirement.
+
+## Three further forms
+
+A **specialisation** is a separate version of a template for one particular type. It is introduced by `template <>` with empty brackets, and the type is named after the function's name. When that type is used, the special version is chosen over the general one.
+
+A **variadic template** accepts any number of arguments. `template <typename... Numbers>` declares a *pack*: zero or more types. The three dots are part of the syntax. `(0 + ... + numbers)` is a *fold expression*: it places `+` between all the values in the pack.
+
+An **abbreviated function template** uses `auto` as a parameter's type: `void show(const auto& value)`. It is a template with the template line left out.
+
+@prog function_templates
+#include <concepts>   // std::totally_ordered: the requirement "can be compared with < and =="
+#include <iostream>   // std::cout: prints text to the terminal
+#include <string>     // std::string, and std::to_string: turns a number into text
+
+template <typename T>   //#head
+T smallerOf(const T& first, const T& second)   //#fn
+{
+    if (second < first)   //#needs
+    {
+        return second;
+    }
+    return first;
+}
+
+template <typename T>   //#concept
+    requires std::totally_ordered<T>   //#concept
+T largerOf(const T& first, const T& second)   //#concept
+{
+    if (first < second)
+    {
+        return second;
+    }
+    return first;
+}
+
+template <typename T>   //#general
+std::string describe(const T& value)   //#general
+{
+    return "a value of " + std::to_string(sizeof(value)) + " bytes";
+}
+
+template <>   //#special
+std::string describe<bool>(const bool& value)   //#special
+{
+    if (value)
+    {
+        return "yes";
+    }
+    return "no";
+}
+
+template <typename... Numbers>   //#pack
+int totalOf(Numbers... numbers)   //#pack
+{
+    return (0 + ... + numbers);   //#fold
+}
+
+int main()
+{
+    int quickerLap {smallerOf(84012, 83456)};   //#deduceint
+    double lowerPressure {smallerOf(2.9, 2.7)};   //#deducedouble
+    std::string firstByAlphabet {smallerOf(std::string {"Misato"}, std::string {"Big Man"})};   //#deducestring
+    double stated {smallerOf<double>(3, 2.5)};   //#explicit
+    int higherBid {largerOf(15025, 14990)};   //#useconcept
+
+    std::cout << quickerLap << " " << lowerPressure << " " << firstByAlphabet << "\n";
+    std::cout << stated << " " << higherBid << "\n";
+    std::cout << describe(84012) << ", " << describe(2.9) << ", " << describe(true) << "\n";   //#usespecial
+    std::cout << totalOf(84012, 83456, 82977) << "\n";   //#usepack
+    return 0;
+}
+@end
+@note head+fn :: template <typename T>\nT name(const T& first, const T& second)
+**Kind: function template.** The first line introduces the placeholder. The second is an ordinary heading with `T` where a type would be: it takes two values of some type by const reference and returns one of that type.
+@note needs
+**The hidden requirement.** Whatever `T` is, it must have a `<`.
+@note deduceint+deducedouble+deducestring
+**Three instantiations.** The compiler deduces `int`, then `double`, then `std::string`, and writes three functions. Each call looks like a call to an ordinary function.
+@note explicit :: name<Type>(arguments)
+**The type stated by hand.** `T` is `double`, so the 3 is converted to 3.0 before the comparison.
+@note concept+useconcept :: template <typename T>\n    requires Requirement<T>
+**A requirement in the heading.** `largerOf` accepts only types that can be ordered. An `int` can.
+@note general :: template <typename T>
+**The general version.** For any type, it reports the size.
+@note special+usespecial :: template <>\nReturnType name<Type>(parameters)
+**A specialisation for one type.** `describe(true)` deduces `bool`, and the compiler chooses this version. The other two calls use the general one.
+@note pack+fold+usepack :: template <typename... Types>\n(0 + ... + values)
+**Any number of arguments.** With three lap times, the fold expression becomes `0 + 84012 + 83456 + 82977`.
+
+## Class templates
+
+A class can be a pattern too. `std::vector<int>` is the class template `std::vector` filled in with `int`. Writing your own uses the same template line in front of the class.
+
+Two things are particular to class templates.
+
+Each filling-in is a different type. `LastFew<int, 3>` and `LastFew<int, 4>` have nothing to do with each other as far as the compiler is concerned. Neither can be assigned to the other.
+
+A template parameter need not be a type. `template <typename T, int capacity>` takes a type and a whole number. The number must be known while compiling, and it becomes part of the type. That lets the class hold a row of exactly that many elements inside itself, with no memory from the heap. A row built into the language is written `Type name [count]`, and its size has to be a constant of this kind. `std::array<int, 4>` is the standard library's class built on this idea.
+
+When a member function of a class template is defined outside the class, the template line is written again, and the class's name is given with its parameters: `LastFew<T, capacity>::newest`.
+
+**Why templates live in headers.** To write the real code for `LastFew<int, 3>`, the compiler needs the whole template in front of it at the place it is used. So a template's full definition goes in a header, bodies included. It is the exception to the rule of part [[names]] that headers hold only declarations.
+
+The class below keeps the last few values it was given and forgets older ones. Its position wraps round with `%`, the remainder from part [[values]].
+
+@prog class_template
+#include <iostream>   // std::cout: prints text to the terminal
+#include <string>     // std::string: text that looks after its own memory
+
+template <typename T, int capacity>   //#params
+class LastFew   //#params
+{
+public:
+    void add(const T& value)   //#add
+    {
+        values_[nextPosition_] = value;
+        nextPosition_ = (nextPosition_ + 1) % capacity;   //#wrap
+        if (count_ < capacity)
+        {
+            ++count_;
+        }
+    }
+
+    int count() const
+    {
+        return count_;
+    }
+
+    const T& newest() const;   //#declared
+
+private:
+    T values_ [capacity] {};   //#array
+    int nextPosition_ {0};
+    int count_ {0};
+};
+
+template <typename T, int capacity>   //#outside
+const T& LastFew<T, capacity>::newest() const   //#outside
+{
+    int newestPosition {(nextPosition_ + capacity - 1) % capacity};
+    return values_[newestPosition];
+}
+
+int main()
+{
+    LastFew<int, 3> recentLaps {};   //#useint
+    recentLaps.add(84012);
+    recentLaps.add(83456);
+    recentLaps.add(91250);
+    recentLaps.add(82977);
+
+    LastFew<std::string, 2> lastAtTheBowl {};   //#usestring
+    lastAtTheBowl.add("Ranni");
+    lastAtTheBowl.add("Big Man");
+    lastAtTheBowl.add("Misato");
+
+    std::cout << recentLaps.count() << " laps kept, newest " << recentLaps.newest() << "\n";
+    std::cout << lastAtTheBowl.count() << " cats kept, newest " << lastAtTheBowl.newest() << "\n";
+    std::cout << sizeof(recentLaps) << " and " << sizeof(lastAtTheBowl) << " bytes\n";   //#sizes
+    return 0;
+}
+@end
+@note params :: template <typename T, int capacity>\nclass Name
+**Kind: class template, with two parameters.** A type, and a whole number known while compiling.
+@note add
+**A member function of the template.** It uses `T` like any type. It is compiled only for the fillings-in that call it.
+@note wrap
+**Wrapping round.** With a capacity of 3 the position goes 0, 1, 2, 0, 1, 2. The fourth value overwrites the first.
+@note array :: Type name [count] {};
+**The storage is inside the object.** A built-in row of `capacity` elements of type `T`, each set to its zero or empty value by the braces. `capacity` can size it because it is a compile-time constant.
+@note declared+outside :: template <typename T, int capacity>\nReturnType Name<T, capacity>::function() const
+**Declared inside, defined outside.** The template line is repeated, and `LastFew<T, capacity>::` says whose member this is.
+@note useint :: Name<Type, value> object {};
+**The first filling-in.** `T` is `int` and `capacity` is 3. The compiler writes a class holding three ints.
+@note usestring
+**A second, unrelated class.** `T` is `std::string` and `capacity` is 2.
+@note sizes
+**Two different sizes, because they are two different classes.** Three ints and two counters, against two strings and two counters. The exact numbers depend on the machine's `std::string`. Neither object uses the heap for its row.
+
+@watch
+- A template that is never used is barely checked. Mistakes in its body appear only when some type is used with it.
+- Every type a template is used with adds another copy of its code to the program.
+- `typename` and `class` mean the same in a template line. `template <class T>` is the older spelling.
+- An error from inside a template names the template's own lines. Read to the bottom of the message, to the line that says *required from here*. That line is yours.
+@cards templates
+@card you
+A matching function in the exchange that serves both the bid side and the ask side. A `LastFew` for the most recent lap times. Anything you are about to write twice for two types.

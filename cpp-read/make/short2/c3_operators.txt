@@ -1,0 +1,270 @@
+=== operators | Operator functions
+@keys operator overloading plus equals compare spaceship three-way stream index call function object conversion increment member non-member this return reference
+@src run google epic
+@lede
+An operator function is an ordinary function with an unusual name: the word operator followed by a symbol. When you write a + b with your own types, the compiler turns it into a call to that function. Nothing more is going on, and seeing the call underneath is the whole skill.
+
+## The translation
+
+For built-in types such as `int`, the meaning of `+` is fixed by the language. For a class, `+` means nothing until a function named `operator+` exists. When the compiler meets `first + second` and one of them is a class, it looks for that function and calls it.
+
+@table You write || The call the compiler makes
+`first + second` || `operator+(first, second)`
+`first += second` || `first.operator+=(second)`
+`first == second` || `first.operator==(second)`
+`first != second` || `!(first == second)`, using the same `operator==`
+`first < second` || `(first <=> second) < 0`, using `operator<=>`
+`std::cout << lap` || `operator<<(std::cout, lap)`
+`stint[2]` || `stint.operator[](2)`
+`rule(lap)` || `rule.operator()(lap)`
+`++counter` || `counter.operator++()`
+`race = qualifying` || `race.operator=(qualifying)`, from part [[special]]
+@end
+
+The right-hand column is legal C++. You can write the long form yourself, and the first program does so once.
+
+## Member or not
+
+An operator function can be written in two places.
+
+As a **member function** of the class, the left-hand operand is the object it is called on, `this`, and only the right-hand operand is a parameter. `first += second` calls `first.operator+=(second)`.
+
+As a **non-member function**, outside the class, both operands are parameters. `first + second` calls `operator+(first, second)`.
+
+The choice follows a few conventions.
+
+@table Operator || Where it goes, and what it returns
+`=`, `[]`, `()`, `->` || Must be members. The language requires it
+`+=`, `-=` and the other compound forms || Member. It changes the left-hand object and returns `*this` by reference
+`+`, `-` and the other plain forms || Non-member. It returns a new object by value, and is written using the compound form
+`==` and `<=>` || Member, usually `= default`, which compares the members in order
+`<<` for printing || Non-member. The left-hand operand is the stream, which is not your class
+@end
+
+## Comparison since C++20
+
+Two functions now give all six comparisons. Define `operator==` and the compiler also understands `!=`, by rewriting `a != b` as `!(a == b)`. Define `operator<=>`, the *three-way comparison*, and the compiler understands `<`, `<=`, `>` and `>=`. The three-way comparison answers less, equal or greater in one call, and its result type here is `std::strong_ordering`. Writing `= default` after either asks the compiler to compare the data members one after another in the order they are declared. Older code writes all six functions by hand.
+
+## Printing
+
+`std::cout` is an object of type `std::ostream`. For `std::cout << lap` to work with your class, there must be a function `operator<<` whose first parameter is a `std::ostream&` and whose second is your type. It writes to the stream and then returns the same stream by reference. Returning it is what allows a chain: `std::cout << lap << "\n"` runs the first `<<`, gets the stream back, and runs the second on it.
+
+@prog laptime
+#include <compare>    // std::strong_ordering: the type operator<=> returns here
+#include <iostream>   // std::cout and std::ostream, the type of std::cout
+
+class LapTime
+{
+public:
+    explicit LapTime(int milliseconds)
+        : milliseconds_ {milliseconds}
+    {
+    }
+
+    LapTime&   //#pluseq
+    operator+=(const LapTime& other)   //#pluseq
+    {
+        milliseconds_ = milliseconds_ + other.milliseconds_;   //#pluseq
+        return *this;   //#retthis
+    }
+
+    bool   //#eq
+    operator==(const LapTime& other) const = default;   //#eq
+
+    std::strong_ordering   //#spaceship
+    operator<=>(const LapTime& other) const = default;   //#spaceship
+
+    int milliseconds() const
+    {
+        return milliseconds_;
+    }
+
+private:
+    int milliseconds_;
+};
+
+LapTime   //#plus
+operator+(LapTime left, const LapTime& right)   //#plus
+{
+    left += right;   //#reuse
+    return left;   //#reuse
+}
+
+std::ostream&   //#stream
+operator<<(std::ostream& output, const LapTime& lap)   //#stream
+{
+    output << lap.milliseconds() << " ms";   //#write
+    return output;   //#retstream
+}
+
+int main()
+{
+    LapTime firstLap {84012};
+    LapTime secondLap {83456};
+
+    LapTime bothLaps {firstLap + secondLap};   //#useplus
+    LapTime sameAgain {operator+(firstLap, secondLap)};   //#longform
+    firstLap += secondLap;   //#usepluseq
+
+    std::cout << bothLaps << "\n";   //#usestream
+    std::cout << "long form gave the same: " << (sameAgain == bothLaps) << "\n";   //#useeq
+    std::cout << "second lap differs from the total: " << (secondLap != bothLaps) << "\n";   //#usenoteq
+    std::cout << "second lap is less than the total: " << (secondLap < bothLaps) << "\n";   //#useless
+    return 0;
+}
+@end
+@note pluseq+retthis :: ClassName&\noperator+=(const ClassName& other)
+**Kind: operator function, member.** The left-hand operand is `this`. It adds the other lap's milliseconds to its own and returns itself by reference, the same pattern as `operator=` in part [[special]].
+@note eq :: bool\noperator==(const ClassName& other) const = default;
+**Kind: operator function, member, written by the compiler.** Two lap times are equal when their members are equal. The `const` after the brackets promises the left-hand operand is not changed.
+@note spaceship :: std::strong_ordering\noperator<=>(const ClassName& other) const = default;
+**Kind: operator function, member. The three-way comparison.** One function that the compiler uses for `<`, `<=`, `>` and `>=`.
+@note plus+reuse :: ClassName\noperator+(ClassName left, const ClassName& right)
+**Kind: operator function, non-member.** Both operands are parameters. `left` is taken by value, so it is already a copy. The function adds `right` to that copy with `+=` and returns it. The originals are untouched.
+@note stream+write+retstream :: std::ostream&\noperator<<(std::ostream& output, const ClassName& value)
+**Kind: operator function, non-member.** The stream comes in by reference, is written to, and goes back out by reference. It cannot be a member of `LapTime`, because the left-hand operand is the stream.
+@note useplus+longform
+**The short form and the long form.** The second line is the first with the translation done by hand. Both call the same function.
+@note usepluseq
+**The member form.** `firstLap.operator+=(secondLap)`. `firstLap` now holds the total.
+@note usestream
+**Two calls.** First `operator<<(std::cout, bothLaps)`, which returns `std::cout`. Then the library's own `<<` sends `"\n"` to it.
+@note useeq+usenoteq+useless
+**Three comparisons from two functions.** `==` calls `operator==`. `!=` is rewritten to use it. `<` is rewritten to use `operator<=>`. Each prints 1 for true.
+
+## Operators that make an object behave like something else
+
+Four more operators are worth knowing by sight, because the standard library is built from them.
+
+`operator[]` makes an object behave like a row. It returns a reference to the element, so that `stint[0] = 83999;` can assign through it. It usually comes as a pair: one for ordinary objects, and a `const` one that returns a `const` reference for read-only objects.
+
+`operator()` makes an object behave like a function. An object with this operator is called a *function object*. Unlike a plain function it can carry data, set when it is created. Part [[lambdas]] shows that a lambda is exactly this.
+
+A **conversion operator** is written `operator Type() const`, with no return type in front because the name already states it. `explicit operator bool() const` lets an object be tested in an `if`, and `explicit` stops it from turning into a number by accident.
+
+`operator++()` with empty brackets is the prefix form, `++counter`. The postfix form, `counter++`, is declared as `operator++(int)`. The `int` is a marker and carries no value.
+
+@prog stint
+#include <cstddef>    // std::size_t: the whole-number type used for sizes and positions
+#include <iostream>   // std::cout: prints text to the terminal
+#include <vector>     // std::vector: a row of values that can grow
+
+class Stint
+{
+public:
+    void add(int lapTime)
+    {
+        lapTimes_.push_back(lapTime);   //#push
+    }
+
+    int&   //#index
+    operator[](std::size_t position)   //#index
+    {
+        return lapTimes_[position];
+    }
+
+    const int&   //#constindex
+    operator[](std::size_t position) const   //#constindex
+    {
+        return lapTimes_[position];
+    }
+
+    explicit operator bool() const   //#tobool
+    {
+        return !lapTimes_.empty();
+    }
+
+private:
+    std::vector<int> lapTimes_;
+};
+
+class FasterThan   //#functor
+{
+public:
+    explicit FasterThan(int limit)
+        : limit_ {limit}
+    {
+    }
+
+    bool   //#call
+    operator()(int lapTime) const   //#call
+    {
+        return lapTime < limit_;
+    }
+
+private:
+    int limit_;   //#state
+};
+
+class LapCounter
+{
+public:
+    LapCounter&   //#increment
+    operator++()   //#increment
+    {
+        ++laps_;
+        return *this;
+    }
+
+    int laps() const
+    {
+        return laps_;
+    }
+
+private:
+    int laps_ {0};
+};
+
+int main()
+{
+    Stint firstStint {};
+    if (!firstStint)   //#usebool
+    {
+        std::cout << "the stint is empty\n";
+    }
+
+    firstStint.add(84012);
+    firstStint.add(83456);
+    firstStint[0] = 83999;   //#useindex
+
+    const Stint& readOnlyStint {firstStint};
+    std::cout << "first lap " << readOnlyStint[0] << "\n";   //#useconstindex
+
+    FasterThan underEightyFourSeconds {84000};   //#makerule
+    LapCounter quickLaps {};
+    for (std::size_t position {0}; position < 2; ++position)
+    {
+        if (underEightyFourSeconds(firstStint[position]))   //#usecall
+        {
+            ++quickLaps;   //#useincrement
+        }
+    }
+    std::cout << quickLaps.laps() << " laps under 84 seconds\n";
+    return 0;
+}
+@end
+@note push
+**`push_back` adds one value to the end of a vector.** The class has no special member functions. Its only member is a vector, so the rule of zero applies.
+@note index+useindex :: Type&\noperator[](std::size_t position)
+**Kind: operator function, member.** It returns a reference to the element inside the vector. `firstStint[0] = 83999;` is `firstStint.operator[](0) = 83999;`, and the assignment lands on the element itself.
+@note constindex+useconstindex :: const Type&\noperator[](std::size_t position) const
+**The read-only twin.** Through a `const Stint&` only this version can be called, and what it returns cannot be assigned to.
+@note tobool+usebool :: explicit operator bool() const
+**Kind: conversion operator.** No return type is written in front. The name says what it converts to. `if (!firstStint)` calls it and then applies *not*.
+@note functor+state+makerule
+**A function object.** `underEightyFourSeconds` is an ordinary object holding one int, 84000.
+@note call+usecall :: ReturnType\noperator()(parameters) const
+**Kind: operator function, member. The call operator.** The first pair of round brackets is part of the name. The second pair holds the parameters. `underEightyFourSeconds(lap)` looks like a call to a function and is a call to this member.
+@note increment+useincrement :: ClassName&\noperator++()
+**Kind: operator function, member. Prefix increment.** It returns the object itself, as the compound operators do.
+
+## What cannot be done
+
+You cannot invent a new operator, or change how many operands an operator takes, or change which binds more tightly. At least one operand must be a class or an enum, so `int + int` cannot be redefined. The operators `::`, `.`, `.*`, `?:` and `sizeof` cannot be given functions at all.
+
+@watch
+- `&&` and `||` stop early for built-in types: the right side is not evaluated if the left settles the answer. Versions you write lose that. Leave them alone.
+- An operator should mean what a reader expects. `+` that changes its left operand, or `==` that compares only some members, is a trap.
+- `operator+` returns a new object by value. `operator+=` returns the left object by reference. Mixing them up compiles and misbehaves.
+@cards operators
+

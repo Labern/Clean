@@ -1,0 +1,653 @@
+=== stl | The standard library, and how it is laid out
+@keys stl standard library containers iterators algorithms headers sequence associative unordered adaptor view complexity constant linear logarithmic std
+@src run llvm epic
+@lede
+The standard library is everything inside the namespace std. Its core, usually called the STL, is three kinds of thing that fit together: containers that hold values, algorithms that work on them, and iterators that connect the two. The next ten parts go through it piece by piece. This one is the map.
+
+## The design in one idea
+
+Suppose there are ten containers and sixty algorithms: sort, find, count, reverse and so on. Written the obvious way, each algorithm would be written once for each container, six hundred functions in all.
+
+The library avoids that with a go-between. Every container can hand out **iterators**: small objects that mark a position among its elements. Every algorithm is written to work on a pair of iterators, a first position and a position one past the last, and knows nothing about containers. Ten containers each supply iterators. Sixty algorithms are each written once. That is why the call always has the same shape:
+
+`std::sort(lapTimes.begin(), lapTimes.end());`
+
+`begin()` is the position of the first element. `end()` is the position one past the last. `std::sort` is handed the two positions and never learns that a vector was involved.
+
+All three pieces are templates. A container is a class template filled in with the type of its elements. An algorithm is a function template filled in with the type of the iterators. The compiler writes the real code for your exact types, so the result is as fast as a loop written by hand.
+
+The name STL stands for Standard Template Library, the library this design came from before it was made part of the language's standard.
+
+## The containers
+
+@table Family || Members || What they are
+Sequence || `std::vector`, `std::array`, `std::deque`, `std::list`, `std::forward_list` || Elements in the order you put them
+Associative || `std::map`, `std::set`, `std::multimap`, `std::multiset` || Elements kept sorted by key, in a tree
+Unordered || `std::unordered_map`, `std::unordered_set` and their multi forms || Elements found by key through a hash table, in no order
+Adaptors || `std::stack`, `std::queue`, `std::priority_queue` || A restricted way in and out, built on another container
+Views || `std::string_view`, `std::span` || A pointer and a length over elements that something else owns
+@end
+
+`std::string` is a sequence container of characters with text functions added.
+
+## What every container has in common
+
+@table Member || What it gives
+`size()` || How many elements. `empty()` is true when that is zero
+`begin()` and `end()` || The first position, and the position one past the last
+`clear()` || Remove every element
+`insert` and `erase` || Add or remove at a position
+`Container::value_type` || The type of an element
+`Container::iterator` || The type of a position in that container
+`Container::size_type` || The type `size()` returns, in practice `std::size_t`
+@end
+
+The last three are types that belong to the class, declared with `using` inside it as `Sensor::Reading` was in part [[classwords]].
+
+## How the library states cost
+
+The standard does not only say what each operation does. It says how its cost grows with the number of elements, and three words cover nearly every case.
+
+@table Word || Meaning || Example
+Constant || The same cost however many elements there are || `vector[position]`, `push_back` on average, a lookup in an `unordered_map` on average
+Logarithmic || One more step each time the number of elements doubles. About twenty steps for a million || A lookup in a `map`
+Linear || Cost proportional to the number of elements || `std::find`, inserting at the front of a `vector`
+@end
+
+## The headers
+
+@table Header || What is in it
+`<vector>` `<array>` `<deque>` `<list>` `<forward_list>` || The sequence containers
+`<string>` `<string_view>` `<span>` || Text, and the two views
+`<map>` `<set>` || The sorted containers
+`<unordered_map>` `<unordered_set>` || The hash containers
+`<stack>` `<queue>` || The adaptors. `std::priority_queue` is in `<queue>`
+`<iterator>` || Iterator helpers such as `std::back_inserter`
+`<algorithm>` `<numeric>` `<ranges>` || The algorithms
+`<utility>` `<tuple>` `<optional>` `<variant>` || `std::pair`, `std::move`, and the small value types
+`<functional>` `<memory>` || `std::function` and the smart pointers
+`<iostream>` `<sstream>` `<fstream>` || The streams
+@end
+
+The program is a first look at the idea. The same `std::find` is used on a vector and on a list. `std::sort` is then used on a plain C array, with plain pointers as the two positions. `*position` is the element at a position. Part [[iterators]] explains positions in full.
+
+@prog first_look
+#include <algorithm>   // std::sort, std::find: algorithms that work between two positions
+#include <iostream>    // std::cout: prints text to the terminal
+#include <list>        // std::list: elements chained together, each in its own piece of memory
+#include <vector>      // std::vector: a row of values that can grow
+
+int main()
+{
+    std::vector<int> lapTimes {84012, 83456, 91250, 82977};   //#container
+    std::sort(lapTimes.begin(), lapTimes.end());   //#sort
+    auto slowLap {std::find(lapTimes.begin(), lapTimes.end(), 91250)};   //#find
+    std::cout << "fastest " << lapTimes.front() << ", and 91250 is at position ";
+    std::cout << slowLap - lapTimes.begin() << "\n";   //#position
+
+    std::list<int> pitStopLaps {12, 31, 47};   //#other
+    auto stop {std::find(pitStopLaps.begin(), pitStopLaps.end(), 31)};   //#same
+    std::cout << "found a pit stop on lap " << *stop << "\n";   //#star
+
+    int rawTimes [3] {300, 100, 200};   //#carray
+    std::sort(rawTimes, rawTimes + 3);   //#pointers
+    std::cout << rawTimes[0] << " " << rawTimes[1] << " " << rawTimes[2] << "\n";
+    return 0;
+}
+@end
+@note container
+**A container.** A class template, `std::vector`, filled in with `int`.
+@note sort :: std::sort(first, last);
+**An algorithm, given two positions.** Everything from `begin()` up to, and not including, `end()` is sorted.
+@note find+position :: std::find(first, last, value)
+**It returns a position.** `std::find` walks from the first position towards the last and returns the position where it met the value. Subtracting `begin()` from it gives how far in that is.
+@note other+same
+**A different container, the same function.** A list is laid out in memory quite differently from a vector. `std::find` is unchanged, because it only uses the positions it is given.
+@note star :: *position
+**The element at a position.** The same symbol as following a pointer, and the same idea.
+@note carray+pointers
+**A plain array, and plain pointers.** `rawTimes` is the address of the first element. `rawTimes + 3` is the address one past the last. A pointer already does everything `std::sort` asks of a position, so the algorithm works on C arrays too.
+
+@watch
+- The second position is one past the last element, never the last element itself. The range is everything from the first up to but not including the second.
+- An algorithm given positions from two different containers compiles and then runs off the end of one of them.
+- Algorithms do not change a container's size. They move and overwrite elements. Removing is done by the container's own `erase`, as part [[changing]] shows.
+@card tesla
+Where the heap is off limits, the algorithms still apply. `std::sort` and `std::find` work on a fixed array and allocate nothing.
+@card plane
+The standard states how the cost of every operation grows. A bound that is written down can be reviewed before anything is measured.
+@card engine
+Unreal has its own set and has historically avoided the standard ones: `TArray`, `TMap`, `TSet`, `FString`. They do the same jobs with the same ideas, so everything in these parts transfers.
+@card you
+Lap times in a vector, the order book in a map, order numbers in a hash table, and one set of algorithms over all of them.
+@card giants
+LLVM's standards tell its authors which container to reach for and why, with a section on picking the right data structure for a task. Choosing by what each one guarantees is the daily decision in every big codebase.
+
+=== vector | std::vector, all of it
+@keys vector size capacity reserve resize push_back emplace_back pop_back insert erase at front back data clear shrink_to_fit contiguous reallocation growth out_of_range invalidation
+@src run core epic
+@lede
+A vector is a row of elements side by side in one block of memory, which grows when it fills. It is the container to use unless there is a reason not to. Knowing what it is in memory explains every one of its rules.
+
+## What a vector is in memory
+
+A `std::vector<int>` object is three pointers: where its block of memory starts, where the elements in use end, and where the block ends. That is 24 bytes, whatever it holds. The elements themselves are in one block on the heap, each directly after the one before. The word for that is *contiguous*.
+
+Two numbers follow from the three pointers. **size** is how many elements there are. **capacity** is how many would fit in the block before a bigger one is needed. Size is what you see. Capacity is spare room.
+
+## Growing
+
+`push_back(value)` adds one element at the end. While size is less than capacity it simply writes the element into the next free place. When the block is full it does four things: asks the heap for a larger block, moves every element across, releases the old block, and then adds the new element. How much larger is the library's choice, and doubling is common. Because each growth buys room for many later additions, the cost averaged over all of them stays constant.
+
+Growth has one consequence that causes real bugs. After the elements move, every pointer, reference and iterator to an element of the old block points at released memory. They are said to be *invalidated*.
+
+`reserve(count)` asks for a block big enough for `count` elements now, without creating any. If you know roughly how many are coming, one `reserve` replaces all the regrowing.
+
+`resize(count)` is different. It changes the size, creating elements with their zero value or destroying them from the end.
+
+## Reaching elements
+
+@table You write || What it does
+`row[position]` || The element at that position. No check: a position past the end is undefined behaviour
+`row.at(position)` || The same with a check. A bad position throws `std::out_of_range`
+`row.front()` and `row.back()` || The first and the last element
+`row.data()` || A plain pointer to the first element, for handing the block to C code
+`row.size()`, `row.capacity()`, `row.empty()` || The count, the room, and whether the count is zero
+@end
+
+## Adding and removing
+
+@table You write || What it does || Cost
+`push_back(value)` || Copies or moves a finished value on to the end || Constant on average
+`emplace_back(arguments)` || Builds the new element in place at the end, from those arguments || Constant on average
+`pop_back()` || Destroys the last element || Constant
+`insert(position, value)` || Puts a value in before that position. Every later element moves up one place || Linear
+`erase(position)` || Removes the element there. Every later element moves down one place || Linear
+`clear()` || Destroys every element. The capacity stays || Linear
+`shrink_to_fit()` || Asks for the block to be cut down to the size || Linear
+@end
+
+`begin() + 2` is the position two places on from the start. A vector's positions support that arithmetic because the elements are side by side.
+
+The first program watches size and capacity as a vector grows.
+
+@prog growth
+#include <iostream>   // std::cout: prints text to the terminal
+#include <vector>     // std::vector: a row of values that can grow
+
+int main()
+{
+    std::vector<int> lapTimes {};   //#empty
+    for (int lap {1}; lap <= 5; ++lap)
+    {
+        lapTimes.push_back(84000 + lap);   //#push
+        std::cout << "size " << lapTimes.size() << ", capacity " << lapTimes.capacity() << "\n";   //#watch
+    }
+
+    lapTimes.reserve(50);   //#reserve
+    std::cout << "reserve(50): size " << lapTimes.size();
+    std::cout << ", capacity " << lapTimes.capacity() << "\n";
+
+    lapTimes.resize(7);   //#resize
+    std::cout << "resize(7): size " << lapTimes.size() << ", last element " << lapTimes.back() << "\n";
+
+    lapTimes.pop_back();   //#pop
+    lapTimes.pop_back();
+    std::cout << "first " << lapTimes.front() << ", last " << lapTimes.back() << "\n";   //#ends
+
+    int* firstElement {lapTimes.data()};   //#data
+    std::cout << "through a plain pointer: " << firstElement[1] << "\n";   //#data
+
+    lapTimes.clear();   //#clear
+    std::cout << "clear(): size " << lapTimes.size() << ", capacity " << lapTimes.capacity() << "\n";
+    std::cout << "the vector object itself is " << sizeof(lapTimes) << " bytes\n";   //#three
+    return 0;
+}
+@end
+@note empty
+**An empty vector.** Three null pointers. No heap memory yet.
+@note push+watch :: row.push_back(value);
+**Size goes up by one each time. Capacity jumps.** In this library it goes 1, 2, 4, 4, 8: the block doubles when it is full. The fourth addition needed no new block. The exact steps are the library's choice.
+@note reserve :: row.reserve(count);
+**Room for fifty, still five elements.** One allocation now, and none for the next forty-five additions.
+@note resize :: row.resize(count);
+**Seven elements.** The two new ones are created as zero.
+@note pop+ends :: row.pop_back();
+**The last element is destroyed.** It returns nothing. Read `back()` first if you want the value.
+@note data :: row.data()
+**The block is an ordinary C array underneath.** A plain `int*` to its first element can be indexed like any array.
+@note clear
+**No elements, and the room is kept.** The block is not given back, so refilling needs no allocation.
+@note three
+**Twenty-four bytes: three pointers.** The same for a vector of five elements or five million.
+
+## A vector of structs
+
+Elements can be of any type. With a struct, `push_back` is handed a finished object and copies or moves it in. `emplace_back` is handed the values the object is to be made from, and builds it directly in the vector's memory.
+
+@prog vector_of_structs
+#include <iostream>    // std::cout: prints text to the terminal
+#include <stdexcept>   // std::out_of_range: the exception at() throws for a bad position
+#include <vector>      // std::vector: a row of values that can grow
+
+struct Lap
+{
+    int number;
+    int milliseconds;
+};
+
+int main()
+{
+    std::vector<Lap> laps {};
+    laps.push_back(Lap {1, 84012});   //#push
+    laps.emplace_back(2, 83456);   //#emplace
+    laps.emplace_back(4, 82977);
+
+    laps.insert(laps.begin() + 2, Lap {3, 91250});   //#insert
+    for (const Lap& lap : laps)   //#walk
+    {
+        std::cout << "lap " << lap.number << ": " << lap.milliseconds << "\n";
+    }
+
+    laps.erase(laps.begin());   //#erase
+    std::cout << "after erasing the first, the row starts at lap " << laps[0].number << "\n";
+
+    try
+    {
+        std::cout << laps.at(10).number << "\n";   //#at
+    }
+    catch (const std::out_of_range& problem)   //#caught
+    {
+        std::cout << "at(10) refused: there are only " << laps.size() << " laps\n";
+    }
+    return 0;
+}
+@end
+@note push :: row.push_back(Type {values});
+**A finished Lap is made, then moved into the vector.**
+@note emplace :: row.emplace_back(values);
+**The Lap is built inside the vector from its two values.** No temporary object exists. For a small struct the difference is nothing. For an element that is costly to copy it is worth having.
+@note insert :: row.insert(position, value);
+**Put in before position 2.** The lap that was there, and every one after it, moves up one place.
+@note walk
+**Each element by const reference.** No `Lap` is copied.
+@note erase :: row.erase(position);
+**Remove the element at the start.** Every other element moves down one place. On a long vector this is the expensive end to remove from.
+@note at+caught :: row.at(position)
+**The checked way in.** There is no element 10, so `at` throws and the handler runs. `laps[10]` would have read memory that is not part of the row, with no warning.
+
+@watch
+- After any `push_back`, `insert`, `reserve` or `resize` that may have grown the vector, every earlier pointer, reference and iterator into it is invalid. Take them again.
+- `row[position]` is not checked. `row.at(position)` is.
+- `reserve` changes capacity, not size. After `row.reserve(10)` on an empty vector, `row[0]` is still out of range.
+- `std::vector<bool>` is a special case that packs its elements into single bits. It does not behave like other vectors in every way.
+@cards containers
+@card engine
+`TArray` is Unreal's vector: one block of memory, a count and a capacity. Its `Reserve`, `Add` and `Num` are `reserve`, `push_back` and `size`.
+@card you
+Lap times in a `std::vector<int>`. `reserve` before filling a vector whose final size you know. `emplace_back` for orders arriving at the exchange.
+@card giants
+The C++ Core Guidelines, SL.con.2: prefer `std::vector` by default unless you have a reason to use a different container. Side by side in memory is what processors are fastest at.
+
+=== contig | std::array, std::string, std::string_view and std::span
+@keys array string string_view span text substr find npos append stoi to_string view contiguous c_str size length fixed
+@src run core
+@lede
+Four more types keep their elements side by side in memory, as a vector does. Two own their elements: a fixed-size array and text. Two own nothing: they are a pointer and a length, looking at elements that belong to something else.
+
+## std::array
+
+`std::array<int, 4>` is a row of exactly four ints. The count is a template argument, so it is part of the type and fixed while compiling. The elements are inside the object itself. There is no heap memory and nothing to grow.
+
+It replaces the row built into the language, `int name [4]`. The built-in row turns into a pointer to its first element when it is passed to a function, and at that moment its length is lost. A `std::array` keeps its length, can be copied and compared, and has `size()`, `begin()` and `end()` like every other container.
+
+## std::string
+
+`std::string` is, in effect, a vector of `char` with functions for text. It owns its characters and grows as needed. Most libraries keep a short string inside the object itself and only go to the heap for longer ones.
+
+@table You write || What it does
+`text.size()` || The number of characters. `length()` is the same
+`first + second` || A new string: the two joined
+`text += more` || Adds to the end of this string
+`text == other`, `text < other` || Compares the characters, in alphabetical order by character code
+`text.substr(position, count)` || A new string: `count` characters from `position`. Leave `count` out for the rest
+`text.find(what)` || The position where `what` first appears, or `std::string::npos` if it does not
+`text[position]` || One character
+`text.c_str()` || A plain `const char*` to the characters, with a zero byte at the end, for C functions
+`std::to_string(number)` || A number as text
+`std::stoi(text)` || Text as an `int`. `std::stod` gives a `double`
+@end
+
+`std::string::npos` is a constant that belongs to the class. It is the largest value a `std::size_t` can hold, and it stands for *no position*.
+
+## The two views
+
+A function that only reads text could take a `const std::string&`. But then a caller holding text in some other form, a literal in quotes or part of a larger string, has to build a `std::string` first.
+
+`std::string_view` solves that. It is two things: a pointer to the first character and a count. It owns nothing and copies nothing. It can look at a `std::string`, at a literal, or at part of either. It is passed by value, because it is only sixteen bytes.
+
+`std::span<const int>` is the same idea for any row of elements: a pointer and a count. A function that takes a span accepts a vector, a `std::array` or a built-in row without caring which.
+
+Both are borrowed. A view must not outlive the thing it looks at.
+
+@prog four_types
+#include <array>         // std::array: a fixed-size row whose length is part of its type
+#include <cstddef>       // std::size_t: the whole-number type used for sizes and positions
+#include <iostream>      // std::cout: prints text to the terminal
+#include <span>          // std::span: a pointer and a length over someone else's row
+#include <string>        // std::string, std::to_string, std::stoi
+#include <string_view>   // std::string_view: a pointer and a length over someone else's text
+#include <vector>        // std::vector: a row of values that can grow
+
+int totalOf(std::span<const int> values)   //#span
+{
+    int total {0};
+    for (int value : values)
+    {
+        total = total + value;
+    }
+    return total;
+}
+
+bool startsWithBig(std::string_view text)   //#view
+{
+    return text.substr(0, 3) == "Big";   //#viewsubstr
+}
+
+int main()
+{
+    std::array<std::string, 4> cats {"Misato", "Pen Pen", "Ranni", "Big Man"};   //#array
+    std::cout << cats.size() << " cats, the last is " << cats.back() << "\n";   //#arraysize
+
+    std::string greeting {"Hello, "};
+    greeting += cats[2];   //#append
+    std::string shout {greeting + "!"};   //#plus
+    std::cout << shout << " has " << shout.size() << " characters\n";
+
+    std::size_t commaAt {shout.find(',')};   //#find
+    std::cout << "comma at position " << commaAt << ", after it: ";
+    std::cout << shout.substr(commaAt + 2) << "\n";   //#substr
+    if (shout.find("Misato") == std::string::npos)   //#npos
+    {
+        std::cout << "Misato is not mentioned\n";
+    }
+
+    int lapNumber {std::stoi("42")};   //#convert
+    std::string nextLapAsText {std::to_string(lapNumber + 1)};   //#convert
+    std::cout << "next lap: " << nextLapAsText << "\n";
+
+    std::cout << startsWithBig(cats[3]) << startsWithBig("Bigger") << startsWithBig(cats[0]) << "\n";   //#useview
+
+    std::vector<int> lapTimes {84012, 83456};
+    std::array<int, 2> sectorTimes {28000, 27500};
+    int rawTimes [3] {100, 200, 300};
+    std::cout << totalOf(lapTimes) << " " << totalOf(sectorTimes) << " " << totalOf(rawTimes) << "\n";   //#usespan
+    std::cout << sizeof(std::string_view) << " and " << sizeof(std::span<const int>) << " bytes\n";   //#sizes
+    return 0;
+}
+@end
+@note array+arraysize :: std::array<Type, count> name {values};
+**Four strings, fixed.** The 4 is part of the type. `size()` is known while compiling.
+@note append+plus :: text += more;\nfirst + second
+**Two operator functions of `std::string`.** `+=` changes the string on the left. `+` builds a new one.
+@note find+substr :: text.find(what)\ntext.substr(position)
+**A position, then the rest from a position.** The comma is at position 5, counting from zero. `substr` with one argument runs to the end.
+@note npos :: std::string::npos
+**Not found.** `find` has to return a position even when there is none, so it returns this one reserved value.
+@note convert
+**Text to a number and back.** `std::stoi` throws an exception if the text is not a number.
+@note view+viewsubstr+useview :: ReturnType name(std::string_view text)
+**One function, three kinds of caller.** It is called with a `std::string` from the array, with a literal, and with another `std::string`. None is copied. `substr` on a view gives another view.
+@note span+usespan :: ReturnType name(std::span<const Type> values)
+**One function, three kinds of row.** A vector, a `std::array` and a built-in row are each turned into a pointer and a count at the call.
+@note sizes
+**Sixteen bytes each.** A pointer and a count. That is all a view is.
+
+@watch
+- A `std::string_view` or `std::span` does not keep its target alive. Returning a view of a local string returns a pointer to memory that is gone.
+- `text.find(...)` returns `std::string::npos` for not found, not zero and not a negative number. Compare with `npos`.
+- `"abc" + "def"` does not compile: both are plain character arrays. One side must be a `std::string`.
+- `std::array<int, 3> row;` with no braces leaves the ints unset. Write `{}`.
+@card tesla
+Where the heap is off limits, `std::array` is the container: fixed size, known when compiling, living on the stack or in static storage.
+@card plane
+Every buffer has a size fixed before flight, so the worst case for memory is known exactly and can be proved to fit. A span carries a buffer's length with it, so a function cannot lose track of where the buffer ends.
+@card engine
+Unreal has its own text types, `FString`, `FName` and `FText`, and `TArrayView` and `FStringView` for the pointer-and-length idea.
+@card you
+The four cats in a `std::array`. `std::string_view` for every function that only reads text. `std::span` where a function should accept lap times however they are stored.
+@card giants
+LLVM's `StringRef` and `ArrayRef` are this idea, written before the standard had it. Passing a pointer and a length instead of copying is how large codebases keep text handling cheap.
+
+=== iterators | Iterators
+@keys iterator begin end position dereference increment const_iterator reverse rbegin cbegin range-for invalidation erase insert random access bidirectional forward nested type half-open
+@src run llvm
+@lede
+An iterator is an object that marks one position in a container. It is used with the same three symbols as a pointer, and for a vector it is a pointer with a class wrapped round it. Every loop over a container, and every algorithm, is built from two of them.
+
+## What std::vector<int>::iterator really is
+
+Read the name in pieces. `std::vector<int>` is a class. `::iterator` is a type declared inside that class, in the way `Sensor::Reading` was declared inside `Sensor` in part [[classwords]]. So `std::vector<int>::iterator` is a type name, three words long: the type of a position in a vector of int. It is long, which is why most code writes `auto` instead.
+
+Every container has its own. `std::map<int, int>::iterator` is a different type from `std::vector<int>::iterator`, because moving to the next element of a tree is different work from moving to the next element of a row. What they share is how they are used.
+
+In memory, a vector's iterator is one pointer to an element, eight bytes. A map's iterator is one pointer to a node of the tree.
+
+## The three operations
+
+@table You write || What it means
+`*position` || The element at this position
+`++position` || Move to the next position
+`first != second` || Are these two different positions
+@end
+
+Each is an operator function of the iterator's class, from part [[operators]]: `operator*`, `operator++`, `operator==`. For a pointer the same three symbols are built in. That is the whole trick of the design: anything with those three operations can be used where an iterator is expected, and a plain pointer already has them.
+
+## begin and end
+
+`container.begin()` returns the position of the first element. `container.end()` returns the position one past the last. `end()` does not mark an element. It is a position to compare against, and following it with `*` is undefined behaviour.
+
+A pair of positions describes a range that includes the first and stops before the second. An empty container has `begin() == end()`. A function that searches and finds nothing returns `end()`.
+
+## The range-based for is this loop
+
+The compiler rewrites `for (int lapTime : lapTimes)` into a loop over iterators:
+
+@table What you write || What the compiler makes of it
+`for (int lapTime : lapTimes) { ... }` || `for (auto position {lapTimes.begin()}; position != lapTimes.end(); ++position) { int lapTime {*position}; ... }`
+@end
+
+So the range-based for works on any type that has `begin()` and `end()` returning something with the three operations. The second program in this part writes such a type from scratch.
+
+## Kinds of iterator
+
+Containers differ in what their iterators can do beyond the three basics.
+
+@table Kind || Extra abilities || Whose iterators
+Forward || None. One step forward at a time || `std::forward_list`, the unordered containers
+Bidirectional || `--position` steps back || `std::list`, `std::map`, `std::set`
+Random access || `position + count`, `second - first`, `position[count]`, `<` || `std::vector`, `std::array`, `std::deque`, `std::string`, plain pointers
+@end
+
+An algorithm states which kind it needs. `std::sort` needs random access, so it cannot be used on a `std::list`.
+
+## Variations
+
+`cbegin()` and `cend()` return a `const_iterator`: the element can be read through it and not changed. `rbegin()` and `rend()` return *reverse iterators*, which start at the last element and move towards the first when incremented.
+
+## When an iterator stops being valid
+
+An iterator into a vector is a pointer into its block. Anything that moves the block or shifts the elements leaves the pointer wrong.
+
+@table Operation on a vector || Which iterators are invalid afterwards
+`push_back` or `insert` that grows the block || All of them
+`insert` without growth || Those at and after the insertion point
+`erase` || Those at and after the erased element
+@end
+
+`erase` returns a valid iterator to the element after the one removed. A loop that erases as it goes must carry on from that returned value.
+
+@prog positions
+#include <iostream>   // std::cout: prints text to the terminal
+#include <vector>     // std::vector: a row of values that can grow
+
+int main()
+{
+    std::vector<int> lapTimes {84012, 83456, 91250, 82977};
+
+    std::vector<int>::iterator position {lapTimes.begin()};   //#type
+    std::cout << "first: " << *position << "\n";   //#star
+    ++position;   //#next
+    std::cout << "second: " << *position << "\n";
+    *position = 83400;   //#write
+    std::cout << "an iterator is " << sizeof(position) << " bytes\n";   //#size
+
+    std::cout << "end minus begin: " << lapTimes.end() - lapTimes.begin() << "\n";   //#distance
+    std::cout << "third, by arithmetic: " << *(lapTimes.begin() + 2) << "\n";   //#arithmetic
+
+    for (auto lap {lapTimes.begin()}; lap != lapTimes.end(); ++lap)   //#loop
+    {
+        std::cout << *lap << " ";
+    }
+    std::cout << "\n";
+
+    for (auto lap {lapTimes.rbegin()}; lap != lapTimes.rend(); ++lap)   //#reverse
+    {
+        std::cout << *lap << " ";
+    }
+    std::cout << "\n";
+
+    for (auto lap {lapTimes.begin()}; lap != lapTimes.end(); )   //#eraseloop
+    {
+        if (*lap > 90000)
+        {
+            lap = lapTimes.erase(lap);   //#erase
+        }
+        else
+        {
+            ++lap;   //#else
+        }
+    }
+    std::cout << lapTimes.size() << " laps after erasing the slow one\n";
+
+    std::vector<int>::const_iterator readOnly {lapTimes.cbegin()};   //#const
+    std::cout << "read through a const_iterator: " << *readOnly << "\n";
+    return 0;
+}
+@end
+@note type :: Container::iterator name {container.begin()};
+**The type written out in full, once.** A position in a vector of int, set to the first element.
+@note star+next+write :: *position\n++position
+**Read, move, write.** `*position` is the element itself, by reference, so assigning to it changes the vector.
+@note size
+**Eight bytes.** One pointer.
+@note distance+arithmetic :: second - first\nposition + count
+**Random access.** Subtracting two positions gives the number of elements between them. Adding a number moves that many places. Only vector-like containers allow this.
+@note loop :: for (auto name {c.begin()}; name != c.end(); ++name)
+**The loop the range-based for is short for.** Start at the first position. Stop on reaching the position past the last. Step with `++`.
+@note reverse :: container.rbegin()\ncontainer.rend()
+**Backwards with the same loop.** `++` on a reverse iterator moves towards the front.
+@note eraseloop+erase+else :: position = container.erase(position);
+**Erasing while walking.** `erase` shifts the later elements down and returns the position of the one that is now there. The loop takes that as its new position and does not step. Only when nothing was erased does it step. The third section of the `for` is left empty for that reason.
+@note const :: Container::const_iterator name {container.cbegin()};
+**A read-only position.** `*readOnly = 1;` would not compile.
+
+## An iterator of your own
+
+The class below is not a container. It stands for the lap numbers 1 to N, and stores only N. It has a `begin()` and an `end()`, and the type they return has the three operations. That is enough for the range-based for to work on it.
+
+@prog own_iterator
+#include <iostream>   // std::cout: prints text to the terminal
+
+class LapNumbers
+{
+public:
+    class Position   //#nested
+    {
+    public:
+        explicit Position(int lap)
+            : lap_ {lap}
+        {
+        }
+
+        int   //#deref
+        operator*() const   //#deref
+        {
+            return lap_;
+        }
+
+        Position&   //#step
+        operator++()   //#step
+        {
+            ++lap_;
+            return *this;
+        }
+
+        bool   //#same
+        operator==(const Position& other) const = default;   //#same
+
+    private:
+        int lap_;   //#state
+    };
+
+    explicit LapNumbers(int lapsInRace)
+        : lapsInRace_ {lapsInRace}
+    {
+    }
+
+    Position begin() const   //#begin
+    {
+        return Position {1};
+    }
+
+    Position end() const   //#end
+    {
+        return Position {lapsInRace_ + 1};
+    }
+
+private:
+    int lapsInRace_;
+};
+
+int main()
+{
+    LapNumbers race {5};
+    for (int lap : race)   //#rangefor
+    {
+        std::cout << "lap " << lap << "\n";
+    }
+
+    LapNumbers::Position start {race.begin()};   //#name
+    ++start;
+    std::cout << "the position after begin holds " << *start << "\n";
+    return 0;
+}
+@end
+@note nested+state+name :: class Outer\n{\n    class Inner\n};
+**A class declared inside a class.** Its full name is `LapNumbers::Position`, exactly as a vector's is `std::vector<int>::iterator`. It holds one int: which lap it marks.
+@note deref
+**Kind: operator function.** `*position` gives the lap number.
+@note step
+**Kind: operator function.** `++position` moves to the next lap.
+@note same
+**Kind: operator function.** Two positions are equal when they mark the same lap. The compiler builds `!=` from it.
+@note begin+end
+**The first position, and one past the last.** For five laps, `end()` marks lap 6, which is never reached.
+@note rangefor
+**The range-based for, on a class of ours.** The compiler calls `begin()`, `end()`, `!=`, `*` and `++`. No row of numbers is stored anywhere.
+
+@watch
+- Never follow `end()` with `*`. It marks no element.
+- An iterator from one container compared with an iterator from another is meaningless, and the compiler will not stop it.
+- Adding to a vector inside a range-based for over that vector can move its block and leave the loop's hidden iterators invalid.
+- `auto` is the usual way to hold an iterator. The full type name is for when you need to say it, such as a member of a class.
+@card tesla
+Walking a fixed array of cell readings from `begin` to `end` is a pointer moving along memory. Nothing is allocated, and the cost is the cost of the loop.
+@card plane
+A pair of positions marks exactly which part of a buffer a function may touch. That gives a reviewer one place to look for a function reaching too far.
+@card engine
+Unreal's `TArray` has `begin` and `end`, so the range-based for works on it directly.
+@card you
+Erasing cancelled orders from a queue while walking it. Finding where a price sits in the book. Any loop that needs to know where it is as well as what it is looking at.
+@card giants
+Every standard algorithm takes iterators, so one `std::sort` serves vectors, arrays and plain C arrays. LLVM's own containers provide `begin` and `end` for the same reason.

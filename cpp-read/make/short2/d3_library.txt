@@ -1,0 +1,846 @@
+=== pairs | std::pair, std::tuple, std::optional and std::variant
+@keys pair tuple optional variant first second get structured bindings make_pair holds_alternative index return two values
+@src run core
+@lede
+Four small class templates hold values together or in place of one another. A pair is two values. A tuple is any fixed number. An optional is a value or nothing. A variant is exactly one of several types. The pair comes first because maps are made of them.
+
+## std::pair
+
+`std::pair<int, int>` is a struct with two public members, named `first` and `second`. That is all it is. As a template it looks like this, in effect: `template <typename First, typename Second> struct pair { First first; Second second; };`. The two types can differ: `std::pair<std::string, int>` is a name and a number.
+
+It has no behaviour of its own beyond comparison. Two pairs are compared by their `first` members, and only if those are equal by their `second` members.
+
+Its uses are returning two values from a function, and being the element type of the map containers.
+
+## Structured bindings
+
+`auto [fastest, slowest] = someFunction();` takes a pair, a tuple or a plain struct apart in one line, giving each member a name of its own. The square brackets after `auto` list the new names, in the order of the members. With `auto&` or `const auto&` in front, the names refer to the original members instead of to copies.
+
+## std::tuple
+
+`std::tuple<std::string, int, bool>` is the same idea with any number of members. They have no names. A member is reached by position with `std::get<0>(record)`, where the number in the angle brackets is the position, counted from zero. Structured bindings work on tuples too, and are usually clearer. When the members deserve names, a struct is the better tool.
+
+## std::optional, again
+
+Part [[errors]] used `std::optional<int>`: an int, or nothing. In memory it is the value plus one `bool` that says whether the value is there.
+
+## std::variant
+
+`std::variant<int, std::string>` holds either an int or a string, one at a time, and knows which. In memory it is room for the largest of its types plus a small number recording which type is held now.
+
+@table You write || What it does
+`std::holds_alternative<int>(value)` || True if the variant holds an int at the moment
+`std::get<int>(value)` || The int inside. Throws an exception if it holds something else
+`value.index()` || The position, counting from zero, of the type currently held
+`value = std::string {"market"};` || Replaces what is held. The variant now holds a string
+@end
+
+It is the type-checked replacement for C's `union`, where the program had to remember for itself which member was in use.
+
+@prog small_types
+#include <iostream>   // std::cout: prints text to the terminal
+#include <string>     // std::string: text that looks after its own memory
+#include <tuple>      // std::tuple, and std::get for reaching one member of it
+#include <utility>    // std::pair: two values under one name
+#include <variant>    // std::variant, std::holds_alternative, and std::get for variants
+#include <vector>     // std::vector: a row of values that can grow
+
+std::pair<int, int> fastestAndSlowest(const std::vector<int>& lapTimes)   //#returnpair
+{
+    int fastest {lapTimes[0]};
+    int slowest {lapTimes[0]};
+    for (int lapTime : lapTimes)
+    {
+        if (lapTime < fastest)
+        {
+            fastest = lapTime;
+        }
+        if (lapTime > slowest)
+        {
+            slowest = lapTime;
+        }
+    }
+    return {fastest, slowest};   //#makepair
+}
+
+std::tuple<std::string, int, bool> bestLap()   //#tuple
+{
+    return {"qualifying", 82977, true};
+}
+
+int main()
+{
+    std::pair<int, int> bestBid {15025, 15};   //#pair
+    std::cout << bestBid.first << " pence, quantity " << bestBid.second << "\n";   //#members
+
+    std::pair<int, int> lowerBid {15000, 99};
+    std::cout << "bestBid is the greater: " << (bestBid > lowerBid) << "\n";   //#compare
+
+    std::vector<int> lapTimes {84012, 83456, 91250, 82977};
+    auto [fastest, slowest] = fastestAndSlowest(lapTimes);   //#bindings
+    std::cout << "fastest " << fastest << ", slowest " << slowest << "\n";
+
+    std::tuple<std::string, int, bool> record {bestLap()};
+    std::cout << std::get<0>(record) << ": " << std::get<1>(record) << "\n";   //#get
+    auto [session, milliseconds, isARecord] = bestLap();   //#tuplebind
+    std::cout << session << ", " << milliseconds << ", a record: " << isARecord << "\n";
+
+    std::variant<int, std::string> orderPrice {15025};   //#variant
+    if (std::holds_alternative<int>(orderPrice))   //#holds
+    {
+        std::cout << "a limit order at " << std::get<int>(orderPrice) << "\n";   //#getint
+    }
+    orderPrice = std::string {"market"};   //#change
+    std::cout << "alternative " << orderPrice.index() << " now: ";   //#index
+    std::cout << std::get<std::string>(orderPrice) << "\n";
+    return 0;
+}
+@end
+@note pair+members :: std::pair<First, Second> name {a, b};\nname.first\nname.second
+**Two values, reached by two fixed names.** `first` and `second` are ordinary public data members. No brackets follow them, because they are not functions.
+@note compare
+**Pairs compare first by `first`.** 15025 is greater than 15000, so the quantities are never looked at.
+@note returnpair+makepair :: std::pair<A, B> function()\nreturn {a, b};
+**Two values out of one function.** The braces after `return` build the pair, since the heading already says what type is returned.
+@note bindings :: auto [nameOne, nameTwo] = pair;
+**The pair taken apart.** `fastest` is a copy of `first` and `slowest` a copy of `second`.
+@note tuple+get+tuplebind :: std::get<position>(tuple)
+**Three values, reached by position.** The number in the angle brackets must be known while compiling. The binding on the next line names all three at once.
+@note variant+holds+getint :: std::variant<A, B> name {value};
+**An int or a string.** It starts as an int. Asking which type is held comes before taking the value out.
+@note change+index
+**Now a string.** The int is gone. `index()` reports 1: the second of the listed types.
+
+@watch
+- `first` and `second` say nothing about what they hold. Bind them to real names as soon as you have a pair in hand.
+- `std::get<int>` on a variant that holds a string throws. Check with `std::holds_alternative` first.
+- `auto [a, b] = pair;` copies. `auto& [a, b] = pair;` gives names for the pair's own members.
+@card tesla
+A reading and the time it was taken travel together as a pair. A value that may not have arrived yet is an optional, so that "no reading" cannot be mistaken for a reading of zero.
+@card plane
+A state that is one of several kinds, each with its own data, is a variant. The compiler knows every kind, so code that forgets one can be made not to build.
+@card engine
+Unreal has the same types under its own names: `TPair`, `TTuple`, `TOptional` and `TVariant`.
+@card you
+An order's price as a variant: a limit price in pence, or the word market. The best bid as an optional. A function that returns both the fastest and the slowest lap.
+@card giants
+The C++ Core Guidelines prefer returning a struct or a tuple to passing several output parameters. A return value cannot be forgotten at the call.
+
+=== maps | std::map and std::set
+@keys map set multimap key value pair find insert erase at contains lower_bound tree sorted ordered comparator greater bracket operator[] iterator first second
+@src run llvm
+@lede
+A map stores values under keys and keeps the keys in order. Ask it for a key and it finds the value in a number of steps that grows only slowly with its size. Its elements are pairs, and nearly everything about using a map follows from that one fact.
+
+## What a map is
+
+`std::map<int, int>` has two template arguments: the type of the key and the type of the value. Each key appears once. The map keeps its elements sorted by key at all times.
+
+**Its elements are pairs.** The element type of `std::map<Key, Value>` is `std::pair<const Key, Value>`. `first` is the key and `second` is the value. The key is `const` because the element's place in the map depends on it, so it cannot be changed while it is in there. The value can.
+
+**In memory it is a tree.** Each element lives in its own piece of heap memory, a *node*, holding the pair and pointers to neighbouring nodes. The nodes are linked so that a search starts at the top and at each node goes left or right, discarding half of what remains. That is why a lookup is logarithmic: about twenty steps for a million keys. Because each node is separate, inserting or erasing one never moves the others, and iterators to the others stay valid.
+
+## Getting at elements
+
+@table You write || What it does
+`prices[key]` || A reference to the value for that key. **If the key is absent, it is created**, with a value of zero
+`prices.at(key)` || The value for that key. Throws `std::out_of_range` if absent
+`prices.find(key)` || An iterator to the element with that key, or `prices.end()` if there is none
+`prices.contains(key)` || True or false. Since C++20
+`prices.insert({key, value})` || Adds the pair if the key is absent. Returns a pair: an iterator to the element, and a `bool` that is true if it was added
+`prices.erase(key)` || Removes the element with that key
+`prices.lower_bound(key)` || An iterator to the first element whose key is not less than this one
+`prices.begin()` || An iterator to the element with the smallest key
+@end
+
+## Reading what find returns
+
+`find` returns an iterator, and a map's iterator marks a pair. So:
+
+`found->first` is the key. `found->second` is the value.
+
+The arrow is the iterator's `operator->`, from part [[operators]]. It reaches into the pair the iterator marks. This is the line of map code met most often, and it reads: at the position found, the value.
+
+`insert` returns a `std::pair<iterator, bool>`. So `result.first` is an iterator, `result.second` is the `bool`, and `result.first->second` is the value of the element that iterator marks. Two different things called `first` and `second` meet on one line. Reading from the left, one piece at a time, untangles it.
+
+## Walking a map
+
+A range-based for over a map visits the pairs in key order. Each element is a `std::pair<const Key, Value>`. Structured bindings give the two halves names: `for (const auto& [price, quantity] : prices)`.
+
+## Choosing the order
+
+A third template argument replaces the comparison. `std::map<int, int, std::greater<int>>` keeps the largest key first. `std::greater<int>` is a function object from `<functional>` whose `operator()` returns `left > right`.
+
+## std::set and the multi forms
+
+`std::set<Key>` is a map with no values: a sorted collection of keys, each present once. Its elements are the keys themselves, so there is no `first` and `second`. `std::multimap` and `std::multiset` allow a key to appear more than once.
+
+@prog maps
+#include <functional>   // std::greater: a function object that compares with >
+#include <iostream>     // std::cout: prints text to the terminal
+#include <map>          // std::map: keys kept in order, each with a value
+#include <set>          // std::set: keys kept in order, with no values
+#include <string>       // std::string: text that looks after its own memory
+#include <utility>      // std::pair: two values under one name
+
+int main()
+{
+    std::map<int, int> quantityAtPrice {};   //#map
+    quantityAtPrice[15025] = 10;   //#bracket
+    quantityAtPrice[14990] = 4;
+    quantityAtPrice[15025] += 5;   //#again
+
+    auto result {quantityAtPrice.insert({15100, 7})};   //#insert
+    std::cout << "added: " << result.second << ", at price " << result.first->first << "\n";   //#result
+    auto repeat {quantityAtPrice.insert({15100, 999})};   //#noinsert
+    std::cout << "added again: " << repeat.second;   //#noinsert
+    std::cout << ", quantity is still " << repeat.first->second << "\n";   //#noinsert
+
+    for (const std::pair<const int, int>& level : quantityAtPrice)   //#pairloop
+    {
+        std::cout << level.first << ": " << level.second << "\n";   //#pairloop
+    }
+
+    std::map<int, int>::iterator found {quantityAtPrice.find(14990)};   //#find
+    if (found != quantityAtPrice.end())   //#check
+    {
+        found->second = 9;   //#second
+    }
+    if (quantityAtPrice.find(20000) == quantityAtPrice.end())   //#missing
+    {
+        std::cout << "nothing at 20000\n";
+    }
+
+    std::cout << quantityAtPrice.size() << " prices, then ";
+    int quantityAtNewPrice {quantityAtPrice[16000]};   //#creates
+    std::cout << quantityAtPrice.size() << " after reading a missing key with []";
+    std::cout << ", which gave " << quantityAtNewPrice << "\n";
+    quantityAtPrice.erase(16000);   //#erase
+
+    auto firstAtOrAbove {quantityAtPrice.lower_bound(15000)};   //#lower
+    std::cout << "first price at or above 15000: " << firstAtOrAbove->first << "\n";
+
+    std::map<int, int, std::greater<int>> bids {{15025, 15}, {14990, 9}, {15100, 7}};   //#greater
+    for (const auto& [priceInPence, quantity] : bids)   //#bindings
+    {
+        std::cout << priceInPence << " x " << quantity << "\n";
+    }
+    std::cout << "best bid: " << bids.begin()->first << "\n";   //#best
+
+    std::set<std::string> catsFed {"Ranni", "Misato", "Ranni"};   //#set
+    catsFed.insert("Big Man");
+    std::cout << catsFed.size() << " cats fed. Pen Pen among them: ";
+    std::cout << catsFed.contains("Pen Pen") << "\n";   //#contains
+    for (const std::string& cat : catsFed)   //#setloop
+    {
+        std::cout << cat << " ";
+    }
+    std::cout << "\n";
+    return 0;
+}
+@end
+@note map :: std::map<Key, Value> name {};
+**An empty map from price to quantity.** Both are ints here. The first template argument is always the key.
+@note bracket+again :: map[key] = value;
+**Square brackets find or create.** The first use of `[15025]` creates the element and the assignment sets it to 10. The second use finds the same element, and `+= 5` makes it 15. This is `operator[]` returning a reference to the value.
+@note insert+result :: auto result {map.insert({key, value})};
+**Insert reports what happened.** The inner braces build the pair to add. `result` is a pair. Its `second` is true: the element was added. Its `first` is an iterator to it, and that iterator's `->first` is the key, 15100.
+@note noinsert
+**A key that is already there is left alone.** `second` is false, and the quantity is still 7, not 999. To overwrite, use square brackets.
+@note pairloop :: for (const std::pair<const Key, Value>& name : map)
+**Each element is a pair, and here the type is written in full.** `level.first` is the price and `level.second` the quantity. They come out in key order: 14990, 15025, 15100.
+@note find+check+second :: Map::iterator name {map.find(key)};\nname->second
+**Find, test against end, then use.** The iterator's full type is written out once. `found->second = 9;` changes the quantity through it. `found->first = 1;` would not compile, because keys are const.
+@note missing
+**Not found means `end()`.** `find` never creates anything.
+@note creates
+**The trap in square brackets.** Reading a key that is not there adds it. The size goes from 3 to 4, and the value handed back is zero.
+@note erase :: map.erase(key);
+**Removed by key.** Back to three prices.
+@note lower :: map.lower_bound(key)
+**The nearest key from below.** There is no element at 15000. The first key not less than it is 15025. Only a sorted container can answer this.
+@note greater+bindings+best :: std::map<Key, Value, std::greater<Key>>
+**Highest key first.** With this ordering the best bid is always `begin()`. The loop names the two halves of each pair as it goes.
+@note set+contains+setloop :: std::set<Key> name {values};
+**Keys only.** "Ranni" was given twice and is stored once. The cats come out in alphabetical order, because a set is sorted.
+
+@watch
+- `map[key]` on a missing key inserts it. To look without inserting, use `find`, `contains` or `at`.
+- Square brackets cannot be used on a `const` map, because they might insert. Use `at` or `find`.
+- A map element is a `std::pair<const Key, Value>`. Writing `std::pair<Key, Value>` in a loop, without the `const`, makes a copy of every element.
+- Follow an iterator from `find` only after comparing it with `end()`.
+@card tesla
+A table from message number to the function that handles it is built once at start-up and only read afterwards. Where the heap is off limits, a sorted fixed array searched by halving does the same job.
+@card plane
+Lookup tables in flight software are fixed in size and filled before flight, so the time and the memory of every lookup are known in advance.
+@card engine
+Unreal's `TMap` holds pairs too, as `TPair`, with `Find`, `Contains` and `Add` in place of `find`, `contains` and `insert`. Unlike `std::map` it is a hash table, the subject of the next part.
+@card you
+Your order book: a `std::map` from price to the queue of orders at that price. Bids ordered with `std::greater`, so the best bid is `begin()`. Asks in the natural order, so the best ask is `begin()` too.
+@card giants
+A sorted map is the standard structure for an exchange's price levels and for anything else that needs the nearest key as well as the exact one. LLVM's standards steer other uses towards hash tables and sorted vectors for speed.
+
+=== hashes | std::unordered_map and std::unordered_set
+@keys unordered_map unordered_set hash table bucket load factor rehash std::hash hasher key find at contains bucket_count collision
+@src run llvm
+@lede
+An unordered map does the same job as a map, key to value, with a different machine underneath: a hash table. Lookups no longer grow with the size of the table. The price is that the elements are in no order at all.
+
+## The machine
+
+A hash table has three parts.
+
+**An array of buckets.** A bucket is a place where elements can be put.
+
+**A hash function.** It takes a key and produces a whole number, a `std::size_t`. The same key always gives the same number. Different keys usually give different numbers. The library supplies `std::hash` for the built-in types and for `std::string`.
+
+**The rule that joins them.** The element for a key goes in the bucket whose position is the hash divided by the number of buckets, remainder taken. To find a key later, the table hashes it again, goes straight to that bucket, and compares the key with the few elements there.
+
+So a lookup is one hash, one remainder, and a handful of comparisons, however many elements the table holds. That is constant time on average. Two keys that land in the same bucket are called a *collision*. If very many do, lookups slow down.
+
+## Keeping it fast
+
+The *load factor* is the number of elements divided by the number of buckets. When an insertion would take it past a limit, 1.0 unless changed, the table makes a larger array of buckets and puts every element in its new bucket. This is a *rehash*. It invalidates iterators. References and pointers to the elements themselves stay valid, because each element lives in its own node and only the bucket array is replaced.
+
+## Using it
+
+The interface is the same as the map's. The elements are again `std::pair<const Key, Value>`. Square brackets find or create. `find` returns an iterator or `end()`. `at`, `contains`, `insert` and `erase` behave as they did in part [[maps]].
+
+What is missing is order. A loop over an unordered map visits the elements in bucket order, which looks arbitrary and can change when the table rehashes. There is no `lower_bound`.
+
+@table  || `std::map` || `std::unordered_map`
+Underneath || A sorted tree of nodes || An array of buckets, chosen by hashing the key
+Lookup, insert, erase || Logarithmic || Constant on average
+Order when walked || By key || None
+What the key type needs || A less-than comparison || A hash function and an equality comparison
+Nearest-key questions || Yes: `lower_bound` || No
+@end
+
+## A key type of your own
+
+To use a struct as a key, the table needs two things for it: `operator==`, and a hash function. The hash function can be supplied as a third template argument: a class with an `operator()` that takes the key and returns a `std::size_t`.
+
+`std::unordered_set<Key>` is the table with keys only.
+
+@prog hashes
+#include <cstddef>         // std::size_t: the whole-number type used for sizes and positions
+#include <functional>      // std::hash: turns a key into a whole number
+#include <iostream>        // std::cout: prints text to the terminal
+#include <string>          // std::string: text that looks after its own memory
+#include <unordered_map>   // std::unordered_map: a hash table from key to value
+#include <unordered_set>   // std::unordered_set: a hash table of keys
+
+struct LapKey
+{
+    int session;
+    int lap;
+
+    bool   //#keyeq
+    operator==(const LapKey& other) const = default;   //#keyeq
+};
+
+struct LapKeyHash   //#hasher
+{
+    std::size_t   //#hashcall
+    operator()(const LapKey& key) const   //#hashcall
+    {
+        return static_cast<std::size_t>(key.session) * 1000 + static_cast<std::size_t>(key.lap);
+    }
+};
+
+int main()
+{
+    std::unordered_map<std::string, int> gramsEatenBy {};   //#table
+    gramsEatenBy["Misato"] = 30;   //#bracket
+    gramsEatenBy["Pen Pen"] = 20;
+    gramsEatenBy["Ranni"] = 45;
+    gramsEatenBy["Misato"] += 5;   //#bracket
+
+    auto found {gramsEatenBy.find("Ranni")};   //#find
+    if (found != gramsEatenBy.end())
+    {
+        std::cout << found->first << " ate " << found->second << "\n";   //#pair
+    }
+    std::cout << "Misato ate " << gramsEatenBy.at("Misato") << "\n";   //#at
+    std::cout << "Big Man is in the table: " << gramsEatenBy.contains("Big Man") << "\n";   //#contains
+
+    std::size_t hashOfName {std::hash<std::string> {}("Misato")};   //#hash
+    std::size_t bucketByHand {hashOfName % gramsEatenBy.bucket_count()};   //#byhand
+    std::cout << gramsEatenBy.bucket_count() << " buckets. Bucket worked out by hand matches: ";
+    std::cout << (bucketByHand == gramsEatenBy.bucket("Misato")) << "\n";   //#bucket
+    std::cout << "load factor " << gramsEatenBy.load_factor() << "\n";   //#load
+
+    gramsEatenBy.erase("Pen Pen");   //#erase
+    std::cout << gramsEatenBy.size() << " cats left in the table\n";
+
+    std::unordered_set<int> orderNumbersSeen {};   //#set
+    orderNumbersSeen.insert(1001);
+    auto repeat {orderNumbersSeen.insert(1001)};   //#duplicate
+    std::cout << "1001 added a second time: " << repeat.second << "\n";   //#duplicate
+
+    std::unordered_map<LapKey, int, LapKeyHash> lapTimeFor {};   //#custom
+    lapTimeFor[LapKey {2, 7}] = 83456;   //#usecustom
+    std::cout << "session 2, lap 7: " << lapTimeFor.at(LapKey {2, 7}) << "\n";
+    return 0;
+}
+@end
+@note table+bracket :: std::unordered_map<Key, Value> name {};
+**A hash table from a cat's name to grams.** Square brackets work as on a map: create on first use, find afterwards. Misato ends on 35.
+@note find+pair :: auto name {table.find(key)};\nname->first\nname->second
+**The same reading as for a map.** The iterator marks a pair. `->first` is the key and `->second` the value.
+@note at+contains
+**Looking without creating.** `at` throws for a missing key. `contains` answers yes or no.
+@note hash :: std::hash<Type> {}(key)
+**The hash function, called by hand.** `std::hash<std::string>` is a class. The empty braces create one object of it. The round brackets call its `operator()` on the key. The result is a large whole number.
+@note byhand+bucket
+**From hash to bucket.** The remainder after dividing by the number of buckets. The table's own `bucket` function reports the same bucket for the same key, and the program prints 1 to say so. That is how this library places elements. The number of buckets it starts with is its own choice.
+@note load
+**Elements divided by buckets.** Three cats over the bucket count. Well under 1, so no rehash is due.
+@note erase
+**Removed by key.**
+@note set+duplicate :: std::unordered_set<Key>
+**Keys only, each once.** The second `insert` returns a pair whose `second` is false: 1001 was already there. This is the quick way to ask: have I seen this before?
+@note keyeq+hasher+hashcall
+**What a key of your own must supply.** An equality comparison, and a function object that turns the key into a `std::size_t`. This one gives a different number for every session and lap, as long as there are fewer than a thousand laps in a session.
+@note custom+usecustom :: std::unordered_map<Key, Value, Hasher>
+**The hasher is the third template argument.** The table creates one and calls it for every lookup.
+
+@watch
+- Never rely on the order in which an unordered container is walked. It can differ between libraries, and change when the table grows.
+- A hash function that sends many keys to the same number turns constant-time lookups into linear ones.
+- Two keys that compare equal must hash to the same number. If `operator==` and the hash disagree, elements are lost in the table.
+- A rehash invalidates iterators. `reserve(count)` beforehand makes room for that many elements and avoids it.
+@card tesla
+A table that must be reached in a fixed, short time whatever its size is a hash table with a fixed number of buckets, sized when the software is built.
+@card plane
+A lookup whose worst case depends on how keys happen to collide is hard to bound. Flight code that hashes at all uses fixed tables with keys known in advance.
+@card engine
+Unreal's `TMap` and `TSet` are hash tables. A struct used as a key supplies `operator==` and a function named `GetTypeHash`, which plays the part `LapKeyHash` plays here.
+@card you
+From order number to where the order sits in the book, so that a cancel is one lookup and not a search. From a cat's name to anything about that cat.
+@card giants
+LLVM's standards point its authors to its own `DenseMap` and `StringMap` over the standard hash tables for speed. The idea underneath is the one on this page.
+
+=== sequences | std::deque, std::list, and the adaptors
+@keys deque list forward_list stack queue priority_queue push_front pop_front top front back heap fifo lifo linked list splice adaptor
+@src run llvm
+@lede
+The remaining containers each give up something a vector has in exchange for something it lacks. A deque grows at both ends. A list never moves its elements. Three adaptors wrap a container and leave only the operations that a stack, a queue or a priority queue should have.
+
+## std::deque
+
+A deque, said "deck", is a double-ended queue. It supports `push_front` and `pop_front` as well as `push_back` and `pop_back`, all in constant time, and still allows `row[position]`. In memory it is a set of fixed-size blocks and a small table of pointers to them. Growing adds a block at either end, and no existing element moves. The elements are therefore not all side by side, so there is no `data()` pointer to a single block.
+
+## std::list
+
+A list is a chain. Each element lives in its own node on the heap, with a pointer to the node before and the node after. Inserting or erasing anywhere is a matter of changing two pointers, and no other element is touched, so iterators and references to the others stay valid for as long as those elements exist.
+
+What it gives up is everything that depends on elements being side by side. There is no `list[position]`. Reaching the tenth element means following ten pointers. Walking a list is far slower than walking a vector, because each step lands somewhere else in memory. A list earns its place only when elements must stay put while their neighbours come and go.
+
+`std::forward_list` is the same with one pointer per node and movement in one direction only.
+
+## The three adaptors
+
+An adaptor is a class that holds another container privately and offers a narrower set of functions.
+
+@table Adaptor || Order || Its functions || Built on, by default
+`std::stack` || Last in, first out || `push`, `top`, `pop` || `std::deque`
+`std::queue` || First in, first out || `push`, `front`, `back`, `pop` || `std::deque`
+`std::priority_queue` || Largest first || `push`, `top`, `pop` || `std::vector`
+@end
+
+None of them has iterators. You cannot walk a stack. That narrowness is their purpose: a reader who sees `std::queue` knows nothing ever jumps it.
+
+A priority queue keeps its vector arranged as a *heap*: an ordering in which the largest element is always at the front, and adding or removing costs a logarithmic number of swaps. Its full form has three template arguments: the element type, the container to build on, and the comparison. Supplying `std::greater<int>` as the third turns it round, so that the smallest is on top.
+
+In all three, `pop()` removes and returns nothing. Read `top()` or `front()` first.
+
+@prog sequences
+#include <deque>        // std::deque: a row that grows at both ends
+#include <functional>   // std::greater: a function object that compares with >
+#include <iostream>     // std::cout: prints text to the terminal
+#include <list>         // std::list: elements chained together, each in its own node
+#include <queue>        // std::queue and std::priority_queue
+#include <stack>        // std::stack: last in, first out
+#include <string>       // std::string: text that looks after its own memory
+#include <vector>       // std::vector: a row of values that can grow
+
+int main()
+{
+    std::deque<int> recentLaps {83456, 82977};   //#deque
+    recentLaps.push_front(84012);   //#pushfront
+    recentLaps.push_back(91250);
+    std::cout << recentLaps.front() << " at the front, " << recentLaps.back();
+    std::cout << " at the back, " << recentLaps[1] << " by position\n";   //#dequeindex
+
+    std::list<std::string> catsAtTheDoor {"Ranni", "Misato", "Big Man"};   //#list
+    auto misato {catsAtTheDoor.begin()};
+    ++misato;   //#walk
+    auto bigMan {misato};
+    ++bigMan;   //#walk
+    catsAtTheDoor.erase(misato);   //#listerase
+    std::cout << "still valid after its neighbour was erased: " << *bigMan << "\n";   //#stable
+
+    std::queue<int> ordersAtThisPrice {};   //#queue
+    ordersAtThisPrice.push(1001);
+    ordersAtThisPrice.push(1002);
+    ordersAtThisPrice.push(1003);
+    std::cout << "first in, first out: " << ordersAtThisPrice.front();   //#front
+    ordersAtThisPrice.pop();   //#pop
+    std::cout << ", then " << ordersAtThisPrice.front() << "\n";
+
+    std::stack<std::string> undoList {};   //#stack
+    undoList.push("add order 1001");
+    undoList.push("cancel order 1001");
+    std::cout << "last in, first out: " << undoList.top() << "\n";   //#top
+
+    std::priority_queue<int> bids {};   //#heap
+    bids.push(14990);
+    bids.push(15100);
+    bids.push(15025);
+    std::cout << "highest bid: " << bids.top();   //#heaptop
+    bids.pop();
+    std::cout << ", then " << bids.top() << "\n";
+
+    std::priority_queue<int, std::vector<int>, std::greater<int>> asks {};   //#minheap
+    asks.push(15200);
+    asks.push(15150);
+    asks.push(15300);
+    std::cout << "lowest ask: " << asks.top() << "\n";   //#mintop
+    return 0;
+}
+@end
+@note deque+pushfront+dequeindex :: row.push_front(value);
+**Growing at the front.** On a vector this would move every element. On a deque it is constant time, and position 1 is still reachable directly.
+@note list+walk
+**A chain of three nodes.** A list's iterator can only step: `++` follows the pointer to the next node. There is no `begin() + 2`.
+@note listerase+stable :: list.erase(position);
+**One node unlinked.** The iterator to "Big Man" was taken before the erase and is still good afterwards. In a vector, erasing an element shifts the later ones and leaves such an iterator wrong.
+@note queue+front+pop :: queue.push(value);\nqueue.front()\nqueue.pop();
+**Orders wait in the order they arrived.** 1001 is at the front until it is popped. Then 1002 is. This is the rule of an order book: at one price, the earliest order trades first.
+@note stack+top :: stack.push(value);\nstack.top()
+**The most recent thing is on top.** Undo takes back the last action first.
+@note heap+heaptop :: std::priority_queue<Type> name {};
+**The largest is always on top.** The bids went in as 14990, 15100, 15025 and come out as 15100, 15025.
+@note minheap+mintop :: std::priority_queue<Type, std::vector<Type>, std::greater<Type>>
+**The smallest on top.** Three template arguments: what it holds, what it is built on, and how it compares. With `std::greater` the lowest ask is at the top.
+
+@watch
+- `pop()` returns nothing in all three adaptors. `int next {queue.pop()};` does not compile.
+- Calling `top()`, `front()` or `pop()` on an empty adaptor is undefined behaviour. Test `empty()` first.
+- A `std::list` is rarely faster than a `std::vector`, even for inserting in the middle, until the elements are large or numerous. Measure before choosing it.
+- `std::sort` does not work on a list. A list has its own member, `list.sort()`.
+@card tesla
+Messages waiting to be sent on the car's network sit in a queue of fixed length: first in, first out, and a known answer to what happens when it is full.
+@card plane
+A scheduler picks the most urgent task that is ready. That is a priority queue, with a fixed capacity set before flight.
+@card engine
+Unreal offers `TQueue`, `TDeque` and `TArray`'s own heap functions. Rendering work is handed between threads through queues every frame.
+@card you
+The orders waiting at one price in the exchange are a queue. The best bid across all prices is the top of a priority queue, or the first element of a sorted map.
+@card giants
+LLVM's standards discourage `std::list` in most cases, because every element costs an allocation and walking it defeats the processor's cache. The adaptors are used freely.
+
+=== finding | Algorithms that look: find, count, compare, search
+@keys algorithm find find_if count count_if any_of all_of none_of min_element max_element accumulate binary_search lower_bound upper_bound predicate search equal numeric
+@src run llvm
+@lede
+The algorithms are function templates that take two positions and do one named job between them. This part covers the ones that only look: they find, count, test and measure, and change nothing. The next covers the ones that rearrange.
+
+## The shape they share
+
+Every algorithm in `<algorithm>` and `<numeric>` is called the same way: a first position, a position one past the last, and then whatever else the job needs.
+
+What comes back depends on the job, and there are only a few possibilities.
+
+@table The algorithm || Returns
+Looks for an element: `find`, `find_if`, `min_element`, `lower_bound` || An iterator to it. If there is none, the second position you passed in
+Counts: `count`, `count_if` || A whole number
+Asks a yes-or-no question: `any_of`, `all_of`, `none_of`, `binary_search`, `equal` || A `bool`
+Combines: `accumulate` || One value
+@end
+
+So the result of a search is always compared with the end position before it is used, exactly as with a map's `find`.
+
+## Rules passed in
+
+Many algorithms come in two forms. The plain form looks for a value: `std::find(first, last, 83456)`. The form ending in `_if` takes a rule instead: `std::find_if(first, last, isSlow)`. The rule is any callable that takes one element and returns a `bool`. Such a rule is called a *predicate*, and in practice it is a lambda from part [[lambdas]].
+
+The algorithm calls the rule once per element. Because the algorithm is a template, the lambda's body is compiled straight into the loop, and there is no cost for having passed it.
+
+## Searching a sorted range
+
+`std::find` checks elements one by one: linear. If the range is already sorted, three algorithms do far better by halving: `std::binary_search` says whether a value is present, `std::lower_bound` gives the first position whose element is not less than the value, and `std::upper_bound` gives the first position whose element is greater. The elements equal to the value lie between those two positions. All three are logarithmic, and all three give wrong answers on a range that is not sorted.
+
+@table Algorithm || What it answers
+`std::find(first, last, value)` || Where is the first element equal to this value
+`std::find_if(first, last, rule)` || Where is the first element the rule accepts
+`std::count(first, last, value)` || How many elements equal this value
+`std::count_if(first, last, rule)` || How many elements the rule accepts
+`std::any_of`, `std::all_of`, `std::none_of` with a rule || Does the rule accept at least one, every one, or none
+`std::min_element`, `std::max_element` || Where is the smallest, or the largest. An optional rule says what smaller means
+`std::accumulate(first, last, start)` || The total: the start value with every element added. In `<numeric>`
+`std::equal(first, last, otherFirst)` || Do the two ranges hold the same elements in the same order
+`std::binary_search`, `std::lower_bound`, `std::upper_bound` || The three searches for sorted ranges
+@end
+
+@prog finding
+#include <algorithm>   // std::find, std::find_if, std::count, std::count_if, std::any_of and the rest
+#include <iostream>    // std::cout: prints text to the terminal
+#include <numeric>     // std::accumulate: adds up a range
+#include <vector>      // std::vector: a row of values that can grow
+
+struct Lap
+{
+    int number;
+    int milliseconds;
+};
+
+int main()
+{
+    std::vector<int> lapTimes {84012, 83456, 91250, 82977, 83456};
+
+    auto firstMatch {std::find(lapTimes.begin(), lapTimes.end(), 83456)};   //#find
+    std::cout << "83456 first at position " << firstMatch - lapTimes.begin() << "\n";   //#find
+    if (std::find(lapTimes.begin(), lapTimes.end(), 99999) == lapTimes.end())   //#notfound
+    {
+        std::cout << "99999 is not there\n";
+    }
+
+    auto isSlow = [](int lapTime)   //#rule
+    {
+        return lapTime > 90000;
+    };
+    auto firstSlow {std::find_if(lapTimes.begin(), lapTimes.end(), isSlow)};   //#findif
+    std::cout << "first slow lap: " << *firstSlow << "\n";
+
+    std::cout << std::count(lapTimes.begin(), lapTimes.end(), 83456) << " laps of 83456, ";   //#count
+    std::cout << std::count_if(lapTimes.begin(), lapTimes.end(), isSlow) << " slow lap\n";   //#count
+
+    bool anySlow {std::any_of(lapTimes.begin(), lapTimes.end(), isSlow)};   //#anyof
+    bool allSlow {std::all_of(lapTimes.begin(), lapTimes.end(), isSlow)};   //#anyof
+    bool noneSlow {std::none_of(lapTimes.begin(), lapTimes.end(), isSlow)};   //#anyof
+    std::cout << "any " << anySlow << ", all " << allSlow << ", none " << noneSlow << "\n";
+
+    auto fastest {std::min_element(lapTimes.begin(), lapTimes.end())};   //#min
+    std::cout << "fastest " << *fastest << ", on lap " << fastest - lapTimes.begin() + 1 << "\n";   //#min
+
+    int total {std::accumulate(lapTimes.begin(), lapTimes.end(), 0)};   //#accumulate
+    std::cout << "total " << total << "\n";
+
+    std::vector<Lap> laps {{1, 84012}, {2, 82977}, {3, 83456}};
+    auto quickerLap = [](const Lap& left, const Lap& right)   //#compare
+    {
+        return left.milliseconds < right.milliseconds;
+    };
+    auto bestLap {std::min_element(laps.begin(), laps.end(), quickerLap)};   //#minwith
+    std::cout << "best lap is number " << bestLap->number << "\n";   //#arrow
+
+    std::vector<int> sortedTimes {82977, 83456, 83456, 84012, 91250};   //#sorted
+    std::cout << "84012 present: ";
+    std::cout << std::binary_search(sortedTimes.begin(), sortedTimes.end(), 84012) << "\n";   //#binary
+    auto firstNotBelow {std::lower_bound(sortedTimes.begin(), sortedTimes.end(), 83456)};   //#bounds
+    auto firstAbove {std::upper_bound(sortedTimes.begin(), sortedTimes.end(), 83456)};   //#bounds
+    std::cout << "83456 runs from position " << firstNotBelow - sortedTimes.begin();
+    std::cout << " up to position " << firstAbove - sortedTimes.begin() << "\n";
+    return 0;
+}
+@end
+@note find :: std::find(first, last, value)
+**Where is it.** An iterator comes back. Subtracting `begin()` turns it into a position number: 1. The value appears twice, and `find` stops at the first.
+@note notfound
+**Absent means the end position.** The comparison with `end()` is the test for not found.
+@note rule+findif :: std::find_if(first, last, rule)
+**A search by rule.** The lambda captures nothing and takes one lap time. `find_if` calls it on each element until it returns true.
+@note count :: std::count(first, last, value)\nstd::count_if(first, last, rule)
+**How many.** The plain form counts a value. The `_if` form counts what the rule accepts.
+@note anyof :: std::any_of(first, last, rule)
+**Three questions about the whole range.** One lap is slow, so any is true, all is false and none is false.
+@note min :: std::min_element(first, last)
+**An iterator to the smallest.** `*fastest` is the lap time. Its distance from `begin()`, plus one, is the lap number.
+@note accumulate :: std::accumulate(first, last, start)
+**The sum.** The third argument is what the total starts at. Its type is the type of the result, so `0` gives an `int` and `0.0` would give a `double`.
+@note compare+minwith+arrow
+**Smallest, by your own measure.** A `Lap` has no `<`. The lambda says which of two laps counts as smaller. The result is an iterator to a `Lap`, so `->number` reaches its member.
+@note sorted+binary :: std::binary_search(first, last, value)
+**A sorted range, searched by halving.** True or false, in a logarithmic number of steps.
+@note bounds :: std::lower_bound(first, last, value)\nstd::upper_bound(first, last, value)
+**The two edges of a run of equal elements.** Positions 1 and 2 hold 83456. `lower_bound` gives 1. `upper_bound` gives 3, the first position past them.
+
+@watch
+- A search returns an iterator, not a yes or no. Compare it with the end position before following it.
+- `std::binary_search` and the two bounds assume the range is sorted. On an unsorted range they return nonsense without complaint.
+- `std::accumulate(first, last, 0)` with elements that are `double` adds them into an `int` and throws away the fractions. Start with `0.0`.
+- `std::map` and `std::set` have their own `find`, which uses the tree. `std::find` on a map would walk every element.
+@cards algorithms
+@card you
+Finding the best bid, counting orders above a price, the fastest lap of a session. A named algorithm says what you meant.
+
+=== changing | Algorithms that change: sort, remove, transform, and ranges
+@keys sort stable_sort reverse unique remove remove_if erase erase_if transform copy fill iota back_inserter ranges views filter pipe partition comparison strict
+@src run llvm
+@lede
+The second half of the algorithms rearrange, overwrite and produce. They follow one strict rule: an algorithm works through iterators, so it can move and overwrite elements, and it can never change how many a container holds. Every surprise in this part comes from that rule.
+
+## Sorting
+
+`std::sort(first, last)` puts the elements in increasing order, using `<`. It needs random-access iterators, so it works on a vector, a deque, a `std::array` or a plain array. Its cost for N elements grows as N times the logarithm of N.
+
+A third argument replaces the comparison. It is a callable that takes two elements and returns true when the first must come before the second. It must be a strict ordering: it has to return false for two elements that are equal. A comparison written with `<=` breaks that and is undefined behaviour.
+
+`std::sort` does not promise to keep equal elements in their original order. `std::stable_sort` does.
+
+## Removing
+
+This is where the rule bites. `std::remove_if(first, last, rule)` cannot make the vector shorter. What it does instead is move every element that is to be kept towards the front, in order, and return an iterator to the first position after them. The vector's size has not changed. The positions from the returned iterator onwards hold leftovers.
+
+The container's own `erase`, given two iterators, then cuts off that tail. The pair of calls is so common it has a name, the *erase-remove idiom*. `std::unique` works the same way: it squeezes out elements equal to the one before them, and returns the new end.
+
+Since C++20, `std::erase_if(container, rule)` does both steps in one call.
+
+## Producing
+
+Algorithms that write results take a third iterator: the position to start writing at. `std::transform(first, last, output, function)` calls the function on each element and writes each result to the output position, moving it along. `std::copy(first, last, output)` writes the elements themselves.
+
+The output position must have room. Writing to the `begin()` of an empty vector writes into memory the vector does not have. `std::back_inserter(row)`, from `<iterator>`, solves it: it returns a special iterator for which writing an element means calling `row.push_back`. The vector grows as the algorithm writes.
+
+@table Algorithm || What it does
+`std::sort`, `std::stable_sort` || Order the elements. An optional comparison says what comes first
+`std::reverse(first, last)` || Turn the order round
+`std::unique(first, last)` || Squeeze out elements equal to their neighbour. Returns the new end. Sort first to remove all duplicates
+`std::remove(first, last, value)`, `std::remove_if(first, last, rule)` || Move the kept elements forward. Returns the new end
+`std::transform(first, last, output, function)` || Write the function's result for each element
+`std::copy(first, last, output)` || Write a copy of each element
+`std::fill(first, last, value)` || Set every element to one value
+`std::iota(first, last, start)` || Fill with start, start + 1, start + 2 and so on. In `<numeric>`
+`std::partition(first, last, rule)` || Put the elements the rule accepts before the ones it rejects
+@end
+
+## Ranges and views
+
+C++20 added a second set of the same algorithms in the namespace `std::ranges`. They take the container itself: `std::ranges::sort(laps)` is `std::sort(laps.begin(), laps.end())`.
+
+With them came *views*, in `std::views`. A view is a small object that describes a way of looking at a range without doing any work yet. `std::views::filter(rule)` shows only the elements the rule accepts. `std::views::transform(function)` shows each element as the function's result. Views are joined with `|`, which the library defines as an operator function for the purpose. Nothing is computed, and no new container is made, until something walks the result. Each element is then pulled through the whole chain one at a time.
+
+@prog changing
+#include <algorithm>   // std::sort, std::reverse, std::unique, std::remove_if, std::transform, std::copy, std::fill
+#include <iostream>    // std::cout: prints text to the terminal
+#include <iterator>    // std::back_inserter: an output position that calls push_back
+#include <numeric>     // std::iota: fills a range with a rising count
+#include <ranges>      // std::views::filter and std::views::transform
+#include <string>      // std::string: text that looks after its own memory
+#include <vector>      // std::vector: a row of values that can grow
+
+void show(const std::string& label, const std::vector<int>& values)
+{
+    std::cout << label << ":";
+    for (int value : values)
+    {
+        std::cout << " " << value;
+    }
+    std::cout << "\n";
+}
+
+int main()
+{
+    std::vector<int> lapTimes {84012, 83456, 91250, 82977, 83456};
+
+    std::sort(lapTimes.begin(), lapTimes.end());   //#sort
+    show("sorted", lapTimes);
+
+    auto slowestFirst = [](int left, int right)   //#rule
+    {
+        return left > right;   //#rule
+    };
+    std::sort(lapTimes.begin(), lapTimes.end(), slowestFirst);   //#sortwith
+    show("slowest first", lapTimes);
+
+    std::reverse(lapTimes.begin(), lapTimes.end());   //#reverse
+
+    auto endOfUnique {std::unique(lapTimes.begin(), lapTimes.end())};   //#unique
+    lapTimes.erase(endOfUnique, lapTimes.end());   //#uniqueerase
+    show("duplicates gone", lapTimes);
+
+    auto isSlow = [](int lapTime)
+    {
+        return lapTime > 90000;
+    };
+    auto endOfKept {std::remove_if(lapTimes.begin(), lapTimes.end(), isSlow)};   //#remove
+    std::cout << "after remove_if the size is still " << lapTimes.size() << "\n";   //#stillsize
+    lapTimes.erase(endOfKept, lapTimes.end());   //#erase
+    show("slow laps erased", lapTimes);
+
+    auto toWholeSeconds = [](int milliseconds)
+    {
+        return milliseconds / 1000;
+    };
+    std::vector<int> wholeSeconds {};   //#emptyout
+    std::transform(lapTimes.begin(), lapTimes.end(), std::back_inserter(wholeSeconds), toWholeSeconds);   //#transform
+    show("whole seconds", wholeSeconds);
+
+    std::vector<int> lapNumbers (5);   //#sized
+    std::iota(lapNumbers.begin(), lapNumbers.end(), 1);   //#iota
+    show("lap numbers", lapNumbers);
+
+    std::vector<int> copyOfNumbers {};
+    std::copy(lapNumbers.begin(), lapNumbers.end(), std::back_inserter(copyOfNumbers));   //#copy
+    std::fill(lapNumbers.begin(), lapNumbers.end(), 0);   //#fill
+    show("filled with zero", lapNumbers);
+    show("the copy", copyOfNumbers);
+
+    std::vector<int> session {84012, 91250, 82977, 95100};
+    std::ranges::sort(session);   //#ranges
+    auto quickLapsInSeconds {session | std::views::filter([](int lapTime)   //#views
+    {
+        return lapTime < 90000;   //#views
+    }) | std::views::transform(toWholeSeconds)};   //#views
+    std::cout << "quick laps, in seconds:";
+    for (int seconds : quickLapsInSeconds)   //#lazy
+    {
+        std::cout << " " << seconds;
+    }
+    std::cout << "\n";
+
+    std::erase_if(session, isSlow);   //#eraseif
+    show("after erase_if", session);
+    return 0;
+}
+@end
+@note sort :: std::sort(first, last);
+**Increasing order.** The elements are compared with `<` and swapped about in place.
+@note rule+sortwith :: std::sort(first, last, comesBefore);
+**Your own order.** The lambda returns true when `left` must come before `right`. With `>` the largest lap time comes first.
+@note reverse :: std::reverse(first, last);
+**Turned round in place.** Fastest first again.
+@note unique+uniqueerase :: auto newEnd {std::unique(first, last)};\nrow.erase(newEnd, row.end());
+**Neighbouring duplicates squeezed out.** The two 83456 values are next to each other, because the row is sorted. `unique` keeps one and returns where the kept elements end. `erase` then cuts off the rest.
+@note remove+stillsize+erase :: auto newEnd {std::remove_if(first, last, rule)};\nrow.erase(newEnd, row.end());
+**The erase-remove idiom, in two visible steps.** After `remove_if` the vector still reports four elements: the three kept ones at the front, and a leftover at the back. The algorithm could move elements and could not shorten the vector. `erase` shortens it.
+@note emptyout+transform :: std::transform(first, last, output, function);
+**Each element, changed, written somewhere else.** The destination vector starts empty. `std::back_inserter` gives an output position that calls `push_back` for every value written, so the vector grows to fit.
+@note sized+iota :: std::iota(first, last, start);
+**1, 2, 3, 4, 5.** The vector was created with five elements, so there is room to write into.
+@note copy+fill
+**Copy out, then overwrite.** `copy` appends the five numbers to another vector. `fill` sets the originals to zero.
+@note ranges :: std::ranges::sort(container);
+**The same sort, handed the container.** No pair of positions to get wrong.
+@note views+lazy :: range | std::views::filter(rule) | std::views::transform(function)
+**A pipeline that does nothing until it is walked.** This statement builds a small object describing two steps. Here the lambda is written directly where it is used, inside the call. The loop below it then pulls each lap through: kept if under ninety seconds, then turned into whole seconds. No second vector is ever built.
+@note eraseif :: std::erase_if(container, rule);
+**Both steps of the idiom in one call.** The vector really is shorter afterwards.
+
+@watch
+- `std::remove` and `std::remove_if` do not remove. They return the new end, and the container's `erase` must follow. Forgetting it leaves the leftovers in place.
+- A comparison for `std::sort` must return false for equal elements. `<=` and `>=` are wrong and can crash.
+- Writing through `row.begin()` into an empty vector is undefined behaviour. Give the vector a size first, or use `std::back_inserter`.
+- A view holds a reference to the range it looks at. It must not outlive that range, and changing the range underneath a view you are still using is unsafe.
+@card tesla
+Sorting a fixed array of readings to take the middle one, so that a single wild value is ignored. In place, with no allocation.
+@card plane
+A named, library-tested algorithm is easier to review than a loop. The reviewer checks the rule in the lambda and trusts `std::sort` to sort.
+@card engine
+Every frame an engine sorts what it is about to draw, by distance or by material, and throws out what is off screen. Unreal offers the same operations on `TArray`, such as `Sort` and `RemoveAll`.
+@card you
+Sorting lap times, dropping cancelled orders from a queue, turning milliseconds into seconds for display. A pipeline of views for a report that should not copy the data.
+@card giants
+Because the algorithms are templates, the lambda is compiled straight into the loop. `std::sort` with a lambda is typically as fast as a hand-written sort, and often faster than C's `qsort`, which calls its comparison through a pointer.

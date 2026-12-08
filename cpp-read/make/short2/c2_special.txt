@@ -1,0 +1,335 @@
+=== special | The special member functions
+@keys special member function copy constructor copy assignment move constructor move assignment destructor rule of three five zero default delete operator= rvalue lvalue std::move double ampersand noexcept shallow deep self-assignment
+@src run core misra
+@lede
+A class has six functions that the compiler calls for you, without their names ever appearing in your code. They decide what happens when an object is born, copied, emptied into another, and destroyed. This part takes them one at a time, with one class, until every line that creates or assigns an object tells you which of them runs.
+
+## The six
+
+@table Function || When it runs
+Default constructor || An object is created from nothing: `LapTimes row {};`
+Destructor || An object dies: at its closing brace, or at `delete`
+Copy constructor || A new object is created from an existing one of the same type
+Copy assignment operator || An existing object is given the value of another existing one
+Move constructor || A new object is created from one that is about to disappear
+Move assignment operator || An existing object takes the contents of one that is about to disappear
+@end
+
+They are called *special* because the compiler will write each of them for you if you do not. The versions it writes do the obvious thing member by member: copy each member, move each member, destroy each member. For a class made of numbers, strings and vectors, the obvious thing is right, and you write none of them. For a class that holds a plain pointer to memory it owns, the obvious thing is wrong, and that case is how these functions are learned.
+
+## Telling them apart on the page
+
+Before asking what a declaration does, settle what kind of thing it is. Two rules do it.
+
+A **constructor** has the class's name and no return type.
+
+An **operator function** has a return type, then the word `operator`, then a symbol. In this guide its return type sits on a line of its own, so the eye meets it first.
+
+@table Declaration, inside class LapTimes || Kind
+`LapTimes(const LapTimes& other);` || Constructor. It takes another LapTimes by const reference: the copy constructor
+`LapTimes(LapTimes&& other);` || Constructor. It takes another LapTimes by `&&`: the move constructor
+`LapTimes& operator=(const LapTimes& other);` || Operator function. It has a return type. The copy assignment operator
+`LapTimes& operator=(LapTimes&& other);` || Operator function. The move assignment operator
+`~LapTimes();` || The destructor
+@end
+
+One question hangs over the copy constructor: how can a constructor take an object of its own class, when constructors are what make objects? The answer is that the first `LapTimes` always comes from an ordinary constructor, here the one that takes a count. The copy and move constructors only ever make further objects from one that already exists.
+
+## Which one runs
+
+The rule from part [[reading]] does all the work. A type in front means a new object, so a constructor runs. No type in front means both objects exist, so an assignment operator runs. The `=` sign decides nothing.
+
+@table You write || What runs
+`LapTimes qualifying {3};` || The ordinary constructor
+`LapTimes second {qualifying};` || Copy constructor. A type in front, built from an existing object
+`LapTimes third = qualifying;` || Copy constructor. A type in front. The `=` is only spelling
+`race = qualifying;` || Copy assignment operator. No type in front
+`LapTimes fourth {std::move(race)};` || Move constructor
+`race = std::move(qualifying);` || Move assignment operator
+`}` || Destructor, for each object declared in that block
+@end
+
+## Why the compiler's copy is wrong for a class that owns memory
+
+`LapTimes` holds two members: a pointer to a row of ints on the heap, and a count. The compiler's copy would copy the two members. Copying a pointer copies an address. The result is two objects holding the same address: one row, two owners. When the first is destroyed it deletes the row. When the second is destroyed it deletes the same row again, which is undefined behaviour. Until then, a change made through one shows up in the other.
+
+A correct copy makes a second row and copies the values across. The first kind of copy is called *shallow*. The second is called *deep*.
+
+## Copying
+
+The **copy constructor** builds a new object, so there is nothing to clean up. It allocates a row of its own and copies each value.
+
+The **copy assignment operator** has more to do, because the object on the left already owns a row. It must make a new row with the right values, release the old row, and adopt the new one. It must also survive `row = row;`, where the left and the right are the same object. And it returns `*this`, the object it was called on, by reference. That return value is what lets `first = second = third;` work: the right-hand assignment runs first and hands back `second`.
+
+## Moving
+
+Copying a row of ten thousand lap times takes ten thousand copies. Often the original is about to be destroyed anyway, and the work is wasted. Moving is the alternative: the new object takes over the old one's row by copying the address, and the old object is told it no longer owns anything.
+
+To move safely, the compiler must know the source will not be used again. That is what the two kinds of value are for.
+
+An **lvalue** is an object with a name and a lasting place. A glass on the shelf. It will still be there on the next line. An **rvalue** is a temporary: the unnamed result of a call or an expression. A glass in the hand. It is gone at the end of the statement.
+
+`LapTimes&&` is a reference that attaches only to rvalues. When a function has both a `const LapTimes&` version and a `LapTimes&&` version, the compiler picks the second for an rvalue and the first for everything else. So a parameter of type `LapTimes&&` carries a guarantee: nobody else will look at this object again, and you may take what it owns.
+
+`std::move(race)` moves nothing. It is a cast. It produces `race` treated as an rvalue, which is you saying: I am finished with this object, and you may take what it owns. The function that then receives it does the taking.
+
+After a move, the source must still be safe to destroy and safe to assign to. For `LapTimes` that means its pointer is set to `nullptr`, because deleting a null pointer does nothing.
+
+`noexcept` goes on both move functions. `std::vector` moves its elements when it grows only if their move constructor promises not to throw. Otherwise it copies them.
+
+@prog special
+#include <iostream>   // std::cout: prints text to the terminal
+#include <utility>    // std::move: marks an object as one that may be emptied
+
+class LapTimes
+{
+public:
+    explicit LapTimes(int count)   //#ctor
+        : times_ {new int [count] {}}   //#ctor
+        , count_ {count}
+    {
+        std::cout << "  constructor: a new row of " << count_ << "\n";
+    }
+
+    ~LapTimes()   //#dtor
+    {
+        delete [] times_;   //#dtor
+        std::cout << "  destructor: a row of " << count_ << " dies\n";
+    }
+
+    LapTimes(const LapTimes& other)   //#copyctor
+        : times_ {new int [other.count_]}   //#deep
+        , count_ {other.count_}
+    {
+        for (int position {0}; position < count_; ++position)   //#deep
+        {
+            times_[position] = other.times_[position];   //#deep
+        }
+        std::cout << "  copy constructor: a second row, same values\n";
+    }
+
+    LapTimes&   //#copyassign
+    operator=(const LapTimes& other)   //#copyassign
+    {
+        if (this != &other)   //#self
+        {
+            int* freshRow {new int [other.count_]};   //#fresh
+            for (int position {0}; position < other.count_; ++position)
+            {
+                freshRow[position] = other.times_[position];
+            }
+            delete [] times_;   //#release
+            times_ = freshRow;   //#release
+            count_ = other.count_;
+        }
+        std::cout << "  copy assignment: old row released, values copied in\n";
+        return *this;   //#returnthis
+    }
+
+    LapTimes(LapTimes&& other) noexcept   //#movector
+        : times_ {other.times_}   //#steal
+        , count_ {other.count_}
+    {
+        other.times_ = nullptr;   //#empty
+        other.count_ = 0;   //#empty
+        std::cout << "  move constructor: the row changed hands\n";
+    }
+
+    LapTimes&   //#moveassign
+    operator=(LapTimes&& other) noexcept   //#moveassign
+    {
+        if (this != &other)
+        {
+            delete [] times_;   //#movesteps
+            times_ = other.times_;   //#movesteps
+            count_ = other.count_;   //#movesteps
+            other.times_ = nullptr;   //#movesteps
+            other.count_ = 0;   //#movesteps
+        }
+        std::cout << "  move assignment: old row released, the other row taken\n";
+        return *this;
+    }
+
+    int count() const
+    {
+        return count_;
+    }
+
+private:
+    int* times_;   //#members
+    int count_;   //#members
+};
+
+LapTimes practiceSession()   //#factory
+{
+    LapTimes session {2};
+    return session;   //#factory
+}
+
+int main()
+{
+    std::cout << "LapTimes qualifying {3};\n";
+    LapTimes qualifying {3};   //#m1
+
+    std::cout << "LapTimes copyOfQualifying {qualifying};\n";
+    LapTimes copyOfQualifying {qualifying};   //#m2
+
+    std::cout << "LapTimes alsoACopy = qualifying;\n";
+    LapTimes alsoACopy = qualifying;   //#m3
+
+    std::cout << "LapTimes race {5};  then  race = qualifying;\n";
+    LapTimes race {5};
+    race = qualifying;   //#m4
+
+    std::cout << "LapTimes takenOver {std::move(race)};\n";
+    LapTimes takenOver {std::move(race)};   //#m5
+    std::cout << "  race now holds " << race.count() << "\n";   //#m5
+
+    std::cout << "alsoACopy = practiceSession();\n";
+    alsoACopy = practiceSession();   //#m6
+
+    std::cout << "closing brace of main\n";
+    return 0;
+}   //#m7
+@end
+@note members
+**What a LapTimes is in memory.** An address and a count: sixteen bytes. The lap times are elsewhere, on the heap. Every function in the class is about who is responsible for that heap row.
+@note ctor :: explicit ClassName(parameters)
+**Kind: ordinary constructor.** Not one of the six. It is where every first `LapTimes` comes from. `new int [count] {}` makes a row of `count` ints, and the empty braces set each to zero.
+@note dtor :: ~ClassName()
+**Kind: destructor.** It releases the row. If `times_` is null, as it is after a move, `delete []` does nothing.
+@note copyctor :: ClassName(const ClassName& other)
+**Kind: constructor. The copy constructor.** The class's name, no return type, and one parameter: another object of the same class, by const reference. By reference because passing it by value would itself need a copy.
+@note deep
+**The deep copy.** A new row of the same length, then each value copied across. Two objects, two rows.
+@note copyassign :: ClassName&\noperator=(const ClassName& other)
+**Kind: operator function. The copy assignment operator.** It has a return type, `LapTimes&`, so it is not a constructor. Its name is `operator=`. For `race = qualifying;` the object on the left is `this`, and the one on the right is `other`.
+@note self :: if (this != &other)
+**Is the object being assigned to itself?** `this` is the address of the left-hand object. `&other` is the address of the right-hand one. If they are equal there is nothing to do, and doing the work anyway would delete the row before copying from it.
+@note fresh+release
+**New row first, then release the old one.** The copy is completed before anything is deleted. If `new` fails, the object still has its old row.
+@note returnthis :: return *this;
+**Hand back the object itself.** `this` is a pointer, so `*this` is the object. Returned by reference, it lets assignments be chained.
+@note movector :: ClassName(ClassName&& other) noexcept
+**Kind: constructor. The move constructor.** The `&&` means `other` is about to disappear, so its row may be taken.
+@note steal+empty
+**The row changes hands.** The new object copies the address and the count: sixteen bytes, however long the row is. Then `other` is told it owns nothing. Without those two lines both objects would delete the same row.
+@note moveassign+movesteps :: ClassName&\noperator=(ClassName&& other) noexcept
+**Kind: operator function. The move assignment operator.** The left-hand object releases its own row, takes the other's, and empties the other.
+@note m1
+**The ordinary constructor.** The first `LapTimes` in the program.
+@note m2
+**Copy constructor.** A type in front, and the starting value is an existing `LapTimes`.
+@note m3
+**Copy constructor again.** A type in front makes this a creation. `operator=` is not involved, whatever the `=` suggests.
+@note m4
+**Copy assignment.** No type in front. `race` already owned a row of five. It is released, and a copy of `qualifying`'s three takes its place.
+@note m5
+**Move constructor.** `std::move(race)` presents `race` as an rvalue, so the `&&` version is chosen. Afterwards `race` holds a count of 0 and a null pointer.
+@note factory+m6
+**Move assignment from a temporary.** The call returns an unnamed `LapTimes`. An unnamed object is an rvalue, so the move version of `operator=` is chosen with no `std::move` written. The temporary, now empty, is destroyed at the semicolon: the output shows "a row of 0 dies".
+@note m7
+**The closing brace.** The five named objects are destroyed in reverse order of creation: `takenOver`, `race`, `alsoACopy`, `copyOfQualifying`, `qualifying`.
+
+## The rules of three, five and zero
+
+**The rule of three.** A class that needs its own destructor, copy constructor or copy assignment operator almost always needs all three. Each is evidence that the class owns something.
+
+**The rule of five.** Add the two move functions, or copies will be made where moves would have done.
+
+**The rule of zero.** Better than either: give the class members that manage themselves, such as `std::string` and `std::vector`, and write none of the five. The compiler's versions then copy, move and destroy each member correctly. Most classes should be written this way. `LapTimes` above is what `std::vector<int>` already does for you.
+
+Two pieces of syntax go with the rules. `= default` after a special member function's declaration asks the compiler to write its usual version. `= delete` removes the function, so any code that would call it does not compile.
+
+What the compiler writes depends on what you have declared:
+
+@table If you declare || Then
+None of them || All six are written for you
+Any constructor at all || The default constructor is no longer written
+A destructor or either copy function || The two move functions are not written. A move falls back to a copy
+Either move function || The two copy functions are deleted
+@end
+
+The next program shows three of those rows happening. `static_assert(condition)` is checked by the compiler: if the condition is false, the program does not build. `std::is_copy_constructible_v<Type>` is a constant from the library that is true when `Type` can be copied, and its relatives ask the same about moving and assigning. So each `static_assert` line below is a fact the compiler has confirmed.
+
+@prog rules
+#include <iostream>      // std::cout: prints text to the terminal
+#include <string>        // std::string: text that looks after its own memory
+#include <type_traits>   // std::is_copy_constructible_v and its relatives: facts about a type
+#include <utility>       // std::move: marks an object as one that may be emptied
+#include <vector>        // std::vector: a row of values that can grow
+
+struct SessionNotes   //#zero
+{
+    std::string driver;   //#zero
+    std::vector<int> lapTimes;   //#zero
+};
+
+class SensorLink   //#deleted
+{
+public:
+    SensorLink() = default;   //#default
+    SensorLink(const SensorLink& other) = delete;   //#delete
+    SensorLink&   //#delete
+    operator=(const SensorLink& other) = delete;   //#delete
+};
+
+class Counted   //#three
+{
+public:
+    Counted() = default;
+
+    Counted(const Counted& other)   //#usercopy
+        : value_ {other.value_}
+    {
+        std::cout << "  the copy constructor ran\n";
+    }
+
+    ~Counted()   //#userdtor
+    {
+    }
+
+private:
+    int value_ {0};
+};
+
+static_assert(std::is_copy_constructible_v<SessionNotes>);   //#azero
+static_assert(std::is_move_constructible_v<SessionNotes>);   //#azero
+static_assert(!std::is_copy_constructible_v<SensorLink>);   //#adeleted
+static_assert(!std::is_copy_assignable_v<SensorLink>);   //#adeleted
+static_assert(!std::is_move_constructible_v<SensorLink>);   //#adeleted
+
+int main()
+{
+    SessionNotes friday {"Londaro", {84012, 83456}};
+    SessionNotes copyOfFriday {friday};   //#usezero
+    SessionNotes movedFriday {std::move(friday)};   //#usezero
+    std::cout << copyOfFriday.lapTimes.size() << " laps in the copy, ";
+    std::cout << movedFriday.lapTimes.size() << " laps in the moved one\n";
+
+    Counted first {};
+    std::cout << "Counted second {std::move(first)};\n";
+    Counted second {std::move(first)};   //#fallback
+    return 0;
+}
+@end
+@note zero+azero+usezero
+**The rule of zero.** No special member function is written, and the type can be copied and moved. The compiler's copy constructor copies the string and the vector, and each of those makes a deep copy of its own memory.
+@note default :: ClassName() = default;
+**The usual one, please.** Declaring the deleted copy constructor on the next line counts as declaring a constructor, so the default constructor would vanish. This line asks for it back.
+@note deleted+delete+adeleted :: ClassName(const ClassName& other) = delete;
+**A type that cannot be copied.** Both copy functions are removed. Because a copy function was declared, no move functions are written either, so the type cannot be moved. The three assertions confirm it. This is the pattern for anything of which there must be exactly one: a connection, a lock, a device.
+@note three+usercopy+userdtor
+**A class with its own destructor and copy constructor.** By the table, it has no move constructor.
+@note fallback
+**A move that turns into a copy.** `std::move(first)` asks for a move. `Counted` has no move constructor, and a `const Counted&` parameter accepts an rvalue, so the copy constructor runs. The program prints it.
+
+@watch
+- `LapTimes second = first;` runs the copy constructor, not `operator=`. A type in front means creation.
+- `std::move` does not move. It permits a move. If the type has no move function, a copy is made and nothing warns you.
+- An object you have moved from is still alive. Its destructor will run. Give it a new value or leave it alone. Do not read it.
+- A class with a plain pointer member and none of the five written is a double delete waiting for its first copy.
+@cards special
+@card you
+Any class of yours that holds a plain pointer it must free. For everything else, use members that manage themselves and write nothing.
+

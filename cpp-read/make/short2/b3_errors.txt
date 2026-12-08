@@ -1,0 +1,130 @@
+=== errors | Errors
+@keys error exception throw try catch noexcept optional nullopt runtime_error what unwinding assert return value failure
+@src run jsf epic google llvm
+@lede
+A function that cannot do its job has to say so. C++ offers three ways: return something that says it, throw an exception, or stop the program. Each fits a different kind of failure, and the largest codebases disagree about the second.
+
+**Returning the failure.** The simplest way is in the return value. A `bool` says whether it worked. `std::optional<int>` says more: it holds either an `int` or nothing. `has_value()` asks which. `value()` takes the int out. `std::nullopt` is the value that means nothing. The caller has the answer in hand and must look at it.
+
+**Throwing an exception.** `throw` followed by an object abandons the function at that point. Control does not return to the caller's next line. It travels up through the callers until it reaches a `try` block that has a matching `catch`. On the way, every object on the stack in every block being left is destroyed, and its destructor runs. This is *stack unwinding*, and it is why the destructor of part [[memory]] matters: resources held by objects are released even when a function is abandoned halfway.
+
+`try { ... }` marks a block to watch. `catch (const Type& name) { ... }` after it handles any exception of that type thrown inside the block, directly or from anything it calls. `std::runtime_error` is the library's general exception type. It carries a message, and `what()` returns it.
+
+If nothing catches an exception, the program ends.
+
+**noexcept.** Written after a function's heading, it promises the function throws nothing. If it throws anyway, the program is ended on the spot.
+
+**Assertions.** For things that can only happen if the program itself is wrong. `assert(condition)` from `<cassert>` stops the program when the condition is false, and is removed entirely from release builds.
+
+@table Kind of failure || Usual tool
+Expected and common: nothing found, an order refused || A return value: `bool`, `std::optional`
+Rare, and cannot be dealt with here: out of memory, a missing file || An exception, in code that uses them
+Impossible unless the code is wrong || An assertion
+@end
+
+@prog errors
+#include <iostream>    // std::cout: prints text to the terminal
+#include <optional>    // std::optional: holds a value or nothing
+#include <stdexcept>   // std::runtime_error: an exception that carries a message
+#include <string>      // std::string: text that looks after its own memory
+#include <vector>      // std::vector: a row of values that can grow
+
+class ScopeNote
+{
+public:
+    explicit ScopeNote(std::string place)
+        : place_ {place}
+    {
+        std::cout << "entered " << place_ << "\n";
+    }
+
+    ~ScopeNote()   //#dtor
+    {
+        std::cout << "left " << place_ << "\n";
+    }
+
+private:
+    std::string place_;
+};
+
+int priceInPence(int pounds, int pence)
+{
+    if (pence < 0 || pence > 99)
+    {
+        throw std::runtime_error {"pence must be between 0 and 99"};   //#throw
+    }
+    return pounds * 100 + pence;
+}
+
+std::optional<int> bestBid(const std::vector<int>& bidsInPence)   //#optional
+{
+    if (bidsInPence.empty())
+    {
+        return std::nullopt;   //#nothing
+    }
+    int highest {bidsInPence[0]};
+    for (int bid : bidsInPence)
+    {
+        if (bid > highest)
+        {
+            highest = bid;
+        }
+    }
+    return highest;   //#something
+}
+
+int penceOnly(int priceInPence) noexcept   //#noexcept
+{
+    return priceInPence % 100;
+}
+
+int main()
+{
+    try   //#try
+    {
+        ScopeNote note {"order entry"};
+        int goodPrice {priceInPence(150, 25)};
+        std::cout << goodPrice << " pence, of which " << penceOnly(goodPrice) << "\n";
+        int badPrice {priceInPence(150, 250)};   //#leaves
+        std::cout << "this line never runs: " << badPrice << "\n";   //#skipped
+    }
+    catch (const std::runtime_error& problem)   //#catch
+    {
+        std::cout << "refused: " << problem.what() << "\n";   //#what
+    }
+
+    std::vector<int> noBids {};
+    std::optional<int> best {bestBid(noBids)};
+    if (!best.has_value())   //#hasvalue
+    {
+        std::cout << "no bids yet\n";
+    }
+    best = bestBid({15025, 14990});
+    std::cout << "best bid " << best.value() << "\n";   //#value
+    return 0;
+}
+@end
+@note throw :: throw ExceptionType {"message"};
+**The function is abandoned here.** An object of type `std::runtime_error` is created and thrown. The `return` below it does not run.
+@note try :: try\n{\n    ...\n}
+**A watched block.** Anything thrown inside these braces, or by any function called from inside them, can be caught below.
+@note leaves+skipped
+**The exception arrives on this line.** `priceInPence` throws, so `badPrice` never receives a value and the next line is skipped.
+@note dtor
+**Unwinding.** On the way out of the `try` block, `note` is destroyed. "left order entry" is printed before "refused". The destructor ran although the block was never finished.
+@note catch+what :: catch (const ExceptionType& name)\n{\n    ...\n}
+**The handler.** It receives the thrown object by const reference. `what()` returns the message it was created with. After the handler, the program carries on with the line after it.
+@note optional+nothing+something :: std::optional<Type>
+**Maybe an int.** With no bids there is no best bid, and the function says so with `std::nullopt` instead of inventing a number. With bids, returning the `int` fills the optional.
+@note noexcept :: ReturnType name(parameters) noexcept
+**A promise to throw nothing.** A remainder cannot fail.
+@note hasvalue+value :: object.has_value()\nobject.value()
+**The caller must look before using.** `!` is *not*. `value()` on an empty optional throws an exception of its own.
+
+@watch
+- Catch by `const` reference. Catching by value copies the exception and can slice it, as in part [[inheritance]].
+- A raw `new` before a `throw` leaks, because no destructor owns the memory. Objects that own their resources do not have this problem.
+- Destructors must not throw. An exception that leaves a destructor during unwinding ends the program.
+@cards errors
+@card you
+In the exchange: `std::optional` or a returned status for a refused order, an assertion for a thing that must never happen, an exception only at the outer edge.

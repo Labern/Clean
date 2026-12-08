@@ -1,0 +1,9 @@
+run	The programs in this guide. Each was compiled with clang++ 18 and g++ 13 as C++20 with warnings on, and run, on 8 December 2026. What the language does is shown by what they printed.	https://github.com/Labern/Clean/tree/master/cpp-read/code/short
+jsf	Joint Strike Fighter Air Vehicle C++ Coding Standards, Lockheed Martin, December 2005. AV Rules 8, 175, 185, 206 and 208.	https://stroustrup.com/JSF-AV-rules.pdf
+misra	MISRA C++:2023: C++17, 179 guidelines, merging the AUTOSAR C++14 guidelines. Rule 21.6.1, dynamic memory.	https://www.mathworks.com/help/bugfinder/ref/misrac2023rule21.6.1.html
+tesla	Tesla driving software version 12 release notes, as reported by Electrek, 22 January 2024.	https://electrek.co/2024/01/22/tesla-releases-fsd-v12-last-hope-self-driving/
+epic	Epic C++ Coding Standard for Unreal Engine. Read on 8 December 2026.	https://dev.epicgames.com/documentation/unreal-engine/epic-cplusplus-coding-standard-for-unreal-engine
+google	Google C++ Style Guide.	https://google.github.io/styleguide/cppguide.html
+chromium	Chromium smart pointer guidelines and C++ style guide.	https://www.chromium.org/developers/smart-pointer-guidelines/
+llvm	LLVM Coding Standards.	https://llvm.readthedocs.io/en/latest/CodingStandards/
+core	C++ Core Guidelines, edited by Bjarne Stroustrup and Herb Sutter.	https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines
