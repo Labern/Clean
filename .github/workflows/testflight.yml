@@ -16,13 +16,6 @@ name: TestFlight (every iOS app)
 # One-time in App Store Connect: an app record for each bundle id below (Apps > +).
 
 on:
-  push:
-    branches: [master]
-    paths:
-      - 'paradokkusu/ios/**'
-      - 'icons/ios/**'
-      - 'gt7/**'
-      - '.github/workflows/testflight.yml'
   schedule:
     - cron: '0 5 1,15 * *'
   workflow_dispatch:
