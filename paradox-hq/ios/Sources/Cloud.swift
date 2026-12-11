@@ -325,6 +325,15 @@ nonisolated struct CloudAPI: Sendable {
     func function(_ name: String, query: [URLQueryItem] = []) async throws -> Data {
         try await send(try await ask("functions/v1/\(name)", query: query))
     }
+
+    /// Asks a server function to read afresh (POST, empty body), as the site and the Mac do.
+    func call(_ name: String) async throws -> Data {
+        var request = try await ask("functions/v1/\(name)")
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = Data("{}".utf8)
+        return try await send(request)
+    }
 }
 
 // MARK: - Hearing about changes

@@ -230,11 +230,16 @@ struct RootView: View {
         // A sidebar on iPad (the tab bar turns into it), the tab bar on iPhone.
         .tabViewStyle(.sidebarAdaptable)
         .scrollDismissesKeyboard(.interactively)
+        .onAppear {
+            // The phone has no section for these: the command centre is in Company, Projects in To-do.
+            if !wide, screen == .centre { screen = .company }
+            if !wide, screen == .board { screen = .projects }
+        }
         .onChange(of: wide) { _, wide in
             // Narrowed to a phone's width on a section the phone doesn't have: its nearest.
             guard !wide else { return }
             if screen == .board { screen = .projects }
-            if screen == .centre { screen = .today }
+            if screen == .centre { screen = .company }
         }
         .task {
             // Asked once the window is on screen; asked earlier, the turn is ignored.

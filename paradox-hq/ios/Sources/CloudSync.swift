@@ -186,6 +186,17 @@ nonisolated struct CloudState: Codable, Sendable {
 
     var available: Bool { config != nil && !Launch.unlocked }
 
+    /// The company's project record exactly as the site and the Mac see it: asked afresh of the
+    /// `ledger` function, or, when that can't answer, the last reading in `readings` (source `ledger`).
+    /// Nil when this build has no cloud or no one is signed in.
+    func record(fresh: Bool) async throws -> Data? {
+        guard available, signedIn, let api else { return nil }
+        if fresh, let data = try? await api.call("ledger") { return data }
+        let rows = try await api.rows("readings")
+        guard let row = rows.first(where: { $0["source"]?.string == "ledger" }), let data = row["data"], !data.isNull else { return nil }
+        return try JSONEncoder().encode(data)
+    }
+
     /// The address and password last signed in with on this phone, for the sign-in page.
     var remembered: (email: String, password: String)? { account?.remembered }
 

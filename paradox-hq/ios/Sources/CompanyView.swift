@@ -22,6 +22,10 @@ struct CompanyView: View {
     @AppStorage("appearance") private var appearance: Appearance = .dark
     @AppStorage("typeface") private var typeface: Typeface = .system
     @AppStorage(Layout.company.key) private var layout = ""
+    @Environment(RecordStore.self) private var record
+    @Environment(\.horizontalSizeClass) private var size
+    /// The command centre, pushed (on iPad it is a section of its own).
+    @State private var centre = false
 
     static let names = ["links": "Links", "deadlines": "Deadlines", "connections": "Connected to", "notifications": "Notifications",
                         "settings": "Settings", "lock": "Lock", "backup": "Backup"]
@@ -60,6 +64,33 @@ struct CompanyView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     Heading(title: "Company")
+                    if size != .regular {
+                        // Every project the company has, the same record as the iPad, the Mac and the site.
+                        Button { centre = true } label: {
+                            Card {
+                                HStack(spacing: 12) {
+                                    Image(systemName: "square.grid.2x2.fill")
+                                        .font(Face.at(17, .semibold))
+                                        .foregroundStyle(Ink.violet)
+                                        .frame(width: 40, height: 40)
+                                        .background(Ink.surface2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("Command centre")
+                                            .font(Face.style(.headline))
+                                            .foregroundStyle(Ink.head)
+                                        Text(record.projects.isEmpty ? "Every project" : "\(record.projects.count) projects")
+                                            .font(Face.style(.caption))
+                                            .foregroundStyle(Ink.muted)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                        .font(Face.style(.footnote, .bold))
+                                        .foregroundStyle(Ink.muted)
+                                }
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
                     // The sections, in the order chosen: hold one and drop it on another to move it.
                     ForEach(Layout.order(layout, Layout.company.cards), id: \.self) { card in
                         Arranged(card: card, name: Self.names[card] ?? card, tab: Layout.company) {
@@ -86,6 +117,11 @@ struct CompanyView: View {
             .statusBarFade()
             .background(Ink.ground)
             .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(isPresented: $centre) { CommandCentre() }
+            .onAppear {
+                // The cloud build opens the phone's command centre to photograph it.
+                if Launch.screen == "centre", size != .regular { centre = true }
+            }
             .sheet(item: $draft) { DeadlineEditor(draft: $0) }
             .fileImporter(isPresented: Binding(get: { picking != nil }, set: { if !$0 { picking = nil } }),
                           allowedContentTypes: picking == .folder ? [.folder] : [.json]) { result in

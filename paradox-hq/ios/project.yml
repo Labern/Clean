@@ -19,7 +19,7 @@ settings:
     SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
     CODE_SIGN_STYLE: Automatic
     PRODUCT_BUNDLE_IDENTIFIER: com.labern.paradox.hq
-    MARKETING_VERSION: "0.1"
+    MARKETING_VERSION: "0.2"
     CURRENT_PROJECT_VERSION: "1"
     # iPhone and iPad. The iPad gets its own layout (RootView, Wide.swift), not a stretched phone.
     TARGETED_DEVICE_FAMILY: "1,2"

@@ -4,10 +4,13 @@ import SwiftUI
 
 /// The company's record of every project: `dash/ledger/projects.json` in Labern/paradoxica-hub,
 /// the same file the dashboard's Projects tab reads. Read only here; it is edited by Claude in that repo.
+/// Read through the server's `ledger` function it also carries when it was read and any problem.
 nonisolated struct RecordFile: Codable, Equatable, Sendable {
     var version: Int?
     var updated: String?
     var projects: [RecordProject]
+    var fetched: String? = nil
+    var problem: String? = nil
 }
 
 nonisolated struct RecordProject: Codable, Identifiable, Hashable, Sendable {
@@ -41,10 +44,39 @@ nonisolated struct RecordProject: Codable, Identifiable, Hashable, Sendable {
     var touched: String?
     var tags: [String]?
     var history: [Event]?
+    /// What GitHub and Claude say is happening on it, worked out on the server (pushes, Claude
+    /// messages, the latest changes with their conversations). Absent until the server adds it.
+    var live: Live? = nil
+    /// Found by the server in recent pushes, not yet written into the record.
+    var auto: Bool? = nil
+
+    nonisolated struct Live: Codable, Hashable, Sendable {
+        var lastPush: String?
+        var pushes7: Int?
+        var pushes30: Int?
+        var claude7: Int?
+        var recent: [Change]?
+        var active: Bool?
+    }
+    nonisolated struct Change: Codable, Hashable, Sendable {
+        var date: String?
+        var line: String?
+        var link: String?
+        var session: String?
+        /// Where the conversation that made it opens, when there is one.
+        var claude: URL? {
+            if let session, session.hasPrefix("https://") { return URL(string: session) }
+            if let session, !session.isEmpty { return URL(string: "https://claude.ai/code/\(session)") }
+            return nil
+        }
+    }
+
+    /// The last day anything happened to it: the record's own date, or a later push.
+    var lastDay: String? { [touched, live?.lastPush].compactMap { $0 }.max() }
 
     /// Days since it was last touched, nil when the record has no date.
     func idle(now: Date = .now) -> Int? {
-        guard let day = touched.flatMap(Records.day) else { return nil }
+        guard let day = lastDay.flatMap(Records.day) else { return nil }
         return Calendar.current.dateComponents([.day], from: day, to: now).day
     }
 }
@@ -88,7 +120,7 @@ nonisolated enum Records {
     static func group(_ projects: [RecordProject], _ status: RecordStatus) -> [RecordProject] {
         projects
             .filter { ($0.status ?? "paused") == status.rawValue }
-            .sorted { ($0.touched ?? "") > ($1.touched ?? "") }
+            .sorted { ($0.lastDay ?? "") > ($1.lastDay ?? "") }
     }
 
     /// Building or an idea, and not touched for two weeks: the reminders.
@@ -115,18 +147,21 @@ nonisolated enum Records {
 
 // MARK: - Reading it
 
-/// Reads the record from GitHub with the token given in Company › Connected to › GitHub
-/// (the repo is private), and keeps the last answer on the device.
+/// Reads the record the way every PARADOX client does: through the dashboard (the `ledger` server
+/// function, then the last reading saved for every device), so the iPhone, the iPad, the Mac and the site
+/// show the same thing. Without a sign-in it reads the file from GitHub with the token given in
+/// Company › Connected to › GitHub. The last good answer is kept on the device.
 @MainActor @Observable final class RecordStore {
     static let repo = "Labern/paradoxica-hub"
     static let path = "dash/ledger/projects.json"
-    /// main first; the command-centre branch until its pull request is merged.
-    static let branches = ["main", "claude/command-centre"]
+    static let branch = "main"
 
     private(set) var file: RecordFile? = nil
     private(set) var loading = false
     private(set) var problem = ""
     private(set) var fetched: Date? = nil
+    /// Where the record on show came from: "Dashboard" or "GitHub".
+    private(set) var via = ""
     @ObservationIgnored private let saved: URL
 
     var projects: [RecordProject] { file?.projects ?? [] }
@@ -138,47 +173,66 @@ nonisolated enum Records {
         if Launch.unlocked {
             // The cloud build's screenshots: example projects, never shown on a real device.
             file = RecordFile.sample
+            via = "Example"
         } else if let data = try? Data(contentsOf: saved),
                   let kept = try? JSONDecoder().decode(RecordFile.self, from: data) {
             file = kept
         }
     }
 
-    func refresh() async {
+    /// `fresh` asks the server to read GitHub again (pull to refresh); otherwise its last reading will do.
+    func refresh(cloud: CloudSync, fresh: Bool = false) async {
         guard !Launch.unlocked, !loading else { return }
-        guard let token = Keychain.get(WorkStore.tokenName) else {
-            problem = "Add a GitHub token in Company › Connected to › GitHub to read the record."
-            return
-        }
         loading = true
         defer { loading = false }
-        var last = ""
-        for branch in Self.branches {
-            var parts = URLComponents(string: "https://api.github.com/repos/\(Self.repo)/contents/\(Self.path)")!
-            parts.queryItems = [URLQueryItem(name: "ref", value: branch)]
-            var request = URLRequest(url: parts.url!)
-            request.setValue("application/vnd.github.raw+json", forHTTPHeaderField: "Accept")
-            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-            request.cachePolicy = .reloadIgnoringLocalCacheData
-            do {
-                let (data, response) = try await URLSession.shared.data(for: request)
-                let code = (response as? HTTPURLResponse)?.statusCode ?? 0
-                guard code == 200 else {
-                    last = code == 404 ? "The record isn't on GitHub yet." : "GitHub answered \(code)."
-                    continue
-                }
+        var why = ""
+        do {
+            if let data = try await cloud.record(fresh: fresh) {
                 let read = try JSONDecoder().decode(RecordFile.self, from: data)
-                file = read
-                fetched = .now
-                problem = ""
-                try? data.write(to: saved, options: .atomic)
-                return
-            } catch {
-                last = "Couldn't read the record."
+                if !read.projects.isEmpty {
+                    keep(read, data: data, via: "Dashboard")
+                    problem = read.problem ?? ""
+                    return
+                }
+                why = read.problem ?? ""
             }
+        } catch {
+            why = "Couldn't reach the dashboard."
         }
-        // A failed read keeps what was there.
-        problem = last
+        await fromGitHub(otherwise: why)
+    }
+
+    private func fromGitHub(otherwise why: String) async {
+        guard let token = Keychain.get(WorkStore.tokenName) else {
+            problem = why.isEmpty ? "Sign in to the dashboard, or add a GitHub token in Company › Connected to › GitHub." : why
+            return
+        }
+        var parts = URLComponents(string: "https://api.github.com/repos/\(Self.repo)/contents/\(Self.path)")!
+        parts.queryItems = [URLQueryItem(name: "ref", value: Self.branch)]
+        var request = URLRequest(url: parts.url!)
+        request.setValue("application/vnd.github.raw+json", forHTTPHeaderField: "Accept")
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+            guard code == 200 else {
+                problem = code == 404 ? "GitHub could not find the projects file." : "GitHub answered \(code)."
+                return
+            }
+            keep(try JSONDecoder().decode(RecordFile.self, from: data), data: data, via: "GitHub")
+            problem = ""
+        } catch {
+            // A failed read keeps what was there.
+            problem = "Couldn't read the record."
+        }
+    }
+
+    private func keep(_ read: RecordFile, data: Data, via: String) {
+        file = read
+        fetched = .now
+        self.via = via
+        try? data.write(to: saved, options: .atomic)
     }
 }
 
@@ -190,7 +244,11 @@ extension RecordFile {
                       next: "Ship to TestFlight", payment: .init(model: "none", state: "Not sold"),
                       repos: ["Example/hq"], links: [.init(label: "Site", url: "https://example.com")],
                       parent: "first", started: "2026-07-01", touched: "2026-12-11", tags: ["ios"],
-                      history: [.init(date: "2026-07-01", event: "Started"), .init(date: "2026-12-11", event: "iPad version")]),
+                      history: [.init(date: "2026-07-01", event: "Started"), .init(date: "2026-12-11", event: "iPad version")],
+                      live: .init(lastPush: "2026-12-11", pushes7: 9, pushes30: 31, claude7: 140,
+                                  recent: [.init(date: "2026-12-11", line: "Added: the iPad version", link: nil, session: "session_example"),
+                                           .init(date: "2026-12-10", line: "Fixed: sign-in kept", link: nil, session: nil)],
+                                  active: true)),
         RecordProject(id: "first", name: "Example first app", kind: "app", status: "live", stage: "Released",
                       progress: 100, summary: "Where it all began.", next: "Windows version",
                       payment: .init(model: "paid", state: "Test mode", price: "£5"), started: "2026-06-18",
@@ -203,44 +261,88 @@ extension RecordFile {
     ])
 }
 
-// MARK: - The command centre (iPad)
+// MARK: - The command centre
 
-/// Every project the company has, from the record: grouped by where it stands, with the ones
-/// gone quiet first. A list on the left, the chosen project on the right.
+/// A project in the record, opened from a list.
+struct RecordRoute: Hashable {
+    let id: String
+}
+
+/// Every project the company has, from the record: grouped by where it stands, with the ones gone quiet
+/// first. On iPad a list with the chosen project beside it (a section of its own); on iPhone a list that
+/// opens each project as a page (from Company).
 struct CommandCentre: View {
     @Environment(RecordStore.self) private var record
-    @State private var selected: RecordProject.ID? = nil
+    @Environment(CloudSync.self) private var cloud
+    @Environment(\.horizontalSizeClass) private var size
+    @State private var selected: RecordRoute? = nil
     @State private var search = ""
-    @State private var visibility: NavigationSplitViewVisibility = .all
+
+    private var wide: Bool { size == .regular }
 
     var body: some View {
-        NavigationSplitView(columnVisibility: $visibility) {
-            list
-                .navigationSplitViewColumnWidth(min: 320, ideal: 380, max: 460)
-        } detail: {
-            NavigationStack {
-                if let id = selected, let project = record.projects.first(where: { $0.id == id }) {
-                    CommandDetail(project: project, all: record.projects) { selected = $0 }
-                        .id(project.id)
-                } else {
-                    CommandOverview(projects: record.projects)
+        Group {
+            if wide {
+                NavigationSplitView {
+                    list
+                        .navigationSplitViewColumnWidth(min: Wide.listMin, ideal: Wide.listIdeal, max: Wide.listMax)
+                        .toolbar(.hidden, for: .navigationBar)
+                } detail: {
+                    NavigationStack {
+                        if let id = selected?.id, let project = record.projects.first(where: { $0.id == id }) {
+                            CommandDetail(project: project, all: record.projects) { selected = RecordRoute(id: $0) }
+                                .id(project.id)
+                        } else {
+                            CommandOverview(projects: record.projects)
+                        }
+                    }
                 }
+                .navigationSplitViewStyle(.balanced)
+            } else {
+                // Pushed from Company: each project opens as a page of its own.
+                list
+                    .navigationTitle("Command centre")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .navigationDestination(for: RecordRoute.self) { route in
+                        if let project = record.projects.first(where: { $0.id == route.id }) {
+                            CommandDetail(project: project, all: record.projects, open: nil)
+                        }
+                    }
             }
         }
-        .navigationSplitViewStyle(.balanced)
-        .task { await record.refresh() }
+        .task { await record.refresh(cloud: cloud) }
         .onAppear {
-            if Launch.screen == "centre-project", selected == nil { selected = record.projects.first?.id }
+            if Launch.screen == "centre-project", selected == nil {
+                selected = record.projects.first.map { RecordRoute(id: $0.id) }
+            }
         }
     }
 
+    /// On iPad the list carries the choice shown beside it; on iPhone a tap pushes the page.
     private var list: some View {
+        Group {
+            if wide {
+                List(selection: $selected) { rows }
+            } else {
+                List { rows }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .contentMargins(.top, 0, for: .scrollContent)
+        .scrollContentBackground(.hidden)
+        .background(Ink.ground)
+        .refreshStars { await record.refresh(cloud: cloud, fresh: true) }
+    }
+
+    @ViewBuilder
+    private var rows: some View {
         let shown = record.projects.filter { Records.matches($0, search) }
         let quiet = search.isEmpty ? Records.quiet(shown) : []
-        return List(selection: $selected) {
             Section {
                 VStack(alignment: .leading, spacing: 14) {
-                    Heading(title: "Command centre", detail: record.projects.isEmpty ? "" : "\(record.projects.count)")
+                    if wide {
+                        Heading(title: "Command centre", detail: record.projects.isEmpty ? "" : "\(record.projects.count)")
+                    }
                     SearchField(text: $search)
                     if !record.problem.isEmpty {
                         Text(record.problem)
@@ -269,25 +371,30 @@ struct CommandCentre: View {
                     }
                 }
             }
-        }
-        .listStyle(.insetGrouped)
-        .contentMargins(.top, 0, for: .scrollContent)
-        .scrollContentBackground(.hidden)
-        .background(Ink.ground)
-        .toolbar(.hidden, for: .navigationBar)
-        .refreshStars { await record.refresh() }
+            if let fetched = record.fetched, !record.via.isEmpty {
+                Text("\(record.via) · read \(fetched.formatted(.relative(presentation: .named)))")
+                    .font(Face.style(.caption))
+                    .foregroundStyle(Ink.idle)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            }
     }
 
     private func row(_ project: RecordProject, quiet: Bool) -> some View {
         let status = RecordStatus(rawValue: project.status ?? "") ?? .paused
-        return NavigationLink(value: project.id) {
+        return NavigationLink(value: RecordRoute(id: project.id)) {
             HStack(spacing: 10) {
                 Circle().fill(status.colour).frame(width: 8, height: 8)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(project.name)
-                        .font(Face.style(.body, .semibold))
-                        .foregroundStyle(Ink.head)
-                        .lineLimit(1)
+                    HStack(spacing: 6) {
+                        Text(project.name)
+                            .font(Face.style(.body, .semibold))
+                            .foregroundStyle(Ink.head)
+                            .lineLimit(1)
+                        if project.auto == true {
+                            Pill(text: "New", color: Ink.ok)
+                        }
+                    }
                     if let stage = project.stage, !stage.isEmpty {
                         Text(stage)
                             .font(Face.style(.caption))
@@ -301,6 +408,11 @@ struct CommandCentre: View {
                         .font(Face.style(.caption, .semibold))
                         .monospacedDigit()
                         .foregroundStyle(Ink.hazard)
+                } else if project.live?.active == true {
+                    Image(systemName: "bolt.fill")
+                        .font(Face.style(.caption))
+                        .foregroundStyle(Ink.violet)
+                        .accessibilityLabel("Being worked on")
                 }
             }
             .padding(.vertical, 2)
@@ -316,7 +428,7 @@ struct CommandCentre: View {
     }
 }
 
-/// With nothing chosen: the counts, and what is being built right now.
+/// With nothing chosen (iPad): the counts, and what is being built right now.
 struct CommandOverview: View {
     let projects: [RecordProject]
 
@@ -326,13 +438,14 @@ struct CommandOverview: View {
                 Heading(title: "Everything", detail: projects.isEmpty ? "" : "\(projects.count) projects")
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
                     ForEach(RecordStatus.allCases) { status in
+                        let count = Records.group(projects, status).count
                         Card {
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(status.title)
                                     .font(Face.at(12, .semibold)).textCase(.uppercase).tracking(0.9)
                                     .foregroundStyle(status.colour)
-                                Text("\(Records.group(projects, status).count)")
-                                    .figure(34, value: Double(Records.group(projects, status).count))
+                                Text("\(count)")
+                                    .figure(34, value: Double(count))
                                     .foregroundStyle(Ink.head)
                             }
                         }
@@ -365,11 +478,13 @@ struct CommandOverview: View {
     }
 }
 
-/// One project: where it stands, what's next, payment, where it came from, what came of it, its history.
+/// One project: where it stands, what's next, payment, what GitHub and Claude say is happening, where it
+/// came from, what came of it, its history. `open` picks another project beside the list (iPad); without
+/// it, lineage pushes the other project's page (iPhone).
 struct CommandDetail: View {
     let project: RecordProject
     let all: [RecordProject]
-    let open: (RecordProject.ID) -> Void
+    let open: ((String) -> Void)?
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -379,29 +494,36 @@ struct CommandDetail: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 Heading(title: project.name, detail: project.kind?.capitalized ?? "")
-                HStack(spacing: 8) {
-                    Pill(text: status.title, color: status.colour)
-                    if let idle = project.idle() {
-                        Pill(text: idle == 0 ? "Touched today" : "Touched \(idle)d ago",
-                             color: idle >= Records.quietAfter ? Ink.hazard : Ink.muted)
-                    }
-                    ForEach(project.links ?? [], id: \.self) { link in
-                        if let url = URL(string: link.url) {
-                            Button { openURL(url) } label: { Pill(text: "\(link.label) ↗", color: Ink.body) }
-                                .buttonStyle(.plain)
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        Pill(text: status.title, color: status.colour)
+                        if let idle = project.idle() {
+                            Pill(text: idle == 0 ? "Touched today" : "Touched \(idle)d ago",
+                                 color: idle >= Records.quietAfter ? Ink.hazard : Ink.muted)
+                        }
+                        ForEach(project.links ?? [], id: \.self) { link in
+                            if let url = URL(string: link.url) {
+                                Button { openURL(url) } label: { Pill(text: "\(link.label) ↗", color: Ink.body) }
+                                    .buttonStyle(.plain)
+                            }
                         }
                     }
                 }
+                .scrollIndicators(.hidden)
                 if let summary = project.summary, !summary.isEmpty {
                     Text(summary)
                         .font(Face.style(.body))
                         .foregroundStyle(Ink.body)
                 }
 
-                // On iPad there's room for the two cards side by side; they stack when narrow.
+                // Side by side where there's room (iPad); stacked on the phone.
                 ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .top, spacing: 12) { standing; payment }
+                    HStack(alignment: .top, spacing: 12) { standing.frame(minWidth: 260); payment.frame(minWidth: 200) }
                     VStack(alignment: .leading, spacing: 12) { standing; payment }
+                }
+
+                if let live = project.live {
+                    activity(live)
                 }
 
                 if parent != nil || !children.isEmpty {
@@ -450,6 +572,57 @@ struct CommandDetail: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
+    /// Pushes and Claude messages, then the latest changes, each with its conversation one tap away.
+    @ViewBuilder
+    private func activity(_ live: RecordProject.Live) -> some View {
+        SectionHeader(title: "Activity")
+        Card {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .firstTextBaseline, spacing: 24) {
+                    figure(live.pushes7, "Pushed, 7 days")
+                    figure(live.pushes30, "Pushed, 30 days")
+                    figure(live.claude7, "Claude, 7 days")
+                }
+                if let lastPush = live.lastPush {
+                    Text("Last push \(lastPush)")
+                        .font(Face.style(.caption))
+                        .foregroundStyle(Ink.muted)
+                }
+                ForEach(Array((live.recent ?? []).prefix(8).enumerated()), id: \.offset) { _, change in
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text(change.date ?? "")
+                            .font(Face.style(.caption, .semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(Ink.muted)
+                            .frame(width: 84, alignment: .leading)
+                        Text(change.line ?? "")
+                            .font(Face.style(.subheadline))
+                            .foregroundStyle(Ink.body)
+                            .lineLimit(2)
+                        Spacer(minLength: 6)
+                        // Opening Claude is an option beside the line, never the tap on it.
+                        if let claude = change.claude {
+                            Button("Open in Claude") { openURL(claude) }
+                                .font(Face.style(.caption, .semibold))
+                                .buttonStyle(.borderless)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func figure(_ value: Int?, _ title: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("\(value ?? 0)")
+                .figure(26, value: Double(value ?? 0))
+                .foregroundStyle(Ink.head)
+            Text(title)
+                .font(Face.style(.caption))
+                .foregroundStyle(Ink.muted)
+        }
+    }
+
     private var standing: some View {
         Card {
             VStack(alignment: .leading, spacing: 10) {
@@ -487,18 +660,23 @@ struct CommandDetail: View {
         }
     }
 
+    @ViewBuilder
     private func lineage(_ title: String, _ other: RecordProject) -> some View {
-        Button { open(other.id) } label: {
-            HStack {
-                Text(title).font(Face.style(.caption, .semibold)).foregroundStyle(Ink.muted)
-                    .frame(width: 84, alignment: .leading)
-                Text(other.name).font(Face.style(.subheadline, .semibold)).foregroundStyle(Ink.head)
-                Spacer()
-                Image(systemName: "chevron.right").font(Face.style(.caption, .bold)).foregroundStyle(Ink.muted)
-            }
-            .contentShape(Rectangle())
+        let label = HStack {
+            Text(title).font(Face.style(.caption, .semibold)).foregroundStyle(Ink.muted)
+                .frame(width: 84, alignment: .leading)
+            Text(other.name).font(Face.style(.subheadline, .semibold)).foregroundStyle(Ink.head)
+            Spacer()
+            Image(systemName: "chevron.right").font(Face.style(.caption, .bold)).foregroundStyle(Ink.muted)
         }
-        .buttonStyle(.plain)
+        .contentShape(Rectangle())
+        if let open {
+            Button { open(other.id) } label: { label }
+                .buttonStyle(.plain)
+        } else {
+            NavigationLink(value: RecordRoute(id: other.id)) { label }
+                .buttonStyle(.plain)
+        }
     }
 }
 
