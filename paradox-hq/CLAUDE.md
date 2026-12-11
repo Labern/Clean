@@ -19,7 +19,25 @@ and kept in the Keychain on the phone.
   screen on any push that touches `paradox-hq/ios/`, then force-pushes the results to
   `ci/paradox-hq` (`git fetch origin ci/paradox-hq`). `result.txt` holds the compiler
   errors. Launch arguments: `-unlocked YES -sampleNotes YES -screen lock|today|projects|project|cards|notes|note|money|company|widgets|designer`
-  (`cards` is the Projects pane).
+  (`cards` is the Projects pane). The iPad screens are photographed too, on an iPad Pro simulator turned on its
+  side with `-landscape YES`: `ipad-<screen>.png`, plus `board`, `centre` and `centre-project`.
+
+## iPad (since 2026-12-11)
+Universal build (`TARGETED_DEVICE_FAMILY 1,2`), every orientation, Split View and Stage Manager. **The phone's
+layout is untouched**: everything below keys off `horizontalSizeClass == .regular`, so a narrow iPad window is
+laid out like the phone (`Sources/Wide.swift` holds the widths).
+- `RootView` uses `.tabViewStyle(.sidebarAdaptable)`: a sidebar on iPad, the same five tabs on iPhone. On iPad
+  To-do and Projects are sections of their own (`ProjectsView(fixed:)`; his wish, 2026-11-18), and there is a
+  seventh, **Command centre**. Narrowing to phone width moves off the iPad-only sections.
+- Projects and Notes are a `NavigationSplitView`: the list, and the chosen project or note beside it. A page shown
+  beside a list can't "go back", so deleting it calls the `leave` environment value (clears the choice) instead of
+  `dismiss()`; a note pushed from a project page gets `leave` set to nil so it still goes back.
+- Work sets its cards in two columns, left then right in the chosen order; every `.page()` keeps a readable width.
+- **Command centre** (`CommandCentre.swift`) reads the company's record of every project,
+  `dash/ledger/projects.json` in `Labern/paradoxica-hub` (the dashboard's Projects tab reads the same file), through
+  GitHub's contents API with the GitHub token (the repo is private): `main`, then `claude/command-centre` until
+  that branch merges. Grouped Building, Live, Ideas, Paused, Archived; "Gone quiet" lists building or idea projects
+  untouched for 14 days. The last good copy is kept in Application Support/record.json. `RecordTests`.
 
 ## Cards can be rearranged (Work, Money, Company)
 `Sources/Layout.swift`. Every card on those tabs sits in an `Arranged` wrapper: hold it,
@@ -32,7 +50,7 @@ order". **What ships is only the default**: add a new card to the tab's list in
 A card carries the payload `card:<id>`, so it is never mistaken for a to-do line.
 
 ## The five tabs
-Work · To-do · Notes · Money · Company. (Six would push one behind a "More" button.)
+Work · To-do · Notes · Money · Company. (Six would push one behind a "More" button. The iPad has room for seven: see iPad.)
 "Work" was "Today" until 2026-11-18; in code it is still `TodayView` and `Screen.today`.
 - **Work card** (`Work.swift`, `WorkViews.swift`), first thing on the Work tab: versions
   pushed, published, and messages sent to Claude, for a stretch chosen along the

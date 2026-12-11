@@ -22,7 +22,7 @@ concurrency:
 jobs:
   build:
     runs-on: macos-26
-    timeout-minutes: 40
+    timeout-minutes: 55
     defaults:
       run:
         working-directory: paradox-hq/ios
@@ -92,6 +92,18 @@ jobs:
             xcrun simctl io "$UDID" screenshot "out/$screen.png" >/dev/null
             sips -Z 1300 "out/$screen.png" >/dev/null
           done
+          xcrun simctl spawn "$UDID" log show --last 3m --style compact \
+            --predicate 'process == "ParadoxHQ" AND messageType >= 16' > out/console.log 2>/dev/null || true
+
+      - name: iPad screenshots
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 14
+        run: |
+          APP="DerivedData/Build/Products/Debug-iphonesimulator/ParadoxHQ.app"
+          [ -d "$APP" ] || exit 0
+          BID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")"
+          xcrun simctl shutdown "$UDID" 2>/dev/null || true
           # The iPad: the same build on an iPad simulator, turned on its side (-landscape YES), then
           # the Work tab upright too. Files are named ipad-<screen>.png.
           IPAD="$(xcrun simctl list devices available -j | python3 -c '
@@ -103,7 +115,9 @@ jobs:
           if [ -n "$IPAD" ]; then
             xcrun simctl list devices | grep "$IPAD" | sed 's/^/ipad: /' | tee -a out/ci.txt
             xcrun simctl boot "$IPAD" 2>/dev/null || true
+            echo "ipad booting $(date)" | tee -a out/ci.txt
             xcrun simctl bootstatus "$IPAD" -b
+            echo "ipad booted $(date)" | tee -a out/ci.txt
             xcrun simctl status_bar "$IPAD" override --time 9:41 --batteryState charged --batteryLevel 100 || true
             xcrun simctl ui "$IPAD" appearance dark
             xcrun simctl install "$IPAD" "$APP"
@@ -120,8 +134,6 @@ jobs:
           else
             echo "no iPad simulator" | tee -a out/ci.txt
           fi
-          xcrun simctl spawn "$UDID" log show --last 3m --style compact \
-            --predicate 'process == "ParadoxHQ" AND messageType >= 16' > out/console.log 2>/dev/null || true
 
       - name: Publish results
         if: always()
