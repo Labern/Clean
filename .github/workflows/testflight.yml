@@ -1,0 +1,182 @@
+name: TestFlight (every iOS app)
+
+# Archives every iOS app in this repo, signs it with the paid Apple team in the
+# cloud (App Store Connect API key, automatic signing) and uploads it to
+# TestFlight. TestFlight installs on the phone auto-update and a build lasts 90
+# days, so the schedule below re-ships each app twice a month: nothing on the
+# phone ever expires and nothing has to be reinstalled by hand.
+#
+# Repo secrets (Settings > Secrets and variables > Actions):
+#   ASC_KEY_ID      App Store Connect API key id        (role: Admin; needed for cloud signing)
+#   ASC_ISSUER_ID   the issuer id shown above the key list
+#   ASC_KEY_P8      the whole text of AuthKey_<id>.p8
+#   APPLE_TEAM_ID   the paid team's id (10 characters)
+#   PARADOX_HQ_CLOUD_JSON  optional: PARADOX HQ's Resources/Private/cloud.json, so the
+#                          TestFlight build talks to the company's cloud like the Mac build
+# One-time in App Store Connect: an app record for each bundle id below (Apps > +).
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'paradokkusu/ios/**'
+      - 'icons/ios/**'
+      - 'gt7/**'
+      - '.github/workflows/testflight.yml'
+  schedule:
+    - cron: '0 5 1,15 * *'
+  workflow_dispatch:
+    inputs:
+      app:
+        description: 'One app (hq, paradox, icons, gt7) or all'
+        default: all
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  ship:
+    runs-on: macos-26
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - key: hq
+            title: PARADOX HQ
+            ref: paradox-hq/remember-sign-in
+            dir: paradox-hq/ios
+            name: ParadoxHQ
+            kind: xcodegen
+          - key: paradox
+            title: パラドックス
+            ref: master
+            dir: paradokkusu/ios
+            name: Paradox
+            kind: xcodegen
+          - key: icons
+            title: Icons
+            ref: master
+            dir: icons/ios
+            name: Icons
+            kind: xcodegen
+          - key: gt7
+            title: GT7 Endgame
+            ref: master
+            dir: gt7/native
+            name: App
+            kind: capacitor
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      TEAM: ${{ secrets.APPLE_TEAM_ID }}
+      BUILD: ${{ github.run_number }}0${{ github.run_attempt }}
+    steps:
+      - name: Wanted?
+        id: want
+        run: |
+          want="${{ github.event.inputs.app || 'all' }}"
+          if [ "$want" != all ] && [ "$want" != "${{ matrix.key }}" ]; then echo "go=no" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ -z "$ASC_KEY_ID" ] || [ -z "$ASC_ISSUER_ID" ] || [ -z "$ASC_KEY_P8" ] || [ -z "$TEAM" ]; then
+            echo "::warning::${{ matrix.title }}: TestFlight secrets not set yet (ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8, APPLE_TEAM_ID); skipping."
+            echo "go=no" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "go=yes" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        if: steps.want.outputs.go == 'yes'
+        with:
+          ref: ${{ matrix.ref }}
+
+      - uses: actions/setup-node@v4
+        if: steps.want.outputs.go == 'yes' && matrix.kind == 'capacitor'
+        with:
+          node-version: 20
+
+      - name: Key and toolchain
+        if: steps.want.outputs.go == 'yes'
+        run: |
+          xcodebuild -version
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8"
+          echo "KEYPATH=$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8" >> "$GITHUB_ENV"
+          echo "commit $(git rev-parse --short HEAD) on ${{ matrix.ref }}, build $BUILD"
+
+      - name: Generate the project (XcodeGen)
+        if: steps.want.outputs.go == 'yes' && matrix.kind == 'xcodegen'
+        working-directory: ${{ matrix.dir }}
+        env:
+          CLOUD_JSON: ${{ secrets.PARADOX_HQ_CLOUD_JSON }}
+        run: |
+          brew install xcodegen >/dev/null 2>&1 || brew install xcodegen
+          if [ "${{ matrix.key }}" = hq ] && [ -n "$CLOUD_JSON" ]; then
+            mkdir -p Resources/Private && printf '%s' "$CLOUD_JSON" > Resources/Private/cloud.json
+            echo "cloud.json in place"
+          fi
+          xcodegen generate --quiet
+          echo "PROJ=-project ${{ matrix.name }}.xcodeproj" >> "$GITHUB_ENV"
+          echo "SCHEME=${{ matrix.name }}" >> "$GITHUB_ENV"
+
+      - name: Generate the project (Capacitor)
+        if: steps.want.outputs.go == 'yes' && matrix.kind == 'capacitor'
+        working-directory: ${{ matrix.dir }}
+        run: |
+          gem list -i xcodeproj >/dev/null || sudo gem install xcodeproj --no-document >/dev/null
+          npm ci --no-audit --no-fund
+          sh build-web.sh
+          npx cap add ios
+          npx cap sync ios
+          sh install-plugin.sh
+          echo "PROJ=-workspace ios/App/App.xcworkspace" >> "$GITHUB_ENV"
+          echo "SCHEME=App" >> "$GITHUB_ENV"
+
+      - name: Export compliance (no custom encryption)
+        if: steps.want.outputs.go == 'yes'
+        working-directory: ${{ matrix.dir }}
+        run: |
+          find . -name Info.plist -not -path '*/DerivedData/*' -not -path '*/node_modules/*' -not -path '*/build/*' -not -path '*/Pods/*' | while read -r p; do
+            /usr/libexec/PlistBuddy -c 'Add :ITSAppUsesNonExemptEncryption bool false' "$p" 2>/dev/null \
+              || /usr/libexec/PlistBuddy -c 'Set :ITSAppUsesNonExemptEncryption false' "$p"
+          done
+
+      - name: Archive (signed in the cloud with the paid team)
+        if: steps.want.outputs.go == 'yes'
+        working-directory: ${{ matrix.dir }}
+        run: |
+          set -o pipefail
+          xcodebuild $PROJ -scheme "$SCHEME" -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "build/$SCHEME.xcarchive" -derivedDataPath DerivedData \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEYPATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION="$BUILD" \
+            archive 2>&1 | grep -E "error:|warning: .*(sign|provision)|\*\* ARCHIVE" | tail -80
+
+      - name: Upload to TestFlight
+        if: steps.want.outputs.go == 'yes'
+        working-directory: ${{ matrix.dir }}
+        run: |
+          cat > build/ExportOptions.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>${TEAM}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PLIST
+          set -o pipefail
+          xcodebuild -exportArchive -archivePath "build/$SCHEME.xcarchive" -exportOptionsPlist build/ExportOptions.plist \
+            -exportPath build/export -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEYPATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" 2>&1 | tail -30
+          echo "::notice::${{ matrix.title }} build $BUILD uploaded; it appears in TestFlight after processing (a few minutes)."
+
+      - name: Forget the key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc"
