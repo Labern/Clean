@@ -98,7 +98,7 @@ jobs:
       - name: iPad screenshots
         if: always()
         continue-on-error: true
-        timeout-minutes: 14
+        timeout-minutes: 22
         run: |
           APP="DerivedData/Build/Products/Debug-iphonesimulator/ParadoxHQ.app"
           [ -d "$APP" ] || exit 0
