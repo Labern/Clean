@@ -137,7 +137,7 @@ struct ProjectsView: View {
         }
         .navigationSplitViewStyle(.balanced)
         .onAppear {
-            if chosen == nil, Launch.screen == "board" { chosen = projects.first { !$0.isPersonal } }
+            if chosen == nil, Launch.screen == "board-project" { chosen = projects.first { !$0.isPersonal } }
         }
     }
 

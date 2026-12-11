@@ -236,7 +236,11 @@ struct RootView: View {
             if screen == .board { screen = .projects }
             if screen == .centre { screen = .today }
         }
-        .task { Wide.landscapeForScreenshots() }
+        .task {
+            // Asked once the window is on screen; asked earlier, the turn is ignored.
+            try? await Task.sleep(for: .seconds(1))
+            Wide.landscapeForScreenshots()
+        }
     }
 }
 
@@ -246,7 +250,7 @@ extension RootView {
         switch Launch.screen {
         case "project", "cards": .projects
         case "note": .notes
-        case "board": .board
+        case "board", "board-project": .board
         case "centre", "centre-project": .centre
         default: Screen(rawValue: Launch.screen) ?? .today
         }

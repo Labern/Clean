@@ -121,9 +121,9 @@ jobs:
             xcrun simctl status_bar "$IPAD" override --time 9:41 --batteryState charged --batteryLevel 100 || true
             xcrun simctl ui "$IPAD" appearance dark
             xcrun simctl install "$IPAD" "$APP"
-            for screen in today projects board notes note money company centre centre-project; do
+            for screen in today projects board board-project notes note money company centre centre-project; do
               xcrun simctl launch --terminate-running-process "$IPAD" "$BID" -unlocked YES -sampleNotes YES -landscape YES -screen "$screen" >/dev/null
-              sleep 8
+              sleep 11
               xcrun simctl io "$IPAD" screenshot "out/ipad-$screen.png" >/dev/null
               sips -Z 1400 "out/ipad-$screen.png" >/dev/null
             done
@@ -131,6 +131,9 @@ jobs:
             sleep 8
             xcrun simctl io "$IPAD" screenshot "out/ipad-today-portrait.png" >/dev/null
             sips -Z 1400 "out/ipad-today-portrait.png" >/dev/null
+            xcrun simctl spawn "$IPAD" log show --last 6m --style compact \
+              --predicate 'process == "ParadoxHQ" AND messageType >= 16' > out/ipad-console.log 2>/dev/null || true
+            ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i paradox | tee -a out/ci.txt || true
           else
             echo "no iPad simulator" | tee -a out/ci.txt
           fi
