@@ -21,7 +21,8 @@ settings:
     PRODUCT_BUNDLE_IDENTIFIER: com.labern.paradox.hq
     MARKETING_VERSION: "0.1"
     CURRENT_PROJECT_VERSION: "1"
-    TARGETED_DEVICE_FAMILY: "1"
+    # iPhone and iPad. The iPad gets its own layout (RootView, Wide.swift), not a stretched phone.
+    TARGETED_DEVICE_FAMILY: "1,2"
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
     ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -62,6 +63,8 @@ targets:
         UILaunchScreen:
           UIColorName: Ground
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        # The iPad turns every way and runs beside other apps (Split View, Stage Manager).
+        UIRequiresFullScreen: false
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         ITSAppUsesNonExemptEncryption: false
         NSFaceIDUsageDescription: Face ID keeps the company's figures to you.

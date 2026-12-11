@@ -17,6 +17,7 @@ struct ParadoxHQApp: App {
     @State private var profile: Profile
     @State private var work: WorkStore
     @State private var cloud: CloudSync
+    @State private var record: RecordStore
     @AppStorage("appearance") private var appearance: Appearance = .dark
     @AppStorage("typeface") private var typeface: Typeface = .system
     @AppStorage(Palette.accentKey) private var accent = 0
@@ -47,6 +48,7 @@ struct ParadoxHQApp: App {
         _profile = State(initialValue: Profile())
         _work = State(initialValue: WorkStore())
         _cloud = State(initialValue: CloudSync())
+        _record = State(initialValue: RecordStore())
         Seed.run(container.mainContext)
         if !Launch.unlocked { Starter.run(container.mainContext) }
         Seed.sampleNotes(container.mainContext)
@@ -65,6 +67,7 @@ struct ParadoxHQApp: App {
                 .environment(profile)
                 .environment(work)
                 .environment(cloud)
+                .environment(record)
                 .preferredColorScheme(appearance.scheme)
                 // Text with no font of its own follows the typeface too; a change redraws everything.
                 .font(Face.style(.body))
@@ -178,10 +181,17 @@ struct Gate: View {
 
 enum Screen: String, Hashable {
     case today, projects, notes, money, company
+    /// iPad only: the Projects pane as a section of its own, and the command centre.
+    case board, centre
 }
 
 struct RootView: View {
     @State private var screen: Screen = RootView.opening()
+    @Environment(\.horizontalSizeClass) private var size
+
+    /// An iPad with room (full screen, or the larger side of Split View). A narrow iPad window
+    /// is laid out exactly like the phone.
+    private var wide: Bool { size == .regular }
 
     var body: some View {
         TabView(selection: $screen) {
@@ -189,8 +199,18 @@ struct RootView: View {
             Tab("Work", systemImage: "star.fill", value: Screen.today) {
                 TodayView()
             }
-            Tab("To-do", systemImage: "checklist", value: Screen.projects) {
-                ProjectsView()
+            if wide {
+                // On iPad there's room for To-do and Projects to be things of their own.
+                Tab("To-do", systemImage: "checklist", value: Screen.projects) {
+                    ProjectsView(fixed: .todo)
+                }
+                Tab("Projects", systemImage: "square.stack.3d.up", value: Screen.board) {
+                    ProjectsView(fixed: .projects)
+                }
+            } else {
+                Tab("To-do", systemImage: "checklist", value: Screen.projects) {
+                    ProjectsView()
+                }
             }
             Tab("Notes", systemImage: "note.text", value: Screen.notes) {
                 NotesView()
@@ -201,8 +221,22 @@ struct RootView: View {
             Tab("Company", systemImage: "building.columns.fill", value: Screen.company) {
                 CompanyView()
             }
+            if wide {
+                Tab("Command centre", systemImage: "square.grid.2x2.fill", value: Screen.centre) {
+                    CommandCentre()
+                }
+            }
         }
+        // A sidebar on iPad (the tab bar turns into it), the tab bar on iPhone.
+        .tabViewStyle(.sidebarAdaptable)
         .scrollDismissesKeyboard(.interactively)
+        .onChange(of: wide) { _, wide in
+            // Narrowed to a phone's width on a section the phone doesn't have: its nearest.
+            guard !wide else { return }
+            if screen == .board { screen = .projects }
+            if screen == .centre { screen = .today }
+        }
+        .task { Wide.landscapeForScreenshots() }
     }
 }
 
@@ -212,6 +246,8 @@ extension RootView {
         switch Launch.screen {
         case "project", "cards": .projects
         case "note": .notes
+        case "board": .board
+        case "centre", "centre-project": .centre
         default: Screen(rawValue: Launch.screen) ?? .today
         }
     }
