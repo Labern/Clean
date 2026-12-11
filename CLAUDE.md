@@ -33,16 +33,6 @@ Loops, read (the Claude Code loops guide):
 - Code: https://github.com/Labern/Clean/tree/master/loops-read
 make-pdf (the skill that makes these guides):
 - Code: https://github.com/Labern/Clean/tree/master/.claude/skills/make-pdf
-Learning:: (teaching games on paradoxica, code in Labern/paradoxica-hub, not this repo):
-- Index of all of them: https://paradoxica.co.uk/experimental/learning/
-- Learning to Program: The Descent (memory) https://paradoxica.co.uk/experimental/stack/ ·
-  Learning::C++ https://paradoxica.co.uk/experimental/learning-cpp/ ·
-  Learning::Rust https://paradoxica.co.uk/experimental/learning-rust/ ·
-  Learning::Assembly https://paradoxica.co.uk/experimental/learning-asm/ ·
-  Learning::Threads https://paradoxica.co.uk/experimental/learning-threads/
-- Teach yourself anything: Recursive Learning (type any subject, get a course in the same engine). THE KEY IDEA,
-  11 Dec 2026, in his words and with the design: https://github.com/Labern/paradoxica-hub/blob/main/RECURSIVE-LEARNING.md
-- Code: https://github.com/Labern/paradoxica-hub/tree/main/sites/paradoxica.uk/experimental
 Add any new page to this list the moment it ships.
 
 ## ALWAYS — guides and PDFs for the owner are made with the make-pdf skill
