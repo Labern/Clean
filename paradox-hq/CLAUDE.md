@@ -20,7 +20,10 @@ and kept in the Keychain on the phone.
   `ci/paradox-hq` (`git fetch origin ci/paradox-hq`). `result.txt` holds the compiler
   errors. Launch arguments: `-unlocked YES -sampleNotes YES -screen lock|today|projects|project|cards|notes|note|money|company|widgets|designer`
   (`cards` is the Projects pane). The iPad screens are photographed too, on an iPad Pro simulator turned on its
-  side with `-landscape YES`: `ipad-<screen>.png`, plus `board`, `centre` and `centre-project`.
+  side with `-landscape YES` (the simulator has so far stayed upright): `ipad-<screen>.png`, plus `board`,
+  `board-project`, `centre` and `centre-project`. The iPad simulator takes up to 7 minutes to boot on the runner,
+  and an app launch can be slow there: an all-black shot is the launch screen (its colour is Ground), not a blank
+  page (2026-12-11: `ipad-board` came out black, then rendered fine on the next run with a longer wait).
 
 ## iPad (since 2026-12-11)
 Universal build (`TARGETED_DEVICE_FAMILY 1,2`), every orientation, Split View and Stage Manager. **The phone's
