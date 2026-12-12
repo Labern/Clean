@@ -176,8 +176,8 @@ nonisolated struct ChronologyLayout: Sendable {
         utc.timeZone = TimeZone(identifier: "UTC")!
         let start = Date(timeIntervalSince1970: first)
         var marks: [Tick] = []
-        let monthName = Date.FormatStyle().month(.abbreviated).locale(Locale(identifier: "en_GB"))
-            .timeZone(TimeZone(identifier: "UTC")!)
+        let monthName = Date.FormatStyle(locale: Locale(identifier: "en_GB"), timeZone: TimeZone(identifier: "UTC")!)
+            .month(.abbreviated)
         if perDay >= 3 {
             var month = utc.date(from: utc.dateComponents([.year, .month], from: start))!
             while month.timeIntervalSince1970 <= now {
@@ -300,8 +300,8 @@ struct ChronologyLine: View {
     static func date(_ day: String) -> String {
         guard let t = ChronologyLayout.noon(day) else { return day }
         return Date(timeIntervalSince1970: t).formatted(
-            Date.FormatStyle().day().month(.abbreviated).year(.twoDigits)
-                .locale(Locale(identifier: "en_GB")).timeZone(TimeZone(identifier: "UTC")!))
+            Date.FormatStyle(locale: Locale(identifier: "en_GB"), timeZone: TimeZone(identifier: "UTC")!)
+                .day().month(.abbreviated).year(.twoDigits))
     }
 }
 
@@ -345,7 +345,7 @@ struct FrameBar: View {
     static func month(_ day: String) -> String {
         guard let t = ChronologyLayout.noon(day) else { return day }
         return Date(timeIntervalSince1970: t).formatted(
-            Date.FormatStyle().month(.abbreviated).year()
-                .locale(Locale(identifier: "en_GB")).timeZone(TimeZone(identifier: "UTC")!))
+            Date.FormatStyle(locale: Locale(identifier: "en_GB"), timeZone: TimeZone(identifier: "UTC")!)
+                .month(.abbreviated).year())
     }
 }
