@@ -1,0 +1,447 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-12 00:16:07.396 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Failed to stat path '/Users/runner/Library/Developer/CoreSimulator/Devices/766C11E0-B3A0-4752-A89C-13EB6F38825C/data/Containers/Data/Application/555420C4-2A32-403B-9E25-366933197061/Library/Application Support/default.store', errno 2 / No such file or directory.
+2026-12-12 00:16:07.396 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Executing as effective user 501
+2026-12-12 00:16:07.396 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Sandbox access to file-write-create denied
+2026-12-12 00:16:07.396 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Failed to statfs file; errno 2 / No such file or directory.
+2026-12-12 00:16:07.396 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Information for file system
+2026-12-12 00:16:07.396 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: ---------------------------
+2026-12-12 00:16:07.396 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File system type: 		0
+2026-12-12 00:16:07.396 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File system flags: 		0
+2026-12-12 00:16:07.397 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Total data blocks: 		0
+2026-12-12 00:16:07.397 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Free data blocks: 		0
+2026-12-12 00:16:07.397 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Free blocks for nonsuperuser:	0
+2026-12-12 00:16:07.397 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Total i-nodes: 			0
+2026-12-12 00:16:07.397 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File system ID: 		0, 0
+2026-12-12 00:16:07.397 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Free i-nodes: 			0
+2026-12-12 00:16:07.397 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Owner UID: 			0
+2026-12-12 00:16:07.397 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Filesystem type name:
+2026-12-12 00:16:07.397 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Mount on name:
+2026-12-12 00:16:07.397 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Mount from name:
+2026-12-12 00:16:07.397 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Failed to stat path '/Users/runner/Library/Developer/CoreSimulator/Devices/766C11E0-B3A0-4752-A89C-13EB6F38825C/data/Containers/Data/Application/555420C4-2A32-403B-9E25-366933197061/Library/Application Support', errno 2 / No such file or directory.
+2026-12-12 00:16:07.397 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Executing as effective user 501
+2026-12-12 00:16:07.397 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Sandbox access to file-write-create denied
+2026-12-12 00:16:07.398 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Failed to statfs file; errno 2 / No such file or directory.
+2026-12-12 00:16:07.398 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Information for file system
+2026-12-12 00:16:07.398 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: ---------------------------
+2026-12-12 00:16:07.398 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File system type: 		0
+2026-12-12 00:16:07.398 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File system flags: 		0
+2026-12-12 00:16:07.398 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Total data blocks: 		0
+2026-12-12 00:16:07.398 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Free data blocks: 		0
+2026-12-12 00:16:07.398 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Free blocks for nonsuperuser:	0
+2026-12-12 00:16:07.398 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Total i-nodes: 			0
+2026-12-12 00:16:07.398 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File system ID: 		0, 0
+2026-12-12 00:16:07.398 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Free i-nodes: 			0
+2026-12-12 00:16:07.398 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Owner UID: 			0
+2026-12-12 00:16:07.398 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Filesystem type name:
+2026-12-12 00:16:07.398 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Mount on name:
+2026-12-12 00:16:07.398 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Mount from name:
+2026-12-12 00:16:07.398 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Executing as effective user 501
+2026-12-12 00:16:07.398 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/766C11E0-B3A0-4752-A89C-13EB6F38825C/data/Containers/Data/Application/555420C4-2A32-403B-9E25-366933197061/Library
+2026-12-12 00:16:07.398 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: ---------------------------
+2026-12-12 00:16:07.398 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:16:07.398 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:16:07.398 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Size: 		160 bytes
+2026-12-12 00:16:07.398 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File inode: 		3158827
+2026-12-12 00:16:07.398 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File user ID: 		501
+2026-12-12 00:16:07.398 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File group ID: 		20
+2026-12-12 00:16:07.398 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Permissions:
+2026-12-12 00:16:07.398 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: d
+2026-12-12 00:16:07.398 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   755
+2026-12-12 00:16:07.398 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   file is not a symbolic link
+2026-12-12 00:16:07.398 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Sandbox access to file-write-create allowed
+2026-12-12 00:16:07.398 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Information for file system
+2026-12-12 00:16:07.398 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: ---------------------------
+2026-12-12 00:16:07.398 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File system type: 		0x1a
+2026-12-12 00:16:07.398 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File system flags: 		0x4909000
+2026-12-12 00:16:07.398 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   MNT_JOURNALED
+2026-12-12 00:16:07.399 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Total data blocks: 		83758080
+2026-12-12 00:16:07.399 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Free data blocks: 		23901039
+2026-12-12 00:16:07.399 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Free blocks for nonsuperuser:	23901039
+2026-12-12 00:16:07.399 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Total i-nodes: 			957991915
+2026-12-12 00:16:07.399 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File system ID: 		0x100000f, 0x1a
+2026-12-12 00:16:07.399 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Free i-nodes: 			956041560
+2026-12-12 00:16:07.399 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Owner UID: 			0
+2026-12-12 00:16:07.399 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Filesystem type name: 		apfs
+2026-12-12 00:16:07.399 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Mount on name: 			/System/Volumes/Data
+2026-12-12 00:16:07.399 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Mount from name: 		/dev/disk2s5
+2026-12-12 00:16:07.399 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Executing as effective user 501
+2026-12-12 00:16:07.399 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/766C11E0-B3A0-4752-A89C-13EB6F38825C/data/Containers/Data/Application/555420C4-2A32-403B-9E25-366933197061
+2026-12-12 00:16:07.399 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: ---------------------------
+2026-12-12 00:16:07.399 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:16:07.399 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:16:07.399 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Size: 		224 bytes
+2026-12-12 00:16:07.399 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File inode: 		3158825
+2026-12-12 00:16:07.399 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File user ID: 		501
+2026-12-12 00:16:07.399 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File group ID: 		20
+2026-12-12 00:16:07.399 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Permissions:
+2026-12-12 00:16:07.399 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: d
+2026-12-12 00:16:07.399 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   755
+2026-12-12 00:16:07.399 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   file is not a symbolic link
+2026-12-12 00:16:07.399 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Sandbox access to file-write-create allowed
+2026-12-12 00:16:07.399 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Executing as effective user 501
+2026-12-12 00:16:07.399 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/766C11E0-B3A0-4752-A89C-13EB6F38825C/data/Containers/Data/Application
+2026-12-12 00:16:07.399 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: ---------------------------
+2026-12-12 00:16:07.399 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:16:07.399 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:16:07.399 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Size: 		4768 bytes
+2026-12-12 00:16:07.399 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File inode: 		3142037
+2026-12-12 00:16:07.400 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File user ID: 		501
+2026-12-12 00:16:07.400 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File group ID: 		20
+2026-12-12 00:16:07.400 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Permissions:
+2026-12-12 00:16:07.400 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: d
+2026-12-12 00:16:07.400 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   755
+2026-12-12 00:16:07.400 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   file is not a symbolic link
+2026-12-12 00:16:07.400 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Sandbox access to file-write-create allowed
+2026-12-12 00:16:07.400 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Executing as effective user 501
+2026-12-12 00:16:07.400 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/766C11E0-B3A0-4752-A89C-13EB6F38825C/data/Containers/Data
+2026-12-12 00:16:07.400 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: ---------------------------
+2026-12-12 00:16:07.400 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:16:07.400 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:16:07.400 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Size: 		192 bytes
+2026-12-12 00:16:07.400 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File inode: 		3141908
+2026-12-12 00:16:07.400 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File user ID: 		501
+2026-12-12 00:16:07.401 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File group ID: 		20
+2026-12-12 00:16:07.401 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Permissions:
+2026-12-12 00:16:07.401 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: d
+2026-12-12 00:16:07.401 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   755
+2026-12-12 00:16:07.401 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   file is not a symbolic link
+2026-12-12 00:16:07.401 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Sandbox access to file-write-create allowed
+2026-12-12 00:16:07.401 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Executing as effective user 501
+2026-12-12 00:16:07.401 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/766C11E0-B3A0-4752-A89C-13EB6F38825C/data/Containers
+2026-12-12 00:16:07.401 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: ---------------------------
+2026-12-12 00:16:07.401 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:16:07.401 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:16:07.402 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Size: 		224 bytes
+2026-12-12 00:16:07.402 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File inode: 		3141892
+2026-12-12 00:16:07.402 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File user ID: 		501
+2026-12-12 00:16:07.402 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File group ID: 		20
+2026-12-12 00:16:07.402 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Permissions:
+2026-12-12 00:16:07.402 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: d
+2026-12-12 00:16:07.402 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   755
+2026-12-12 00:16:07.402 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   file is not a symbolic link
+2026-12-12 00:16:07.402 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Sandbox access to file-write-create allowed
+2026-12-12 00:16:07.403 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Executing as effective user 501
+2026-12-12 00:16:07.403 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/766C11E0-B3A0-4752-A89C-13EB6F38825C/data
+2026-12-12 00:16:07.403 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: ---------------------------
+2026-12-12 00:16:07.403 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:16:07.403 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:16:07.404 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Size: 		384 bytes
+2026-12-12 00:16:07.404 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File inode: 		2398977
+2026-12-12 00:16:07.404 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File user ID: 		501
+2026-12-12 00:16:07.404 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File group ID: 		20
+2026-12-12 00:16:07.404 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Permissions:
+2026-12-12 00:16:07.404 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: d
+2026-12-12 00:16:07.404 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   775
+2026-12-12 00:16:07.404 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   file is not a symbolic link
+2026-12-12 00:16:07.405 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Sandbox access to file-write-create allowed
+2026-12-12 00:16:07.405 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Executing as effective user 501
+2026-12-12 00:16:07.405 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/766C11E0-B3A0-4752-A89C-13EB6F38825C
+2026-12-12 00:16:07.405 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: ---------------------------
+2026-12-12 00:16:07.405 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:16:07.405 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:16:07.405 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Size: 		160 bytes
+2026-12-12 00:16:07.405 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File inode: 		2398976
+2026-12-12 00:16:07.405 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File user ID: 		501
+2026-12-12 00:16:07.405 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File group ID: 		20
+2026-12-12 00:16:07.405 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Permissions:
+2026-12-12 00:16:07.406 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: d
+2026-12-12 00:16:07.406 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   755
+2026-12-12 00:16:07.406 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   file is not a symbolic link
+2026-12-12 00:16:07.406 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Sandbox access to file-write-create allowed
+2026-12-12 00:16:07.406 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Executing as effective user 501
+2026-12-12 00:16:07.406 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices
+2026-12-12 00:16:07.407 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: ---------------------------
+2026-12-12 00:16:07.407 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:16:07.407 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:16:07.407 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Size: 		2016 bytes
+2026-12-12 00:16:07.407 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File inode: 		2376687
+2026-12-12 00:16:07.408 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File user ID: 		501
+2026-12-12 00:16:07.408 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File group ID: 		20
+2026-12-12 00:16:07.408 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Permissions:
+2026-12-12 00:16:07.408 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: d
+2026-12-12 00:16:07.408 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   755
+2026-12-12 00:16:07.409 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   file is not a symbolic link
+2026-12-12 00:16:07.409 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Sandbox access to file-write-create allowed
+2026-12-12 00:16:07.410 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Executing as effective user 501
+2026-12-12 00:16:07.410 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator
+2026-12-12 00:16:07.410 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: ---------------------------
+2026-12-12 00:16:07.410 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:16:07.410 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:16:07.410 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Size: 		160 bytes
+2026-12-12 00:16:07.410 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File inode: 		2376664
+2026-12-12 00:16:07.410 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File user ID: 		501
+2026-12-12 00:16:07.410 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File group ID: 		20
+2026-12-12 00:16:07.410 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Permissions:
+2026-12-12 00:16:07.411 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: d
+2026-12-12 00:16:07.411 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   755
+2026-12-12 00:16:07.411 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   file is not a symbolic link
+2026-12-12 00:16:07.411 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Sandbox access to file-write-create allowed
+2026-12-12 00:16:07.411 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Executing as effective user 501
+2026-12-12 00:16:07.411 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Information for /Users/runner/Library/Developer
+2026-12-12 00:16:07.411 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: ---------------------------
+2026-12-12 00:16:07.411 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:16:07.411 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:16:07.411 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Size: 		160 bytes
+2026-12-12 00:16:07.411 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File inode: 		2376651
+2026-12-12 00:16:07.411 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File user ID: 		501
+2026-12-12 00:16:07.411 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File group ID: 		20
+2026-12-12 00:16:07.411 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Permissions:
+2026-12-12 00:16:07.411 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: d
+2026-12-12 00:16:07.411 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   755
+2026-12-12 00:16:07.411 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   file is not a symbolic link
+2026-12-12 00:16:07.412 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Sandbox access to file-write-create allowed
+2026-12-12 00:16:07.412 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Executing as effective user 501
+2026-12-12 00:16:07.412 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Information for /Users/runner/Library
+2026-12-12 00:16:07.412 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: ---------------------------
+2026-12-12 00:16:07.412 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:16:07.412 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:16:07.412 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Size: 		2688 bytes
+2026-12-12 00:16:07.412 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File inode: 		41987
+2026-12-12 00:16:07.412 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File user ID: 		501
+2026-12-12 00:16:07.412 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File group ID: 		20
+2026-12-12 00:16:07.412 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Permissions:
+2026-12-12 00:16:07.412 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: d
+2026-12-12 00:16:07.412 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   700
+2026-12-12 00:16:07.412 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   file is not a symbolic link
+2026-12-12 00:16:07.412 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Sandbox access to file-write-create allowed
+2026-12-12 00:16:07.413 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Executing as effective user 501
+2026-12-12 00:16:07.413 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Information for /Users/runner
+2026-12-12 00:16:07.413 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: ---------------------------
+2026-12-12 00:16:07.413 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:16:07.413 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:16:07.413 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Size: 		1280 bytes
+2026-12-12 00:16:07.413 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File inode: 		41980
+2026-12-12 00:16:07.413 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File user ID: 		501
+2026-12-12 00:16:07.413 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File group ID: 		20
+2026-12-12 00:16:07.413 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Permissions:
+2026-12-12 00:16:07.413 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: d
+2026-12-12 00:16:07.413 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   750
+2026-12-12 00:16:07.413 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   file is not a symbolic link
+2026-12-12 00:16:07.414 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Sandbox access to file-write-create allowed
+2026-12-12 00:16:07.414 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Executing as effective user 501
+2026-12-12 00:16:07.414 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Information for /Users
+2026-12-12 00:16:07.414 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: ---------------------------
+2026-12-12 00:16:07.414 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:16:07.414 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:16:07.414 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Size: 		160 bytes
+2026-12-12 00:16:07.414 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File inode: 		18483
+2026-12-12 00:16:07.414 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File user ID: 		0
+2026-12-12 00:16:07.414 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File group ID: 		80
+2026-12-12 00:16:07.414 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Permissions:
+2026-12-12 00:16:07.414 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: d
+2026-12-12 00:16:07.414 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   755
+2026-12-12 00:16:07.414 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   file is not a symbolic link
+2026-12-12 00:16:07.415 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Sandbox access to file-write-create allowed
+2026-12-12 00:16:07.415 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Executing as effective user 501
+2026-12-12 00:16:07.415 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Information for /
+2026-12-12 00:16:07.415 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: ---------------------------
+2026-12-12 00:16:07.415 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:16:07.415 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:16:07.415 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Size: 		704 bytes
+2026-12-12 00:16:07.415 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File inode: 		2
+2026-12-12 00:16:07.415 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File user ID: 		0
+2026-12-12 00:16:07.415 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File group ID: 		0
+2026-12-12 00:16:07.415 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Permissions:
+2026-12-12 00:16:07.415 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: d
+2026-12-12 00:16:07.416 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   755
+2026-12-12 00:16:07.416 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   file is not a symbolic link
+2026-12-12 00:16:07.416 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Sandbox access to file-write-create allowed
+2026-12-12 00:16:07.416 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Logging status information for directory path: /Users/runner/Library/Developer/CoreSimulator/Devices/766C11E0-B3A0-4752-A89C-13EB6F38825C/data/Containers/Data/Application/555420C4-2A32-403B-9E25-366933197061/Library/Application Support
+2026-12-12 00:16:07.416 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Executing as effective user 501
+2026-12-12 00:16:07.416 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Information for /
+2026-12-12 00:16:07.416 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:16:07.416 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:16:07.416 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Size: 		704 bytes
+2026-12-12 00:16:07.416 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File inode: 		2
+2026-12-12 00:16:07.416 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File user ID: 		0
+2026-12-12 00:16:07.416 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File group ID: 		0
+2026-12-12 00:16:07.417 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Permissions:
+2026-12-12 00:16:07.417 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: d
+2026-12-12 00:16:07.417 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   755
+2026-12-12 00:16:07.417 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is not a symbolic link
+2026-12-12 00:16:07.417 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is readable
+2026-12-12 00:16:07.417 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is not writeable with errno 30
+2026-12-12 00:16:07.417 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Information for /Users
+2026-12-12 00:16:07.417 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:16:07.417 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:16:07.417 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Size: 		160 bytes
+2026-12-12 00:16:07.418 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File inode: 		18483
+2026-12-12 00:16:07.418 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File user ID: 		0
+2026-12-12 00:16:07.418 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File group ID: 		80
+2026-12-12 00:16:07.418 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Permissions:
+2026-12-12 00:16:07.418 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: d
+2026-12-12 00:16:07.418 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   755
+2026-12-12 00:16:07.418 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is not a symbolic link
+2026-12-12 00:16:07.418 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is readable
+2026-12-12 00:16:07.418 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is not writeable with errno 13
+2026-12-12 00:16:07.418 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Information for /Users/runner
+2026-12-12 00:16:07.418 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:16:07.418 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:16:07.418 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Size: 		1280 bytes
+2026-12-12 00:16:07.418 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File inode: 		41980
+2026-12-12 00:16:07.419 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File user ID: 		501
+2026-12-12 00:16:07.419 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File group ID: 		20
+2026-12-12 00:16:07.419 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Permissions:
+2026-12-12 00:16:07.419 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: d
+2026-12-12 00:16:07.419 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   750
+2026-12-12 00:16:07.419 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is not a symbolic link
+2026-12-12 00:16:07.419 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is readable
+2026-12-12 00:16:07.419 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is writeable
+2026-12-12 00:16:07.419 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Information for /Users/runner/Library
+2026-12-12 00:16:07.419 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:16:07.419 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:16:07.419 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Size: 		2688 bytes
+2026-12-12 00:16:07.419 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File inode: 		41987
+2026-12-12 00:16:07.419 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File user ID: 		501
+2026-12-12 00:16:07.420 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File group ID: 		20
+2026-12-12 00:16:07.420 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Permissions:
+2026-12-12 00:16:07.420 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: d
+2026-12-12 00:16:07.420 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   700
+2026-12-12 00:16:07.420 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is not a symbolic link
+2026-12-12 00:16:07.420 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is readable
+2026-12-12 00:16:07.420 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is writeable
+2026-12-12 00:16:07.420 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Information for /Users/runner/Library/Developer
+2026-12-12 00:16:07.420 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:16:07.420 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:16:07.421 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Size: 		160 bytes
+2026-12-12 00:16:07.421 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File inode: 		2376651
+2026-12-12 00:16:07.421 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File user ID: 		501
+2026-12-12 00:16:07.421 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File group ID: 		20
+2026-12-12 00:16:07.421 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Permissions:
+2026-12-12 00:16:07.421 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: d
+2026-12-12 00:16:07.421 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   755
+2026-12-12 00:16:07.421 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is not a symbolic link
+2026-12-12 00:16:07.421 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is readable
+2026-12-12 00:16:07.422 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is writeable
+2026-12-12 00:16:07.422 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator
+2026-12-12 00:16:07.422 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:16:07.422 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:16:07.422 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Size: 		160 bytes
+2026-12-12 00:16:07.422 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File inode: 		2376664
+2026-12-12 00:16:07.423 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File user ID: 		501
+2026-12-12 00:16:07.423 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File group ID: 		20
+2026-12-12 00:16:07.423 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Permissions:
+2026-12-12 00:16:07.423 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: d
+2026-12-12 00:16:07.423 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   755
+2026-12-12 00:16:07.423 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is not a symbolic link
+2026-12-12 00:16:07.423 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is readable
+2026-12-12 00:16:07.424 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is writeable
+2026-12-12 00:16:07.424 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices
+2026-12-12 00:16:07.424 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:16:07.424 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:16:07.424 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Size: 		2016 bytes
+2026-12-12 00:16:07.424 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File inode: 		2376687
+2026-12-12 00:16:07.424 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File user ID: 		501
+2026-12-12 00:16:07.424 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File group ID: 		20
+2026-12-12 00:16:07.425 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Permissions:
+2026-12-12 00:16:07.425 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: d
+2026-12-12 00:16:07.425 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   755
+2026-12-12 00:16:07.425 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is not a symbolic link
+2026-12-12 00:16:07.425 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is readable
+2026-12-12 00:16:07.425 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is writeable
+2026-12-12 00:16:07.425 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/766C11E0-B3A0-4752-A89C-13EB6F38825C
+2026-12-12 00:16:07.425 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:16:07.425 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:16:07.425 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Size: 		160 bytes
+2026-12-12 00:16:07.425 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File inode: 		2398976
+2026-12-12 00:16:07.426 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File user ID: 		501
+2026-12-12 00:16:07.426 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File group ID: 		20
+2026-12-12 00:16:07.426 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Permissions:
+2026-12-12 00:16:07.426 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: d
+2026-12-12 00:16:07.426 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   755
+2026-12-12 00:16:07.426 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is not a symbolic link
+2026-12-12 00:16:07.427 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is readable
+2026-12-12 00:16:07.427 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is writeable
+2026-12-12 00:16:07.427 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/766C11E0-B3A0-4752-A89C-13EB6F38825C/data
+2026-12-12 00:16:07.427 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:16:07.427 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:16:07.427 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Size: 		384 bytes
+2026-12-12 00:16:07.427 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File inode: 		2398977
+2026-12-12 00:16:07.427 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File user ID: 		501
+2026-12-12 00:16:07.427 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File group ID: 		20
+2026-12-12 00:16:07.428 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Permissions:
+2026-12-12 00:16:07.428 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: d
+2026-12-12 00:16:07.428 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   775
+2026-12-12 00:16:07.428 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is not a symbolic link
+2026-12-12 00:16:07.428 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is readable
+2026-12-12 00:16:07.428 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is writeable
+2026-12-12 00:16:07.428 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/766C11E0-B3A0-4752-A89C-13EB6F38825C/data/Containers
+2026-12-12 00:16:07.428 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:16:07.428 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:16:07.429 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Size: 		224 bytes
+2026-12-12 00:16:07.429 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File inode: 		3141892
+2026-12-12 00:16:07.429 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File user ID: 		501
+2026-12-12 00:16:07.429 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File group ID: 		20
+2026-12-12 00:16:07.429 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Permissions:
+2026-12-12 00:16:07.429 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: d
+2026-12-12 00:16:07.430 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   755
+2026-12-12 00:16:07.430 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is not a symbolic link
+2026-12-12 00:16:07.430 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is readable
+2026-12-12 00:16:07.430 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is writeable
+2026-12-12 00:16:07.430 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/766C11E0-B3A0-4752-A89C-13EB6F38825C/data/Containers/Data
+2026-12-12 00:16:07.430 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:16:07.430 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:16:07.430 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Size: 		192 bytes
+2026-12-12 00:16:07.430 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File inode: 		3141908
+2026-12-12 00:16:07.430 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File user ID: 		501
+2026-12-12 00:16:07.431 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File group ID: 		20
+2026-12-12 00:16:07.431 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Permissions:
+2026-12-12 00:16:07.431 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: d
+2026-12-12 00:16:07.431 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   755
+2026-12-12 00:16:07.431 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is not a symbolic link
+2026-12-12 00:16:07.431 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is readable
+2026-12-12 00:16:07.431 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is writeable
+2026-12-12 00:16:07.432 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/766C11E0-B3A0-4752-A89C-13EB6F38825C/data/Containers/Data/Application
+2026-12-12 00:16:07.432 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:16:07.432 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:16:07.432 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Size: 		4768 bytes
+2026-12-12 00:16:07.432 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File inode: 		3142037
+2026-12-12 00:16:07.432 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File user ID: 		501
+2026-12-12 00:16:07.432 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File group ID: 		20
+2026-12-12 00:16:07.432 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Permissions:
+2026-12-12 00:16:07.432 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: d
+2026-12-12 00:16:07.432 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   755
+2026-12-12 00:16:07.432 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is not a symbolic link
+2026-12-12 00:16:07.432 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is readable
+2026-12-12 00:16:07.433 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is writeable
+2026-12-12 00:16:07.433 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/766C11E0-B3A0-4752-A89C-13EB6F38825C/data/Containers/Data/Application/555420C4-2A32-403B-9E25-366933197061
+2026-12-12 00:16:07.433 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:16:07.433 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:16:07.433 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Size: 		224 bytes
+2026-12-12 00:16:07.433 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File inode: 		3158825
+2026-12-12 00:16:07.433 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File user ID: 		501
+2026-12-12 00:16:07.433 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File group ID: 		20
+2026-12-12 00:16:07.433 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Permissions:
+2026-12-12 00:16:07.433 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: d
+2026-12-12 00:16:07.433 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   755
+2026-12-12 00:16:07.433 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is not a symbolic link
+2026-12-12 00:16:07.433 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is readable
+2026-12-12 00:16:07.433 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is writeable
+2026-12-12 00:16:07.434 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/766C11E0-B3A0-4752-A89C-13EB6F38825C/data/Containers/Data/Application/555420C4-2A32-403B-9E25-366933197061/Library
+2026-12-12 00:16:07.434 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:16:07.434 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:16:07.434 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Size: 		160 bytes
+2026-12-12 00:16:07.434 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File inode: 		3158827
+2026-12-12 00:16:07.434 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File user ID: 		501
+2026-12-12 00:16:07.434 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File group ID: 		20
+2026-12-12 00:16:07.434 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   File Permissions:
+2026-12-12 00:16:07.434 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: d
+2026-12-12 00:16:07.434 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   755
+2026-12-12 00:16:07.434 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is not a symbolic link
+2026-12-12 00:16:07.434 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is readable
+2026-12-12 00:16:07.434 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   component is writeable
+2026-12-12 00:16:07.434 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Failed to stat path '/Users/runner/Library/Developer/CoreSimulator/Devices/766C11E0-B3A0-4752-A89C-13EB6F38825C/data/Containers/Data/Application/555420C4-2A32-403B-9E25-366933197061/Library/Application Support', errno 2 / No such file or directory.
+2026-12-12 00:16:07.435 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error:   Sandbox access to file-write-create denied
+2026-12-12 00:16:07.435 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: addPersistentStoreWithType:configuration:URL:options:error: returned error NSCocoaErrorDomain (512)
+2026-12-12 00:16:07.435 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: userInfo:
+2026-12-12 00:16:07.435 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: 	reason : Failed to create file; code = 2
+2026-12-12 00:16:07.435 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: storeType: SQLite
+2026-12-12 00:16:07.435 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: configuration: default
+2026-12-12 00:16:07.435 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: URL: file:///Users/runner/Library/Developer/CoreSimulator/Devices/766C11E0-B3A0-4752-A89C-13EB6F38825C/data/Containers/Data/Application/555420C4-2A32-403B-9E25-366933197061/Library/Application%20Support/default.store
+2026-12-12 00:16:07.437 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: <NSPersistentStoreCoordinator: 0x1060c9600>: Attempting recovery from error encountered during addPersistentStore: 0x1060348a0 Error Domain=NSCocoaErrorDomain Code=512 "The file couldn’t be saved." UserInfo={reason=Failed to create file; code = 2}
+2026-12-12 00:16:07.438 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: During recovery, parent directory path reported as missing
+2026-12-12 00:16:07.447 E  ParadoxHQ[12923:b509] [com.apple.coredata:error] CoreData: error: Recovery attempt while adding <NSPersistentStoreDescription: 0x1060348a0> (type: SQLite, url: file:///Users/runner/Library/Developer/CoreSimulator/Devices/766C11E0-B3A0-4752-A89C-13EB6F38825C/data/Containers/Data/Application/555420C4-2A32-403B-9E25-366933197061/Library/Application%20Support/default.store) was successful!
+2026-12-12 00:16:08.881 E  ParadoxHQ[12923:b509] (libCoreFSCache.dylib) fopen failed for data file: errno = 2 (No such file or directory)
+2026-12-12 00:16:09.129 E  ParadoxHQ[12923:b509] (libCoreFSCache.dylib) fopen failed for data file: errno = 2 (No such file or directory)
+2026-12-12 00:17:16.983 E  ParadoxHQ[15040:cca9] [com.apple.app_launch_measurement:General] Failed to send CA Event for app launch measurements for ca_event_type: 0 event_name: com.apple.app_launch_measurement.FirstFramePresentationMetric
+2026-12-12 00:17:17.164 E  ParadoxHQ[15040:cca9] [com.apple.app_launch_measurement:General] Failed to send CA Event for app launch measurements for ca_event_type: 1 event_name: com.apple.app_launch_measurement.ExtendedLaunchMetrics

@@ -1,0 +1,200 @@
+◇ Test run started.
+✔ Test run with 160 tests in 27 suites passed after 6.093 seconds.
+** TEST SUCCEEDED **
+2026-12-12 00:10:15.398207+0000 ParadoxHQ[3025:14183] [error] CoreData: error: Failed to stat path '/Users/runner/Library/Developer/CoreSimulator/Devices/EDC6EEC2-B004-4673-96EA-C5EA1FF59B25/data/Containers/Data/Application/31299907-2856-4039-A99C-CF6025A5D09C/Library/Application Support/default.store', errno 2 / No such file or directory.
+2026-12-12 00:10:15.398418+0000 ParadoxHQ[3025:14183] [error] CoreData: error: Executing as effective user 501
+2026-12-12 00:10:15.398489+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Sandbox access to file-write-create denied
+2026-12-12 00:10:15.398544+0000 ParadoxHQ[3025:14183] [error] CoreData: error: Failed to statfs file; errno 2 / No such file or directory.
+2026-12-12 00:10:15.404101+0000 ParadoxHQ[3025:14183] [error] CoreData: error: Information for file system
+2026-12-12 00:10:15.404229+0000 ParadoxHQ[3025:14183] [error] CoreData: error: ---------------------------
+2026-12-12 00:10:15.404379+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File system type: 		0
+2026-12-12 00:10:15.404511+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File system flags: 		0
+2026-12-12 00:10:15.404625+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Total data blocks: 		0
+2026-12-12 00:10:15.404722+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Free data blocks: 		0
+2026-12-12 00:10:28.530038+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Free blocks for nonsuperuser:	0
+2026-12-12 00:10:28.530617+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Total i-nodes: 			0
+2026-12-12 00:10:28.530712+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File system ID: 		0, 0
+2026-12-12 00:10:28.530793+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Free i-nodes: 			0
+2026-12-12 00:10:28.530863+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Owner UID: 			0
+2026-12-12 00:10:28.530916+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Filesystem type name:
+2026-12-12 00:10:28.530984+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Mount on name:
+2026-12-12 00:10:28.531055+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Mount from name:
+2026-12-12 00:10:28.771105+0000 ParadoxHQ[3025:14183] [error] CoreData: error: Failed to stat path '/Users/runner/Library/Developer/CoreSimulator/Devices/EDC6EEC2-B004-4673-96EA-C5EA1FF59B25/data/Containers/Data/Application/31299907-2856-4039-A99C-CF6025A5D09C/Library/Application Support', errno 2 / No such file or directory.
+2026-12-12 00:10:28.771223+0000 ParadoxHQ[3025:14183] [error] CoreData: error: Executing as effective user 501
+2026-12-12 00:10:28.771318+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Sandbox access to file-write-create denied
+2026-12-12 00:10:28.866799+0000 ParadoxHQ[3025:14183] [error] CoreData: error: Failed to statfs file; errno 2 / No such file or directory.
+2026-12-12 00:10:28.866961+0000 ParadoxHQ[3025:14183] [error] CoreData: error: Information for file system
+2026-12-12 00:10:28.867028+0000 ParadoxHQ[3025:14183] [error] CoreData: error: ---------------------------
+2026-12-12 00:10:28.867076+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File system type: 		0
+2026-12-12 00:10:28.867123+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File system flags: 		0
+2026-12-12 00:10:28.867173+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Total data blocks: 		0
+2026-12-12 00:10:28.867229+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Free data blocks: 		0
+2026-12-12 00:10:28.867554+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Free blocks for nonsuperuser:	0
+2026-12-12 00:10:28.867762+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Total i-nodes: 			0
+2026-12-12 00:10:28.867892+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File system ID: 		0, 0
+2026-12-12 00:10:28.868005+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Free i-nodes: 			0
+2026-12-12 00:10:28.868121+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Owner UID: 			0
+2026-12-12 00:10:28.868245+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Filesystem type name:
+2026-12-12 00:10:28.868348+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Mount on name:
+2026-12-12 00:10:29.010254+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Mount from name:
+2026-12-12 00:10:29.010394+0000 ParadoxHQ[3025:14183] [error] CoreData: error: Executing as effective user 501
+2026-12-12 00:10:29.010462+0000 ParadoxHQ[3025:14183] [error] CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/EDC6EEC2-B004-4673-96EA-C5EA1FF59B25/data/Containers/Data/Application/31299907-2856-4039-A99C-CF6025A5D09C/Library
+2026-12-12 00:10:29.010551+0000 ParadoxHQ[3025:14183] [error] CoreData: error: ---------------------------
+2026-12-12 00:10:29.010606+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:10:29.010710+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:10:29.010791+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File Size: 		160 bytes
+2026-12-12 00:10:29.010951+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File inode: 		3125732
+2026-12-12 00:10:29.011063+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File user ID: 		501
+2026-12-12 00:10:29.011173+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File group ID: 		20
+2026-12-12 00:10:29.011265+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File Permissions:
+2026-12-12 00:10:29.011366+0000 ParadoxHQ[3025:14183] [error] CoreData: error: d
+2026-12-12 00:10:29.011503+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   755
+2026-12-12 00:10:29.011605+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   file is not a symbolic link
+2026-12-12 00:10:29.011746+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Sandbox access to file-write-create allowed
+2026-12-12 00:10:29.011860+0000 ParadoxHQ[3025:14183] [error] CoreData: error: Information for file system
+2026-12-12 00:10:29.011959+0000 ParadoxHQ[3025:14183] [error] CoreData: error: ---------------------------
+2026-12-12 00:10:29.012012+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File system type: 		0x1a
+2026-12-12 00:10:29.012059+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File system flags: 		0x4909000
+2026-12-12 00:10:29.091994+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   MNT_JOURNALED
+2026-12-12 00:10:29.092097+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Total data blocks: 		83758080
+2026-12-12 00:10:29.092170+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Free data blocks: 		24488808
+2026-12-12 00:10:29.092222+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Free blocks for nonsuperuser:	24488808
+2026-12-12 00:10:29.092273+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Total i-nodes: 			981487853
+2026-12-12 00:10:29.092317+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File system ID: 		0x100000f, 0x1a
+2026-12-12 00:10:29.092395+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Free i-nodes: 			979552320
+2026-12-12 00:10:29.093145+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Owner UID: 			0
+2026-12-12 00:10:29.093265+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Filesystem type name: 		apfs
+2026-12-12 00:10:29.093375+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Mount on name: 			/System/Volumes/Data
+2026-12-12 00:10:29.093469+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Mount from name: 		/dev/disk2s5
+2026-12-12 00:10:29.093625+0000 ParadoxHQ[3025:14183] [error] CoreData: error: Executing as effective user 501
+2026-12-12 00:10:29.093728+0000 ParadoxHQ[3025:14183] [error] CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/EDC6EEC2-B004-4673-96EA-C5EA1FF59B25/data/Containers/Data/Application/31299907-2856-4039-A99C-CF6025A5D09C
+2026-12-12 00:10:29.093845+0000 ParadoxHQ[3025:14183] [error] CoreData: error: ---------------------------
+2026-12-12 00:10:29.093967+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:10:29.094078+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:10:29.094177+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File Size: 		224 bytes
+2026-12-12 00:10:29.094283+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File inode: 		3125730
+2026-12-12 00:10:29.094375+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File user ID: 		501
+2026-12-12 00:10:29.094466+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File group ID: 		20
+2026-12-12 00:10:29.094574+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File Permissions:
+2026-12-12 00:10:29.094707+0000 ParadoxHQ[3025:14183] [error] CoreData: error: d
+2026-12-12 00:10:29.094817+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   755
+2026-12-12 00:10:29.094914+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   file is not a symbolic link
+2026-12-12 00:10:29.095048+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Sandbox access to file-write-create allowed
+2026-12-12 00:10:29.095178+0000 ParadoxHQ[3025:14183] [error] CoreData: error: Executing as effective user 501
+2026-12-12 00:10:29.095282+0000 ParadoxHQ[3025:14183] [error] CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/EDC6EEC2-B004-4673-96EA-C5EA1FF59B25/data/Containers/Data/Application
+2026-12-12 00:10:29.095382+0000 ParadoxHQ[3025:14183] [error] CoreData: error: ---------------------------
+2026-12-12 00:10:29.095479+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:10:29.095563+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:10:29.095652+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File Size: 		4768 bytes
+2026-12-12 00:10:29.095740+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File inode: 		3115339
+2026-12-12 00:10:29.175832+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File user ID: 		501
+2026-12-12 00:10:29.175955+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File group ID: 		20
+2026-12-12 00:10:29.176034+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File Permissions:
+2026-12-12 00:10:29.176090+0000 ParadoxHQ[3025:14183] [error] CoreData: error: d
+2026-12-12 00:10:29.176142+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   755
+2026-12-12 00:10:29.176189+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   file is not a symbolic link
+2026-12-12 00:10:29.176327+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Sandbox access to file-write-create allowed
+2026-12-12 00:10:29.176530+0000 ParadoxHQ[3025:14183] [error] CoreData: error: Executing as effective user 501
+2026-12-12 00:10:29.176648+0000 ParadoxHQ[3025:14183] [error] CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/EDC6EEC2-B004-4673-96EA-C5EA1FF59B25/data/Containers/Data
+2026-12-12 00:10:29.176752+0000 ParadoxHQ[3025:14183] [error] CoreData: error: ---------------------------
+2026-12-12 00:10:29.176850+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:10:29.176960+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:10:29.177067+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File Size: 		192 bytes
+2026-12-12 00:10:29.177173+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File inode: 		3115164
+2026-12-12 00:10:29.177274+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File user ID: 		501
+2026-12-12 00:10:29.177372+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File group ID: 		20
+2026-12-12 00:10:29.177468+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File Permissions:
+2026-12-12 00:10:29.177556+0000 ParadoxHQ[3025:14183] [error] CoreData: error: d
+2026-12-12 00:10:29.177652+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   755
+2026-12-12 00:10:29.177761+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   file is not a symbolic link
+2026-12-12 00:10:29.177896+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Sandbox access to file-write-create allowed
+2026-12-12 00:10:29.178023+0000 ParadoxHQ[3025:14183] [error] CoreData: error: Executing as effective user 501
+2026-12-12 00:10:29.178127+0000 ParadoxHQ[3025:14183] [error] CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/EDC6EEC2-B004-4673-96EA-C5EA1FF59B25/data/Containers
+2026-12-12 00:10:29.178222+0000 ParadoxHQ[3025:14183] [error] CoreData: error: ---------------------------
+2026-12-12 00:10:29.178312+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:10:29.178398+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:10:29.178479+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File Size: 		224 bytes
+2026-12-12 00:10:29.243689+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File inode: 		3115145
+2026-12-12 00:10:29.243779+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File user ID: 		501
+2026-12-12 00:10:29.243847+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File group ID: 		20
+2026-12-12 00:10:29.243906+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File Permissions:
+2026-12-12 00:10:29.243951+0000 ParadoxHQ[3025:14183] [error] CoreData: error: d
+2026-12-12 00:10:29.244004+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   755
+2026-12-12 00:10:29.244068+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   file is not a symbolic link
+2026-12-12 00:10:29.244854+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Sandbox access to file-write-create allowed
+2026-12-12 00:10:29.244961+0000 ParadoxHQ[3025:14183] [error] CoreData: error: Executing as effective user 501
+2026-12-12 00:10:29.245021+0000 ParadoxHQ[3025:14183] [error] CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/EDC6EEC2-B004-4673-96EA-C5EA1FF59B25/data
+2026-12-12 00:10:29.245071+0000 ParadoxHQ[3025:14183] [error] CoreData: error: ---------------------------
+2026-12-12 00:10:29.245141+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:10:29.245188+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:10:29.254932+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File Size: 		384 bytes
+2026-12-12 00:10:29.255034+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File inode: 		2399253
+2026-12-12 00:10:29.255108+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File user ID: 		501
+2026-12-12 00:10:29.255168+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File group ID: 		20
+2026-12-12 00:10:29.255217+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File Permissions:
+2026-12-12 00:10:29.255268+0000 ParadoxHQ[3025:14183] [error] CoreData: error: d
+2026-12-12 00:10:29.255324+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   775
+2026-12-12 00:10:29.255379+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   file is not a symbolic link
+2026-12-12 00:10:29.260295+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Sandbox access to file-write-create allowed
+2026-12-12 00:10:29.260416+0000 ParadoxHQ[3025:14183] [error] CoreData: error: Executing as effective user 501
+2026-12-12 00:10:29.260492+0000 ParadoxHQ[3025:14183] [error] CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/EDC6EEC2-B004-4673-96EA-C5EA1FF59B25
+2026-12-12 00:10:29.260542+0000 ParadoxHQ[3025:14183] [error] CoreData: error: ---------------------------
+2026-12-12 00:10:29.260589+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:10:29.270129+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:10:29.270224+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File Size: 		160 bytes
+2026-12-12 00:10:29.270284+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File inode: 		2399252
+2026-12-12 00:10:29.270331+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File user ID: 		501
+2026-12-12 00:10:29.270388+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File group ID: 		20
+2026-12-12 00:10:29.270436+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File Permissions:
+2026-12-12 00:10:29.270481+0000 ParadoxHQ[3025:14183] [error] CoreData: error: d
+2026-12-12 00:10:29.271996+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   755
+2026-12-12 00:10:29.272086+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   file is not a symbolic link
+2026-12-12 00:10:29.272232+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Sandbox access to file-write-create allowed
+2026-12-12 00:10:29.272313+0000 ParadoxHQ[3025:14183] [error] CoreData: error: Executing as effective user 501
+2026-12-12 00:10:29.272369+0000 ParadoxHQ[3025:14183] [error] CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices
+2026-12-12 00:10:29.272432+0000 ParadoxHQ[3025:14183] [error] CoreData: error: ---------------------------
+2026-12-12 00:10:29.272504+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:10:29.276185+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:10:29.276267+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File Size: 		2016 bytes
+2026-12-12 00:10:29.276328+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File inode: 		2376687
+2026-12-12 00:10:29.276384+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File user ID: 		501
+2026-12-12 00:10:29.276436+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File group ID: 		20
+2026-12-12 00:10:29.276489+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File Permissions:
+2026-12-12 00:10:29.276535+0000 ParadoxHQ[3025:14183] [error] CoreData: error: d
+2026-12-12 00:10:29.277307+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   755
+2026-12-12 00:10:29.277370+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   file is not a symbolic link
+2026-12-12 00:10:29.277481+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Sandbox access to file-write-create allowed
+2026-12-12 00:10:29.277566+0000 ParadoxHQ[3025:14183] [error] CoreData: error: Executing as effective user 501
+2026-12-12 00:10:29.277621+0000 ParadoxHQ[3025:14183] [error] CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator
+2026-12-12 00:10:29.277668+0000 ParadoxHQ[3025:14183] [error] CoreData: error: ---------------------------
+2026-12-12 00:10:29.279271+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:10:29.279356+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:10:29.279426+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File Size: 		160 bytes
+2026-12-12 00:10:29.279490+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File inode: 		2376664
+2026-12-12 00:10:29.279538+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File user ID: 		501
+2026-12-12 00:10:29.279581+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File group ID: 		20
+2026-12-12 00:10:29.279625+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File Permissions:
+2026-12-12 00:10:29.279686+0000 ParadoxHQ[3025:14183] [error] CoreData: error: d
+2026-12-12 00:10:29.280982+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   755
+2026-12-12 00:10:29.281054+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   file is not a symbolic link
+2026-12-12 00:10:29.281140+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Sandbox access to file-write-create allowed
+2026-12-12 00:10:29.281206+0000 ParadoxHQ[3025:14183] [error] CoreData: error: Executing as effective user 501
+2026-12-12 00:10:29.281255+0000 ParadoxHQ[3025:14183] [error] CoreData: error: Information for /Users/runner/Library/Developer
+2026-12-12 00:10:29.281320+0000 ParadoxHQ[3025:14183] [error] CoreData: error: ---------------------------
+2026-12-12 00:10:29.372329+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:10:29.372469+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:10:29.372536+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File Size: 		160 bytes
+2026-12-12 00:10:29.372610+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File inode: 		2376651
+2026-12-12 00:10:29.372663+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File user ID: 		501
+2026-12-12 00:10:29.372714+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File group ID: 		20
+2026-12-12 00:10:29.372763+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File Permissions:
+2026-12-12 00:10:29.372841+0000 ParadoxHQ[3025:14183] [error] CoreData: error: d
+2026-12-12 00:10:29.373009+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   755
+2026-12-12 00:10:29.373125+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   file is not a symbolic link
+2026-12-12 00:10:29.373260+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Sandbox access to file-write-create allowed
+2026-12-12 00:10:29.373390+0000 ParadoxHQ[3025:14183] [error] CoreData: error: Executing as effective user 501
+2026-12-12 00:10:29.373557+0000 ParadoxHQ[3025:14183] [error] CoreData: error: Information for /Users/runner/Library
+2026-12-12 00:10:29.373656+0000 ParadoxHQ[3025:14183] [error] CoreData: error: ---------------------------
+2026-12-12 00:10:29.373750+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File Device ID: 	0
+2026-12-12 00:10:29.373856+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   Device ID: 		16777231
+2026-12-12 00:10:29.373960+0000 ParadoxHQ[3025:14183] [error] CoreData: error:   File Size: 		2688 bytes

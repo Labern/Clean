@@ -1,0 +1,10 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-12 00:14:09.452 E  ParadoxHQ[10296:8fa4] [com.apple.extensionkit:default] Failed to resolve host network app id to config: bundleID: com.apple.WebKit.Networking instance ID: Optional([_EXExtensionInstanceIdentifier: F7B1EF2E-F5BE-4A85-88D5-B737D9481DC8])
+2026-12-12 00:14:09.849 E  ParadoxHQ[10296:8f8e] [com.apple.WebKit:ResourceLoadStatistics] Failed to request storage access quirks from WebPrivacy.
+2026-12-12 00:14:09.849 E  ParadoxHQ[10296:8f8e] [com.apple.WebKit:ResourceLoadStatistics] Failed to request known fingerprinting scripts from WebPrivacy: Error Domain=WebPrivacyErrorDomain Code=1001 "List data not found" UserInfo={NSLocalizedDescription=List data not found}
+2026-12-12 00:14:09.849 E  ParadoxHQ[10296:8f8e] [com.apple.WebKit:ResourceLoadStatistics] Failed to request storage access user agent string quirks from WebPrivacy.
+2026-12-12 00:14:10.161 E  ParadoxHQ[10296:8f8e] [com.apple.WebKit:ResourceLoadStatistics] Failed to request query parameters from WebPrivacy.
+2026-12-12 00:14:10.262 E  ParadoxHQ[10296:92e2] [com.apple.WebKit:ResourceLoadStatistics] WebContent[10664] Unable to filter tracking query parameters (missing data)
+2026-12-12 00:14:10.285 E  ParadoxHQ[10296:92e2] [com.apple.WebKit:ResourceLoadStatistics] WebContent[10664] Unable to hide query parameters from script (missing data)
+2026-12-12 00:14:10.288 E  ParadoxHQ[10296:8f8e] [com.apple.WebKit:ResourceLoadStatistics] Failed to request allowed query parameters from WebPrivacy.
+2026-12-12 00:14:10.402 E  ParadoxHQ[10296:8f8e] [com.apple.WebKit:ResourceLoadStatistics] Failed to request restricted opener domains from WebPrivacy

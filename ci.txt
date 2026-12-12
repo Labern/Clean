@@ -1,0 +1,11 @@
+commit 3f66ed308e6aea74868444a7e9f0e938e990a009
+Xcode 26.6
+Build version 17F113
+    iPhone 17 Pro (EDC6EEC2-B004-4673-96EA-C5EA1FF59B25) (Shutdown) 
+CUSTOM_APPICONS = AppIcon-Custom-citest01
+xcodebuild exit 0
+custom icon baked into the app: yes
+designer.html logos.js 
+ipad:     iPad Pro 13-inch (M5) (766C11E0-B3A0-4752-A89C-13EB6F38825C) (Shutdown) 
+ipad booting Sat Dec 12 00:14:25 UTC 2026
+ipad booted Sat Dec 12 00:15:32 UTC 2026
