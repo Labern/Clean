@@ -58,8 +58,94 @@ struct NotesView: View {
     @AppStorage("notes-show-done") private var showDone = true
     /// The section being made or changed.
     @State private var section: SectionDraft? = nil
+    @Environment(\.horizontalSizeClass) private var size
+    /// On iPad, the note open beside the list.
+    @State private var chosen: Note? = nil
+    private var wide: Bool { size == .regular }
 
     var body: some View {
+        if wide {
+            // iPad: the notes on the left, the one being written beside them.
+            NavigationSplitView {
+                list
+                    .navigationSplitViewColumnWidth(min: Wide.listMin, ideal: Wide.listIdeal, max: Wide.listMax)
+            } detail: {
+                NavigationStack {
+                    if let chosen, !chosen.isDeleted {
+                        NoteEditor(note: chosen)
+                            .id(chosen.persistentModelID)
+                            .environment(\.leave, { self.chosen = nil })
+                    } else {
+                        Text(notes.isEmpty ? "Nothing written yet." : "Choose a note, or write a new one.")
+                            .font(Face.style(.body))
+                            .foregroundStyle(Ink.muted)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .background(Ink.ground)
+                    }
+                }
+            }
+            .navigationSplitViewStyle(.balanced)
+            .onAppear {
+                if Launch.screen == "note", chosen == nil { chosen = notes.first }
+            }
+        } else {
+            NavigationStack(path: $path) {
+                list
+                    .navigationDestination(for: Note.self) { NoteEditor(note: $0) }
+                    .onAppear {
+                        // The cloud build opens straight into a note to photograph the editor.
+                        if Launch.screen == "note", path.isEmpty, let first = notes.first {
+                            path = [first]
+                        }
+                    }
+            }
+        }
+    }
+
+    /// Every note: the chart, search, sections, then pinned, the rest and the Done list.
+    /// On iPad the list carries the choice of note shown beside it.
+    private var list: some View {
+        Group {
+            if wide {
+                List(selection: $chosen) { rows }
+            } else {
+                List { rows }
+            }
+        }
+            .sensoryFeedback(.selection, trigger: showDone)
+            .listStyle(.insetGrouped)
+            .contentMargins(.top, 0, for: .scrollContent)
+            .scrollContentBackground(.hidden)
+            .scrollDismissesKeyboard(.interactively)
+            .statusBarFade()
+            .background(Ink.ground)
+            .toolbar(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .bottom, alignment: .trailing) {
+                Button(action: write) {
+                    Image(systemName: "square.and.pencil")
+                        .font(Face.at(20, .semibold))
+                        .foregroundStyle(Ink.buttonInk)
+                        .frame(width: 58, height: 58)
+                        .background(Ink.button, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("New note")
+                .padding(.trailing, 18)
+                .padding(.bottom, 10)
+            }
+            .onChange(of: projects.map(\.persistentModelID)) { _, ids in
+                // A chosen section that has been deleted lets go.
+                if let chosen = only, !ids.contains(chosen.persistentModelID) { only = nil }
+            }
+            .sheet(item: $section) { draft in
+                SectionEditor(project: draft.project) { made in
+                    withAnimation(.snappy) { only = made }
+                }
+            }
+    }
+
+    @ViewBuilder
+    private var rows: some View {
         let shown = notes.filter { note in
             NoteText.matches(note.text, search) && (only == nil || note.project === only)
         }
@@ -67,8 +153,6 @@ struct NotesView: View {
         let rest = shown.filter { !$0.pinned && !$0.done }
         let done = Note.doneOrder(shown)
 
-        NavigationStack(path: $path) {
-            List {
                 Section {
                     VStack(alignment: .leading, spacing: 14) {
                         Heading(title: "Notes", detail: notes.isEmpty ? "" : "\(notes.count)")
@@ -141,45 +225,6 @@ struct NotesView: View {
                         .accessibilityLabel(showDone ? "Hide done notes" : "Show done notes")
                     }
                 }
-            }
-            .sensoryFeedback(.selection, trigger: showDone)
-            .listStyle(.insetGrouped)
-            .contentMargins(.top, 0, for: .scrollContent)
-            .scrollContentBackground(.hidden)
-            .scrollDismissesKeyboard(.interactively)
-            .statusBarFade()
-            .background(Ink.ground)
-            .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(for: Note.self) { NoteEditor(note: $0) }
-            .safeAreaInset(edge: .bottom, alignment: .trailing) {
-                Button(action: write) {
-                    Image(systemName: "square.and.pencil")
-                        .font(Face.at(20, .semibold))
-                        .foregroundStyle(Ink.buttonInk)
-                        .frame(width: 58, height: 58)
-                        .background(Ink.button, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("New note")
-                .padding(.trailing, 18)
-                .padding(.bottom, 10)
-            }
-            .onChange(of: projects.map(\.persistentModelID)) { _, ids in
-                // A chosen section that has been deleted lets go.
-                if let chosen = only, !ids.contains(chosen.persistentModelID) { only = nil }
-            }
-            .sheet(item: $section) { draft in
-                SectionEditor(project: draft.project) { made in
-                    withAnimation(.snappy) { only = made }
-                }
-            }
-            .onAppear {
-                // The cloud build opens straight into a note to photograph the editor.
-                if Launch.screen == "note", path.isEmpty, let first = notes.first {
-                    path = [first]
-                }
-            }
-        }
     }
 
     private func label(_ text: String) -> some View {
@@ -192,7 +237,7 @@ struct NotesView: View {
         let note = Note(project: only)
         context.insert(note)
         search = ""
-        path = [note]
+        if wide { chosen = note } else { path = [note] }
     }
 }
 
@@ -575,6 +620,8 @@ struct NoteEditor: View {
     @Query(sort: \Project.order) private var projects: [Project]
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.leave) private var leave
+    @Environment(\.horizontalSizeClass) private var size
     @State private var typing = false
     @State private var deleting = false
     @State private var madeToDo: String? = nil
@@ -602,7 +649,8 @@ struct NoteEditor: View {
             .padding(.horizontal, 12)
             .background(Ink.ground)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar(.hidden, for: .tabBar)
+            // On the phone the page is the whole screen; on iPad it sits beside the list, with the sidebar.
+            .toolbar(size == .regular ? .automatic : .hidden, for: .tabBar)
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     VStack(spacing: 0) {
@@ -675,7 +723,7 @@ struct NoteEditor: View {
                 Button("Delete", role: .destructive) {
                     // Leave the note first, so the editor never draws one that's gone.
                     let doomed = note
-                    dismiss()
+                    if let leave { leave() } else { dismiss() }
                     Task { @MainActor in
                         try? await Task.sleep(for: .milliseconds(450))
                         context.delete(doomed)

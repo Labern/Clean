@@ -71,6 +71,9 @@ struct TodayView: View {
     @State private var refreshing = false
     @State private var path = NavigationPath()
     @AppStorage(Layout.work.key) private var layout = ""
+    @Environment(\.horizontalSizeClass) private var size
+    /// An iPad with room: the cards go in two columns.
+    private var wide: Bool { size == .regular }
 
     static let names = ["work": "Work", "mylist": "My list", "focus": "Projects", "needs": "Needs you", "balance": "This month"]
 
@@ -83,36 +86,26 @@ struct TodayView: View {
                         .padding(.top, 6)
 
                     // The cards, in the order chosen: hold one and drop it on another to move it.
-                    ForEach(Array(Layout.order(layout, Layout.work.cards).enumerated()), id: \.element) { index, card in
-                        Arranged(card: card, name: Self.names[card] ?? card, tab: Layout.work) {
-                            switch card {
-                            case "work":
-                                WorkCard { path.append($0) }
-                            case "mylist":
-                                if let mine = projects.first(where: \.isPersonal) {
-                                    MyListCard(project: mine, open: { path.append($0) }, openAll: { path.append(mine) }) {
-                                        // Keep the field being typed in above the keyboard.
-                                        withAnimation(.snappy) { proxy.scrollTo(MyListCard.fieldID, anchor: .bottom) }
-                                    }
-                                }
-                            case "focus":
-                                FocusNow(projects: projects.filter { !$0.isPersonal }) { path.append($0) }
-                            case "needs":
-                                NeedsYou(needs: needs)
-                            default:
-                                // The takings graph lives at the top of Money; the month and the balance stay here.
+                    // On iPad they fall into two columns, still in that order, left then right.
+                    let cards = Array(Layout.order(layout, Layout.work.cards).enumerated())
+                    if wide {
+                        HStack(alignment: .top, spacing: 18) {
+                            ForEach(0..<2, id: \.self) { column in
                                 VStack(alignment: .leading, spacing: 22) {
-                                    if !money.live {
-                                        ExampleBanner { connecting = true }
+                                    ForEach(cards.filter { $0.offset % 2 == column }, id: \.element) { index, card in
+                                        arranged(card, index: index, proxy: proxy)
                                     }
-                                    BalanceTiles()
                                 }
+                                .frame(maxWidth: .infinity, alignment: .top)
                             }
                         }
-                        .rise(index)
+                    } else {
+                        ForEach(cards, id: \.element) { index, card in
+                            arranged(card, index: index, proxy: proxy)
+                        }
                     }
                 }
-                .page()
+                .page(width: wide ? Wide.twoColumns : Wide.column)
             }
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)
@@ -152,6 +145,37 @@ struct TodayView: View {
                 }
             }
         }
+    }
+
+    /// One card on the Work tab, in its `Arranged` wrapper so it can be held and moved.
+    @ViewBuilder
+    private func arranged(_ card: String, index: Int, proxy: ScrollViewProxy) -> some View {
+        Arranged(card: card, name: Self.names[card] ?? card, tab: Layout.work) {
+            switch card {
+            case "work":
+                WorkCard { path.append($0) }
+            case "mylist":
+                if let mine = projects.first(where: \.isPersonal) {
+                    MyListCard(project: mine, open: { path.append($0) }, openAll: { path.append(mine) }) {
+                        // Keep the field being typed in above the keyboard.
+                        withAnimation(.snappy) { proxy.scrollTo(MyListCard.fieldID, anchor: .bottom) }
+                    }
+                }
+            case "focus":
+                FocusNow(projects: projects.filter { !$0.isPersonal }) { path.append($0) }
+            case "needs":
+                NeedsYou(needs: needs)
+            default:
+                // The takings graph lives at the top of Money; the month and the balance stay here.
+                VStack(alignment: .leading, spacing: 22) {
+                    if !money.live {
+                        ExampleBanner { connecting = true }
+                    }
+                    BalanceTiles()
+                }
+            }
+        }
+        .rise(index)
     }
 
     private var needs: [Need] {

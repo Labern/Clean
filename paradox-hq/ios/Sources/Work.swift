@@ -565,6 +565,8 @@ nonisolated enum GitHubWork {
     nonisolated static let claudeFeeds = [
         URL(string: "https://raw.githubusercontent.com/Labern/Clean/stats/claude/claude.json")!,
         URL(string: "https://raw.githubusercontent.com/Labern/Clean/claude/dazzling-cerf-y7p4jg/paradox-hq/stats/cloud.json")!,
+        // The branch TestFlight builds from: cloud sessions working on the app commit their counts there too.
+        URL(string: "https://raw.githubusercontent.com/Labern/Clean/paradox-hq/remember-sign-in/paradox-hq/stats/cloud.json")!,
     ]
     nonisolated static let days = 30
 

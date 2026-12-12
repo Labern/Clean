@@ -270,10 +270,10 @@ nonisolated struct CloudAPI: Sendable {
         }
     }
 
-    /// Adds rows, or replaces the ones with the same id.
-    func put(_ rows: [CloudRow], in table: String) async throws {
+    /// Adds rows, or replaces the ones with the same key (`id`, or `owner,key` for settings).
+    func put(_ rows: [CloudRow], in table: String, key: String = "id") async throws {
         guard !rows.isEmpty else { return }
-        var request = try await ask("rest/v1/\(table)", query: [URLQueryItem(name: "on_conflict", value: "id")])
+        var request = try await ask("rest/v1/\(table)", query: [URLQueryItem(name: "on_conflict", value: key)])
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("resolution=merge-duplicates,return=minimal", forHTTPHeaderField: "Prefer")
@@ -324,6 +324,23 @@ nonisolated struct CloudAPI: Sendable {
     /// Calls one of the project's server functions (Money and Work are read there, so no device holds a key).
     func function(_ name: String, query: [URLQueryItem] = []) async throws -> Data {
         try await send(try await ask("functions/v1/\(name)", query: query))
+    }
+
+    /// One of the signed-in person's own settings, as the site keeps it (nil when never set).
+    func setting(_ key: String) async throws -> JSONValue? {
+        let request = try await ask("rest/v1/settings", query: [URLQueryItem(name: "select", value: "value"),
+                                                               URLQueryItem(name: "key", value: "eq.\(key)")])
+        let found = try JSONDecoder().decode([CloudRow].self, from: try await send(request))
+        return found.first?["value"]
+    }
+
+    /// Asks a server function to read afresh (POST, empty body), as the site and the Mac do.
+    func call(_ name: String) async throws -> Data {
+        var request = try await ask("functions/v1/\(name)")
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = Data("{}".utf8)
+        return try await send(request)
     }
 }
 
