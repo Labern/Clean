@@ -21,7 +21,7 @@ and kept in the Keychain on the phone.
   errors. Launch arguments: `-unlocked YES -sampleNotes YES -screen lock|today|projects|project|cards|notes|note|money|company|widgets|designer`
   (`cards` is the Projects pane). The iPad screens are photographed too, on an iPad Pro simulator turned on its
   side with `-landscape YES` (the simulator has so far stayed upright): `ipad-<screen>.png`, plus `board`,
-  `board-project`, `centre` and `centre-project`. The iPad simulator takes up to 7 minutes to boot on the runner,
+  `board-project`, `centre`, `centre-project` and `centre-line` (the Chronology). The iPad simulator takes up to 7 minutes to boot on the runner,
   and an app launch can be slow there: an all-black shot is the launch screen (its colour is Ground), not a blank
   page (2026-12-11: `ipad-board` came out black, then rendered fine on the next run with a longer wait).
 
@@ -36,11 +36,18 @@ laid out like the phone (`Sources/Wide.swift` holds the widths).
   beside a list can't "go back", so deleting it calls the `leave` environment value (clears the choice) instead of
   `dismiss()`; a note pushed from a project page gets `leave` set to nil so it still goes back.
 - Work sets its cards in two columns, left then right in the chosen order; every `.page()` keeps a readable width.
-- **Command centre** (`CommandCentre.swift`) reads the company's record of every project,
-  `dash/ledger/projects.json` in `Labern/paradoxica-hub` (the dashboard's Projects tab reads the same file), through
-  GitHub's contents API with the GitHub token (the repo is private): `main`, then `claude/command-centre` until
-  that branch merges. Grouped Building, Live, Ideas, Paused, Archived; "Gone quiet" lists building or idea projects
-  untouched for 14 days. The last good copy is kept in Application Support/record.json. `RecordTests`.
+- **Command centre** (`CommandCentre.swift`, `Chronology.swift`): the company's record of every project,
+  `dash/ledger/projects.json` in `Labern/paradoxica-hub`, read **the way the site reads it**: signed in, it asks the
+  server what the site asks (`work`, then `tally` until `complete`, at most 8 rounds, then `ledger`) when the last
+  reading is over a minute old, else the `readings` row `ledger`; signed out, GitHub's contents API with the token.
+  The iPad has it as a section; the iPhone opens it from Company. Every client must show the same numbers, so the app
+  never counts anything itself: it shows the server's `totals`, `projects[].live.frames` (Today, Week, Month, Year,
+  All time, each versions `n` and with-Claude `c`), `live.milestones`, `chronology` and `counted`
+  (`dash/CONTRACT.md`). The time frame is the synced setting `projects-frame` (the `settings` table, as the site).
+  Chronology is the site's straight line (`ChronologyLayout` ports `Chronology` in `dash/site/js/projects.js`:
+  even time except where events crowd, rows alternating above and below, the frame is the zoom); on iPad it is drawn
+  beside the list. Groups: Building, Live, Ideas, Paused, Archived, most versions in the frame first; "Gone quiet"
+  lists building or idea projects untouched for 14 days. Last good copy: Application Support/record.json. `RecordTests`.
 
 ## Cards can be rearranged (Work, Money, Company)
 `Sources/Layout.swift`. Every card on those tabs sits in an `Arranged` wrapper: hold it,

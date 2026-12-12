@@ -120,7 +120,7 @@ struct CompanyView: View {
             .navigationDestination(isPresented: $centre) { CommandCentre() }
             .onAppear {
                 // The cloud build opens the phone's command centre to photograph it.
-                if Launch.screen == "centre", size != .regular { centre = true }
+                if ["centre", "centre-line"].contains(Launch.screen), size != .regular { centre = true }
             }
             .sheet(item: $draft) { DeadlineEditor(draft: $0) }
             .fileImporter(isPresented: Binding(get: { picking != nil }, set: { if !$0 { picking = nil } }),

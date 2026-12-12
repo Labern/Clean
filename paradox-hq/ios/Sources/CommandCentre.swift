@@ -11,6 +11,57 @@ nonisolated struct RecordFile: Codable, Equatable, Sendable {
     var projects: [RecordProject]
     var fetched: String? = nil
     var problem: String? = nil
+    /// Every version ever pushed, counted by the server in each time frame (all projects together).
+    var totals: RecordFrames? = nil
+    /// Every dated event of every project, newest first: the line in Chronology.
+    var chronology: [RecordMoment]? = nil
+    /// How far the server has got through the whole history.
+    var counted: RecordCounted? = nil
+}
+
+/// Versions, and how many of them were made with Claude.
+nonisolated struct RecordTally: Codable, Hashable, Sendable {
+    var n: Int
+    var c: Int
+}
+
+/// The same count in every time frame, and the day of the first version.
+nonisolated struct RecordFrames: Codable, Hashable, Sendable {
+    var today: RecordTally?
+    var week: RecordTally?
+    var month: RecordTally?
+    var year: RecordTally?
+    var all: RecordTally?
+    var first: String?
+
+    subscript(_ frame: RecordFrame) -> RecordTally {
+        let found: RecordTally? = switch frame {
+        case .today: today
+        case .week: week
+        case .month: month
+        case .year: year
+        case .all: all
+        }
+        return found ?? RecordTally(n: 0, c: 0)
+    }
+}
+
+/// One event on the line: a start, a release, a redesign, an idea, a note.
+nonisolated struct RecordMoment: Codable, Hashable, Sendable {
+    var date: String
+    var id: String?
+    var name: String?
+    var type: String?
+    var text: String?
+    var link: String?
+}
+
+nonisolated struct RecordCounted: Codable, Hashable, Sendable {
+    var complete: Bool?
+    var read: Int?
+    var repos: Int?
+    var fetched: String?
+    var problem: String?
 }
 
 nonisolated struct RecordProject: Codable, Identifiable, Hashable, Sendable {
@@ -26,6 +77,8 @@ nonisolated struct RecordProject: Codable, Identifiable, Hashable, Sendable {
     nonisolated struct Event: Codable, Hashable, Sendable {
         var date: String
         var event: String
+        /// started, shipped, released, idea, redesign, milestone or note.
+        var type: String? = nil
     }
 
     var id: String
@@ -57,6 +110,10 @@ nonisolated struct RecordProject: Codable, Identifiable, Hashable, Sendable {
         var claude7: Int?
         var recent: [Change]?
         var active: Bool?
+        /// Its versions in every time frame, from the server's count of the whole history.
+        var frames: RecordFrames? = nil
+        /// What GitHub shows happened to it: began, releases, versions that say they shipped.
+        var milestones: [RecordMoment]? = nil
     }
     nonisolated struct Change: Codable, Hashable, Sendable {
         var date: String?
@@ -117,10 +174,25 @@ nonisolated enum Records {
         return Calendar.current.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
     }
 
-    static func group(_ projects: [RecordProject], _ status: RecordStatus) -> [RecordProject] {
-        projects
+    /// One status's projects, last touched first; in a time frame shorter than all time, the most versions
+    /// in that frame first (as the site sorts them), the last touched breaking ties.
+    static func group(_ projects: [RecordProject], _ status: RecordStatus, by frame: RecordFrame = .all) -> [RecordProject] {
+        let recent = projects
             .filter { ($0.status ?? "paused") == status.rawValue }
             .sorted { ($0.lastDay ?? "") > ($1.lastDay ?? "") }
+        guard frame != .all else { return recent }
+        let count = { (p: RecordProject) in p.live?.frames?[frame].n ?? 0 }
+        return recent.enumerated()
+            .sorted { count($0.element) != count($1.element) ? count($0.element) > count($1.element) : $0.offset < $1.offset }
+            .map(\.element)
+    }
+
+    /// What goes on the line: the server's chronology, or every project's history until it sends one.
+    static func moments(_ file: RecordFile?) -> [RecordMoment] {
+        if let chronology = file?.chronology { return chronology }
+        return (file?.projects ?? [])
+            .flatMap { p in (p.history ?? []).map { RecordMoment(date: $0.date, id: p.id, name: p.name, type: $0.type ?? "note", text: $0.event) } }
+            .sorted { $0.date > $1.date }
     }
 
     /// Building or an idea, and not touched for two weeks: the reminders.
@@ -187,10 +259,11 @@ nonisolated enum Records {
         defer { loading = false }
         var why = ""
         do {
-            if let data = try await cloud.record(fresh: fresh) {
+            if let got = try await cloud.record(fresh: fresh) {
+                let (data, when) = (got.data, got.read)
                 let read = try JSONDecoder().decode(RecordFile.self, from: data)
                 if !read.projects.isEmpty {
-                    keep(read, data: data, via: "Dashboard")
+                    keep(read, data: data, via: "Dashboard", read: when)
                     problem = read.problem ?? ""
                     return
                 }
@@ -228,9 +301,36 @@ nonisolated enum Records {
         }
     }
 
-    private func keep(_ read: RecordFile, data: Data, via: String) {
+    /// The time frame every count is shown in: the synced setting `projects-frame`, as on the site.
+    private(set) var frame: RecordFrame = RecordFrame(rawValue: UserDefaults.standard.string(forKey: RecordFrame.key) ?? "") ?? .week
+
+    /// Shows the record in another time frame, here and on every other device.
+    func choose(_ frame: RecordFrame, cloud: CloudSync) {
+        guard frame != self.frame else { return }
+        self.frame = frame
+        UserDefaults.standard.set(frame.rawValue, forKey: RecordFrame.key)
+        Task { await cloud.save(setting: RecordFrame.key, frame.rawValue) }
+    }
+
+    /// Takes the time frame last chosen on any device.
+    func pullFrame(cloud: CloudSync) async {
+        guard let text = await cloud.setting(RecordFrame.key), let chosen = RecordFrame(rawValue: text) else { return }
+        frame = chosen
+        UserDefaults.standard.set(text, forKey: RecordFrame.key)
+    }
+
+    /// Read more than a minute ago (or never): the site asks afresh then, and so does this.
+    var stale: Bool { fetched.map { Date.now.timeIntervalSince($0) > 60 } ?? true }
+
+    /// Opens the record: the last reading at once, then afresh when that one is old.
+    func open(cloud: CloudSync) async {
+        await refresh(cloud: cloud)
+        if stale, !Launch.unlocked { await refresh(cloud: cloud, fresh: true) }
+    }
+
+    private func keep(_ read: RecordFile, data: Data, via: String, read when: Date? = nil) {
         file = read
-        fetched = .now
+        fetched = when ?? .now
         self.via = via
         try? data.write(to: saved, options: .atomic)
     }
@@ -244,11 +344,16 @@ extension RecordFile {
                       next: "Ship to TestFlight", payment: .init(model: "none", state: "Not sold"),
                       repos: ["Example/hq"], links: [.init(label: "Site", url: "https://example.com")],
                       parent: "first", started: "2026-07-01", touched: "2026-12-11", tags: ["ios"],
-                      history: [.init(date: "2026-07-01", event: "Started"), .init(date: "2026-12-11", event: "iPad version")],
+                      history: [.init(date: "2026-07-01", event: "Started", type: "started"),
+                                .init(date: "2026-12-11", event: "iPad version", type: "redesign")],
                       live: .init(lastPush: "2026-12-11", pushes7: 9, pushes30: 31, claude7: 140,
                                   recent: [.init(date: "2026-12-11", line: "Added: the iPad version", link: nil, session: "session_example"),
                                            .init(date: "2026-12-10", line: "Fixed: sign-in kept", link: nil, session: nil)],
-                                  active: true)),
+                                  active: true,
+                                  frames: .init(today: .init(n: 4, c: 4), week: .init(n: 9, c: 7), month: .init(n: 31, c: 22),
+                                                year: .init(n: 212, c: 140), all: .init(n: 212, c: 140), first: "2026-07-01"),
+                                  milestones: [.init(date: "2026-12-11", type: "milestone", text: "Shipped the iPad version to TestFlight"),
+                                               .init(date: "2026-07-01", type: "started", text: "Began")])),
         RecordProject(id: "first", name: "Example first app", kind: "app", status: "live", stage: "Released",
                       progress: 100, summary: "Where it all began.", next: "Windows version",
                       payment: .init(model: "paid", state: "Test mode", price: "£5"), started: "2026-06-18",
@@ -258,7 +363,18 @@ extension RecordFile {
                       started: "2026-10-01", touched: "2026-10-02"),
         RecordProject(id: "old", name: "Example paused", kind: "site", status: "paused", stage: "On hold",
                       summary: "Paused in the summer.", started: "2026-06-01", touched: "2026-08-01"),
-    ])
+    ],
+    totals: .init(today: .init(n: 6, c: 5), week: .init(n: 24, c: 18), month: .init(n: 96, c: 70),
+                  year: .init(n: 672, c: 410), all: .init(n: 672, c: 410), first: "2026-06-01"),
+    chronology: [
+        .init(date: "2026-12-11", id: "hq", name: "Example HQ", type: "redesign", text: "iPad version"),
+        .init(date: "2026-12-10", id: "first", name: "Example first app", type: "released", text: "Version 2 released"),
+        .init(date: "2026-12-09", id: "hq", name: "Example HQ", type: "milestone", text: "Command centre"),
+        .init(date: "2026-12-08", id: "idea", name: "Example idea", type: "idea", text: "Written down again"),
+        .init(date: "2026-12-06", id: "first", name: "Example first app", type: "shipped", text: "Windows build"),
+        .init(date: "2026-12-05", id: "old", name: "Example paused", type: "note", text: "Paused for now"),
+    ],
+    counted: .init(complete: true, read: 63, repos: 63))
 }
 
 // MARK: - The command centre
@@ -277,6 +393,10 @@ struct CommandCentre: View {
     @Environment(\.horizontalSizeClass) private var size
     @State private var selected: RecordRoute? = nil
     @State private var search = ""
+    /// Chronology: every event on one line, in place of the groups (the site's Chronology filter).
+    @State private var line = Launch.screen == "centre-line"
+    /// A project opened from the line on the phone.
+    @State private var pushed: RecordRoute? = nil
 
     private var wide: Bool { size == .regular }
 
@@ -292,6 +412,18 @@ struct CommandCentre: View {
                         if let id = selected?.id, let project = record.projects.first(where: { $0.id == id }) {
                             CommandDetail(project: project, all: record.projects) { selected = RecordRoute(id: $0) }
                                 .id(project.id)
+                        } else if line {
+                            ScrollView {
+                                VStack(alignment: .leading, spacing: 16) {
+                                    Heading(title: "Chronology", detail: record.frame.title)
+                                    ChronologyLine(moments: moments, frame: record.frame) { selected = RecordRoute(id: $0) }
+                                }
+                                .padding(.horizontal, 20)
+                                .padding(.vertical, 12)
+                            }
+                            .scrollIndicators(.hidden)
+                            .background(Ink.ground)
+                            .toolbar(.hidden, for: .navigationBar)
                         } else {
                             CommandOverview(projects: record.projects)
                         }
@@ -308,9 +440,18 @@ struct CommandCentre: View {
                             CommandDetail(project: project, all: record.projects, open: nil)
                         }
                     }
+                    .navigationDestination(item: $pushed) { route in
+                        if let project = record.projects.first(where: { $0.id == route.id }) {
+                            CommandDetail(project: project, all: record.projects, open: nil)
+                        }
+                    }
             }
         }
-        .task { await record.refresh(cloud: cloud) }
+        .task {
+            await record.pullFrame(cloud: cloud)
+            await record.open(cloud: cloud)
+        }
+        .onChange(of: line) { selected = nil }
         .onAppear {
             if Launch.screen == "centre-project", selected == nil {
                 selected = record.projects.first.map { RecordRoute(id: $0.id) }
@@ -343,7 +484,14 @@ struct CommandCentre: View {
                     if wide {
                         Heading(title: "Command centre", detail: record.projects.isEmpty ? "" : "\(record.projects.count)")
                     }
-                    SearchField(text: $search)
+                    FrameBar()
+                    Picker("Show", selection: $line) {
+                        Text("Projects").tag(false)
+                        Text("Chronology").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .sensoryFeedback(.selection, trigger: line)
+                    if !line { SearchField(text: $search) }
                     if !record.problem.isEmpty {
                         Text(record.problem)
                             .font(Face.style(.footnote))
@@ -354,6 +502,16 @@ struct CommandCentre: View {
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
             }
+            if line && !wide {
+                Section {
+                    ChronologyLine(moments: moments, frame: record.frame) { pushed = RecordRoute(id: $0) }
+                        .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+                        .listRowBackground(Ink.surface)
+                }
+            } else if line {
+                // On iPad the line is drawn beside the list, at full width.
+                EmptyView()
+            } else {
             if !quiet.isEmpty {
                 Section {
                     ForEach(quiet) { row($0, quiet: true) }
@@ -362,7 +520,7 @@ struct CommandCentre: View {
                 }
             }
             ForEach(RecordStatus.allCases) { status in
-                let group = Records.group(shown, status)
+                let group = Records.group(shown, status, by: record.frame)
                 if !group.isEmpty {
                     Section {
                         ForEach(group) { row($0, quiet: false) }
@@ -370,6 +528,7 @@ struct CommandCentre: View {
                         label("\(status.title)  \(group.count)")
                     }
                 }
+            }
             }
             if let fetched = record.fetched, !record.via.isEmpty {
                 Text("\(record.via) · read \(fetched.formatted(.relative(presentation: .named)))")
@@ -401,6 +560,12 @@ struct CommandCentre: View {
                             .foregroundStyle(Ink.muted)
                             .lineLimit(1)
                     }
+                    if let words = project.live?.frames?[record.frame].words, !words.isEmpty {
+                        Text("● \(words)")
+                            .font(Face.style(.caption))
+                            .foregroundStyle(Ink.ok)
+                            .lineLimit(1)
+                    }
                 }
                 Spacer(minLength: 6)
                 if quiet, let idle = project.idle() {
@@ -426,6 +591,9 @@ struct CommandCentre: View {
             .font(Face.at(12, .semibold)).textCase(.uppercase).tracking(0.9)
             .foregroundStyle(Ink.muted)
     }
+
+    /// The server's chronology, or, before it sends one, every project's own history.
+    private var moments: [RecordMoment] { Records.moments(record.file) }
 }
 
 /// With nothing chosen (iPad): the counts, and what is being built right now.
@@ -522,8 +690,23 @@ struct CommandDetail: View {
                     VStack(alignment: .leading, spacing: 12) { standing; payment }
                 }
 
+                if let frames = project.live?.frames {
+                    versions(frames)
+                }
+
                 if let live = project.live {
                     activity(live)
+                }
+
+                if let milestones = project.live?.milestones, !milestones.isEmpty {
+                    SectionHeader(title: "Milestones")
+                    Card {
+                        VStack(alignment: .leading, spacing: 12) {
+                            ForEach(Array(milestones.prefix(12).enumerated()), id: \.offset) { _, moment in
+                                dated(moment.date, word: moment.type, moment.text ?? "")
+                            }
+                        }
+                    }
                 }
 
                 if parent != nil || !children.isEmpty {
@@ -543,16 +726,7 @@ struct CommandDetail: View {
                     Card {
                         VStack(alignment: .leading, spacing: 12) {
                             ForEach(Array(history.reversed().enumerated()), id: \.offset) { _, event in
-                                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                                    Text(event.date)
-                                        .font(Face.style(.caption, .semibold))
-                                        .monospacedDigit()
-                                        .foregroundStyle(Ink.muted)
-                                        .frame(width: 84, alignment: .leading)
-                                    Text(event.event)
-                                        .font(Face.style(.subheadline))
-                                        .foregroundStyle(Ink.body)
-                                }
+                                dated(event.date, word: event.type, event.event)
                             }
                         }
                     }
@@ -608,6 +782,71 @@ struct CommandDetail: View {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    /// Every time frame side by side: versions, and how many were made with Claude. The same numbers as
+    /// the site and the Mac, worked out once on the server.
+    @ViewBuilder
+    private func versions(_ frames: RecordFrames) -> some View {
+        SectionHeader(title: "Versions")
+        Card {
+            VStack(alignment: .leading, spacing: 10) {
+                Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 2) {
+                    GridRow {
+                        ForEach(RecordFrame.allCases) { frame in
+                            Text(frame.title)
+                                .font(Face.style(.caption))
+                                .foregroundStyle(Ink.muted)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                        }
+                    }
+                    GridRow {
+                        ForEach(RecordFrame.allCases) { frame in
+                            Text("\(frames[frame].n)")
+                                .figure(20, value: Double(frames[frame].n))
+                                .foregroundStyle(Ink.head)
+                        }
+                    }
+                    GridRow {
+                        ForEach(RecordFrame.allCases) { frame in
+                            Text(frames[frame].c > 0 ? "\(frames[frame].c) Claude" : " ")
+                                .font(Face.style(.caption))
+                                .foregroundStyle(Ink.muted)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                        }
+                    }
+                }
+                if let first = frames.first {
+                    Text("First version \(ChronologyLine.date(first))")
+                        .font(Face.style(.caption))
+                        .foregroundStyle(Ink.muted)
+                }
+            }
+        }
+    }
+
+    /// A dated line: the day, what kind of event it was in its colour, then what happened.
+    private func dated(_ date: String, word type: String?, _ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(date)
+                .font(Face.style(.caption, .semibold))
+                .monospacedDigit()
+                .foregroundStyle(Ink.muted)
+                .frame(width: 84, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
+                let word = MomentKind.word(type)
+                if !word.isEmpty {
+                    Text(word)
+                        .font(Face.style(.caption, .semibold))
+                        .foregroundStyle(MomentKind.colour(type))
+                }
+                Text(text)
+                    .font(Face.style(.subheadline))
+                    .foregroundStyle(Ink.body)
             }
         }
     }

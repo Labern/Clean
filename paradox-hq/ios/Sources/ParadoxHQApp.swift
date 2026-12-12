@@ -256,7 +256,7 @@ extension RootView {
         case "project", "cards": .projects
         case "note": .notes
         case "board", "board-project": .board
-        case "centre", "centre-project": .centre
+        case "centre", "centre-project", "centre-line": .centre
         default: Screen(rawValue: Launch.screen) ?? .today
         }
     }

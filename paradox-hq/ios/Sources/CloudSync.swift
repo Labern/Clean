@@ -186,15 +186,40 @@ nonisolated struct CloudState: Codable, Sendable {
 
     var available: Bool { config != nil && !Launch.unlocked }
 
-    /// The company's project record exactly as the site and the Mac see it: asked afresh of the
-    /// `ledger` function, or, when that can't answer, the last reading in `readings` (source `ledger`).
+    /// The company's project record exactly as the site and the Mac see it, with when it was read. Afresh
+    /// (`fresh`), it does what the site does: the commits (`work`), then the count of every version ever
+    /// pushed (`tally`, a few rounds for a long history, until it says it is complete), then the `ledger`.
+    /// Otherwise, or when that can't answer, the last reading in `readings` (source `ledger`).
     /// Nil when this build has no cloud or no one is signed in.
-    func record(fresh: Bool) async throws -> Data? {
+    func record(fresh: Bool) async throws -> (data: Data, read: Date?)? {
         guard available, signedIn, let api else { return nil }
-        if fresh, let data = try? await api.call("ledger") { return data }
+        if fresh {
+            _ = try? await api.call("work")
+            for _ in 0..<8 {
+                guard let data = try? await api.call("tally"),
+                      let tally = try? JSONDecoder().decode(TallyAnswer.self, from: data) else { break }
+                if tally.complete == true { break }
+            }
+            if let data = try? await api.call("ledger") { return (data, .now) }
+        }
         let rows = try await api.rows("readings")
         guard let row = rows.first(where: { $0["source"]?.string == "ledger" }), let data = row["data"], !data.isNull else { return nil }
-        return try JSONEncoder().encode(data)
+        return (try JSONEncoder().encode(data), row["read_at"]?.string.flatMap(CloudDate.read))
+    }
+
+    private nonisolated struct TallyAnswer: Decodable { var complete: Bool? }
+
+    /// A setting the site keeps for each person (the phone's own UserDefaults key and its JSON value).
+    func setting(_ key: String) async -> String? {
+        guard available, signedIn, let api else { return nil }
+        return (try? await api.setting(key))?.string
+    }
+
+    /// Saves a setting where the site and every other device read it.
+    func save(setting key: String, _ value: String) async {
+        guard available, signedIn, let api, let user = await account?.userID else { return }
+        let row: CloudRow = ["owner": .string(user.lowercased()), "key": .string(key), "value": .string(value)]
+        try? await api.put([row], in: "settings", key: "owner,key")
     }
 
     /// The address and password last signed in with on this phone, for the sign-in page.
