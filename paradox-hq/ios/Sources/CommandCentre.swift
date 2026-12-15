@@ -540,6 +540,7 @@ struct CommandCentre: View {
         .onAppear {
             if Launch.screen == "centre-project", path.isEmpty, let first = record.projects.first {
                 path = [RecordRoute(id: first.id)]
+                if !wide { pushed = MomentRoute(id: first.id) }
             }
         }
     }
