@@ -97,15 +97,16 @@ struct PadRenders {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let only = ProcessInfo.processInfo.environment["RENDER_ONLY"]
         for shape in Self.sizes {
-            for screen in [Screen.today, .projects, .board, .notes, .money, .company, .centre] {
-                if !shape.wide, screen == .board || screen == .centre { continue }
-                let name = "\(shape.name)-\(screen.rawValue)"
+            // "centre-project" is the command centre with a project open.
+            for screen in [Screen.today, .projects, .board, .notes, .money, .company, .centre].map(\.rawValue) + ["centre-project"] {
+                if !shape.wide, screen == "board" || screen.hasPrefix("centre") { continue }
+                let name = "\(shape.name)-\(screen)"
                 if let only, !name.contains(only) { continue }
-                UserDefaults.standard.register(defaults: ["screen": screen.rawValue])
+                UserDefaults.standard.register(defaults: ["screen": screen])
                 let view = RootView()
                     .environment(MoneyStore()).environment(AppLock()).environment(FeedSync()).environment(SiteMonitor())
                     .environment(Backups()).environment(Vault()).environment(IconShelf()).environment(Profile())
-                    .environment(WorkStore()).environment(CloudSync()).environment(RecordStore())
+                    .environment(WorkStore()).environment(CloudSync()).environment(RecordStore()).environment(RegisterStore())
                     .modelContainer(container)
                     .preferredColorScheme(ProcessInfo.processInfo.environment["RENDER_LIGHT"] == nil ? .dark : .light)
                     .font(Face.style(.body))

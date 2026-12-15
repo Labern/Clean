@@ -63,6 +63,22 @@ laid out like the phone (`Sources/Wide.swift` holds the widths).
   beside the list. Groups: Building, Live, Ideas, Paused, Archived, most versions in the frame first; "Gone quiet"
   lists building or idea projects untouched for 14 days. Last good copy: Application Support/record.json. `RecordTests`.
 
+## PARADOX OS on the phone (since 2026-12-15)
+The web's register (`dash/CONTRACT.md`, "PARADOX OS"): `Register.swift` (model, store), `RegisterViews.swift`, tests in
+`RegisterTests`. Every project shows Public, version, site, repo and platforms, its ideas and its Claude sessions, in
+the command centre and on its To-do page. Work has two more cards, **Claude needs you** (hidden when nobody waits) and
+**Ideas**. Copy: Application Support/register.json; cleared on sign-out.
+- **It works before the server does.** Without migration 6 the facts are worked out from the project record by the
+  register's own rules (`ProjectFacts.init(record:)` ports `buildRegistry`) and the record's ideas are read only; the
+  plus and editing appear once the `ideas` table answers. Claude's sessions need the `registry` function.
+  On 2026-12-15 the hosted project had only `work` and `money`: no `ledger`, `tally`, `registry` or `ideas`.
+- An idea changed offline is kept in `unsent` and sent at the next refresh; the phone's words win until then.
+- Addresses from data open only as http(s) (`SafeLink`), and a session only on claude.ai.
+- **The Work card's day** (`WorkDay.swift`, `WorkDayTests`): Today, Last 24 hours, the last six days, or any day
+  (`work-on`, the site's `dayCard`). Choosing another stretch lets go of the day.
+- **On the phone, link to pages, not routes, from a view that was itself pushed by `isPresented:`**: a
+  `NavigationLink(value:)` in the command centre opened nothing.
+
 ## Cards can be rearranged (Work, Money, Company)
 `Sources/Layout.swift`. Every card on those tabs sits in an `Arranged` wrapper: hold it,
 drag it onto another card, and it takes that card's place; a line across the top of

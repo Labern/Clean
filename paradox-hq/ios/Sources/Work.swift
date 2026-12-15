@@ -91,7 +91,9 @@ nonisolated struct WorkEntry: Codable, Identifiable, Hashable, Sendable {
     /// and plain sentences ("Add the icon designer"); bullets come from "- " lines.
     static func read(id: String, date: Date, repo: String, branches: [String], message: String) -> WorkEntry {
         let lines = message.components(separatedBy: .newlines)
-        let head = lines.first?.trimmingCharacters(in: .whitespaces) ?? ""
+        // "[skip ci]" is for the build, not for the reader.
+        let head = (lines.first ?? "").replacingOccurrences(of: #"\s*\[(?:skip ci|ci skip)\]"#, with: "", options: [.regularExpression, .caseInsensitive])
+            .trimmingCharacters(in: .whitespaces)
         let trailers = lines.filter { $0.contains("Co-Authored-By: Claude") || $0.hasPrefix("Claude-Session:") || $0.contains("Generated with [Claude Code]") }
 
         var kind = WorkKind.changed
@@ -727,8 +729,8 @@ nonisolated enum GitHubWork {
             switch code {
             case 401: "GitHub didn't accept the token."
             case 403, 429:
-                until.map { "GitHub is limiting how often this phone can ask, until \($0.formatted(date: .omitted, time: .shortened))." }
-                    ?? "GitHub is limiting how often this phone can ask. It reads again shortly."
+                until.map { "GitHub is limiting how often this device can ask, until \($0.formatted(date: .omitted, time: .shortened))." }
+                    ?? "GitHub is limiting how often this device can ask. It reads again shortly."
             case 404: "GitHub has no account by that name."
             default: "GitHub answered \(code)."
             }

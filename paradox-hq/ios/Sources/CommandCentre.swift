@@ -96,12 +96,23 @@ nonisolated struct RecordProject: Codable, Identifiable, Hashable, Sendable {
     var started: String?
     var touched: String?
     var tags: [String]?
+    /// Written for the register when its own rules would get them wrong (`ProjectFacts.init(record:)`).
+    var site: String? = nil
+    var repo: String? = nil
+    var isPublic: Bool? = nil
+    var platforms: [String]? = nil
     var history: [Event]?
     /// What GitHub and Claude say is happening on it, worked out on the server (pushes, Claude
     /// messages, the latest changes with their conversations). Absent until the server adds it.
     var live: Live? = nil
     /// Found by the server in recent pushes, not yet written into the record.
     var auto: Bool? = nil
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, kind, status, stage, progress, summary, next, payment, repos, links, parent, started, touched, tags
+        case site, repo, platforms, history, live, auto
+        case isPublic = "public"
+    }
 
     nonisolated struct Live: Codable, Hashable, Sendable {
         var lastPush: String?
@@ -259,6 +270,7 @@ nonisolated enum Records {
         defer { loading = false }
         var why = ""
         do {
+            if cloud.available, cloud.signedIn { why = "The dashboard's server doesn't send projects yet. A GitHub token in Company › Connected to › GitHub reads them now." }
             if let got = try await cloud.record(fresh: fresh) {
                 let (data, when) = (got.data, got.read)
                 let read = try JSONDecoder().decode(RecordFile.self, from: data)
@@ -384,11 +396,17 @@ struct RecordRoute: Hashable {
     let id: String
 }
 
+/// A project opened from the line on the phone.
+struct MomentRoute: Hashable {
+    let id: String
+}
+
 /// Every project the company has, from the record: grouped by where it stands, with the ones gone quiet
 /// first. On iPad a list with the chosen project beside it (a section of its own); on iPhone a list that
 /// opens each project as a page (from Company).
 struct CommandCentre: View {
     @Environment(RecordStore.self) private var record
+    @Environment(RegisterStore.self) private var register
     @Environment(CloudSync.self) private var cloud
     @Environment(\.horizontalSizeClass) private var size
     @State private var selected: RecordRoute? = nil
@@ -396,7 +414,7 @@ struct CommandCentre: View {
     /// Chronology: every event on one line, in place of the groups (the site's Chronology filter).
     @State private var line = Launch.screen == "centre-line"
     /// A project opened from the line on the phone.
-    @State private var pushed: RecordRoute? = nil
+    @State private var pushed: MomentRoute? = nil
 
     private var wide: Bool { size == .regular }
 
@@ -436,11 +454,6 @@ struct CommandCentre: View {
                 list
                     .navigationTitle("Command centre")
                     .navigationBarTitleDisplayMode(.inline)
-                    .navigationDestination(for: RecordRoute.self) { route in
-                        if let project = record.projects.first(where: { $0.id == route.id }) {
-                            CommandDetail(project: project, all: record.projects, open: nil)
-                        }
-                    }
                     .navigationDestination(item: $pushed) { route in
                         if let project = record.projects.first(where: { $0.id == route.id }) {
                             CommandDetail(project: project, all: record.projects, open: nil)
@@ -505,7 +518,7 @@ struct CommandCentre: View {
             }
             if line && !wide {
                 Section {
-                    ChronologyLine(moments: moments, frame: record.frame) { pushed = RecordRoute(id: $0) }
+                    ChronologyLine(moments: moments, frame: record.frame) { pushed = MomentRoute(id: $0) }
                         .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
                         .listRowBackground(Ink.surface)
                 }
@@ -542,46 +555,63 @@ struct CommandCentre: View {
 
     private func row(_ project: RecordProject, quiet: Bool) -> some View {
         let status = RecordStatus(rawValue: project.status ?? "") ?? .paused
-        return NavigationLink(value: RecordRoute(id: project.id)) {
-            HStack(spacing: 10) {
-                Circle().fill(status.colour).frame(width: 8, height: 8)
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Text(project.name)
-                            .font(Face.style(.body, .semibold))
-                            .foregroundStyle(Ink.head)
-                            .lineLimit(1)
-                        if project.auto == true {
-                            Pill(text: "New", color: Ink.ok)
-                        }
-                    }
-                    if let stage = project.stage, !stage.isEmpty {
-                        Text(stage)
-                            .font(Face.style(.caption))
-                            .foregroundStyle(Ink.muted)
-                            .lineLimit(1)
-                    }
-                    if let words = project.live?.frames?[record.frame].words, !words.isEmpty {
-                        Text("● \(words)")
-                            .font(Face.style(.caption))
-                            .foregroundStyle(Ink.ok)
-                            .lineLimit(1)
+        let label = HStack(spacing: 10) {
+            Circle().fill(status.colour).frame(width: 8, height: 8)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(project.name)
+                        .font(Face.style(.body, .semibold))
+                        .foregroundStyle(Ink.head)
+                        .lineLimit(1)
+                    if project.auto == true {
+                        Pill(text: "New", color: Ink.ok)
                     }
                 }
-                Spacer(minLength: 6)
-                if quiet, let idle = project.idle() {
-                    Text("\(idle)d")
-                        .font(Face.style(.caption, .semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(Ink.hazard)
-                } else if project.live?.active == true {
-                    Image(systemName: "bolt.fill")
+                if let stage = project.stage, !stage.isEmpty {
+                    Text(stage)
                         .font(Face.style(.caption))
-                        .foregroundStyle(Ink.violet)
-                        .accessibilityLabel("Being worked on")
+                        .foregroundStyle(Ink.muted)
+                        .lineLimit(1)
+                }
+                // Public or not, its site and its repo, as on every row of the site.
+                let facts = register.facts(project)
+                let line = [facts.isPublic ? "Public" : "", facts.version, facts.siteTitle, facts.repoTitle].filter { !$0.isEmpty }
+                if !line.isEmpty {
+                    Text(line.joined(separator: " · "))
+                        .font(Face.style(.caption))
+                        .foregroundStyle(Ink.muted)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+                if let words = project.live?.frames?[record.frame].words, !words.isEmpty {
+                    Text("● \(words)")
+                        .font(Face.style(.caption))
+                        .foregroundStyle(Ink.ok)
+                        .lineLimit(1)
                 }
             }
-            .padding(.vertical, 2)
+            Spacer(minLength: 6)
+            if quiet, let idle = project.idle() {
+                Text("\(idle)d")
+                    .font(Face.style(.caption, .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(Ink.hazard)
+            } else if project.live?.active == true {
+                Image(systemName: "bolt.fill")
+                    .font(Face.style(.caption))
+                    .foregroundStyle(Ink.violet)
+                    .accessibilityLabel("Being worked on")
+            }
+        }
+        .padding(.vertical, 2)
+        return Group {
+            if wide {
+                NavigationLink(value: RecordRoute(id: project.id)) { label }
+            } else {
+                // The page itself, not a route: this list is pushed by Company, and a link carrying a value
+                // from there opened nothing (seen in the Simulator, 2026-12-15).
+                NavigationLink { CommandDetail(project: project, all: record.projects, open: nil) } label: { label }
+            }
         }
         .listRowBackground(Ink.surface)
         .listRowSeparatorTint(Ink.line)
@@ -677,6 +707,7 @@ struct CommandDetail: View {
     let project: RecordProject
     let all: [RecordProject]
     let open: ((String) -> Void)?
+    @Environment(RegisterStore.self) private var register
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -702,6 +733,9 @@ struct CommandDetail: View {
                     }
                 }
                 .scrollIndicators(.hidden)
+                // Public or not, the version, the site and the repo: the register's facts.
+                let facts = register.facts(project)
+                FactPills(facts: facts, hidingSite: (project.links ?? []).contains { $0.url == facts.site })
                 if let summary = project.summary, !summary.isEmpty {
                     Text(summary)
                         .font(Face.style(.body))
@@ -717,6 +751,8 @@ struct CommandDetail: View {
                 if let frames = project.live?.frames {
                     versions(frames)
                 }
+
+                ProjectRegister(facts: facts)
 
                 if let live = project.live {
                     activity(live)
@@ -937,7 +973,7 @@ struct CommandDetail: View {
             Button { open(other.id) } label: { label }
                 .buttonStyle(.plain)
         } else {
-            NavigationLink(value: RecordRoute(id: other.id)) { label }
+            NavigationLink { CommandDetail(project: other, all: all, open: nil) } label: { label }
                 .buttonStyle(.plain)
         }
     }
