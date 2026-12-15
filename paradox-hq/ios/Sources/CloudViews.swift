@@ -20,6 +20,7 @@ struct CloudSignIn: View {
     @State private var landed = 0
     /// Face ID has been asked for once already; a refusal isn't followed by another prompt.
     @State private var asked = false
+    @State private var going = false
     @Environment(\.scenePhase) private var phase
     @FocusState private var field: Field?
 
@@ -206,7 +207,7 @@ struct CloudSignIn: View {
             .background(Ink.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 
             Button(role: .destructive) {
-                Task { await cloud.signOut() }
+                going = true
             } label: {
                 Text("Sign out")
                     .font(Face.style(.subheadline, .medium))
@@ -214,6 +215,11 @@ struct CloudSignIn: View {
                     .frame(minHeight: 44)
             }
             .buttonStyle(.plain)
+            .confirmationDialog("Sign out of the dashboard on this \(Device.name)?", isPresented: $going, titleVisibility: .visible) {
+                Button("Sign out", role: .destructive) { Task { await cloud.signOut() } }
+            } message: {
+                Text(CloudSync.leavingWords)
+            }
         }
     }
 

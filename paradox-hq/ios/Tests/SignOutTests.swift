@@ -1,0 +1,217 @@
+import Testing
+import Foundation
+import SwiftData
+@testable import ParadoxHQ
+
+/// A stand-in for the dashboard's server: tables in memory, answered over the app's own requests.
+@objc(CloudStub) nonisolated final class CloudStub: URLProtocol, @unchecked Sendable {
+    nonisolated final class Server: @unchecked Sendable {
+        private let lock = NSLock()
+        private var _tables: [String: [String: CloudRow]] = [:]
+        private var _wrote: [String] = []
+        private var _delay = 0.0, _down = false, _refuses = false, _asked = 0
+        func with<T>(_ body: (Server) -> T) -> T { lock.withLock { body(self) } }
+        var tables: [String: [String: CloudRow]] { get { lock.withLock { _tables } } set { lock.withLock { _tables = newValue } } }
+        var wrote: [String] { get { lock.withLock { _wrote } } set { lock.withLock { _wrote = newValue } } }
+        var delay: Double { get { lock.withLock { _delay } } set { lock.withLock { _delay = newValue } } }
+        var down: Bool { get { lock.withLock { _down } } set { lock.withLock { _down = newValue } } }
+        var refuses: Bool { get { lock.withLock { _refuses } } set { lock.withLock { _refuses = newValue } } }
+        var asked: Int { get { lock.withLock { _asked } } set { lock.withLock { _asked = newValue } } }
+    }
+    static let server = Server()
+
+    override class func canInit(with request: URLRequest) -> Bool { request.url?.host() == "stub.invalid" }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+
+    private var body: Data {
+        if let data = request.httpBody { return data }
+        guard let stream = request.httpBodyStream else { return Data() }
+        stream.open()
+        defer { stream.close() }
+        var data = Data(), buffer = [UInt8](repeating: 0, count: 65_536)
+        while case let count = stream.read(&buffer, maxLength: buffer.count), count > 0 { data.append(contentsOf: buffer[..<count]) }
+        return data
+    }
+
+    override func startLoading() {
+        let server = Self.server
+        server.asked += 1
+        Thread.sleep(forTimeInterval: server.delay)
+        guard !server.down else { client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet)); return }
+        let (code, data) = answer(server)
+        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: code, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: data)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    private func answer(_ server: Server) -> (Int, Data) {
+        let url = request.url!, method = request.httpMethod ?? "GET", table = url.lastPathComponent
+        if url.path().contains("auth/v1/token") {
+            if server.refuses { return (400, Data(#"{"error_description":"refused"}"#.utf8)) }
+            return (200, Data(#"{"access_token":"a","refresh_token":"r","expires_in":3600,"user":{"id":"u1","email":"a@example.com"}}"#.utf8))
+        }
+        guard url.path().contains("rest/v1/") else { return (404, Data("{}".utf8)) }
+        let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "id" }?.value ?? ""
+        switch method {
+        case "GET":
+            return (200, (try? JSONEncoder().encode(Array((server.tables[table] ?? [:]).values))) ?? Data())
+        case "POST":
+            for row in (try? JSONDecoder().decode([CloudRow].self, from: body)) ?? [] {
+                server.tables[table, default: [:]][CloudMerge.id(row)] = row
+                server.wrote.append("add \(table)")
+            }
+        case "PATCH":
+            let id = query.replacingOccurrences(of: "eq.", with: "")
+            server.tables[table]?[id]?.merge((try? JSONDecoder().decode(CloudRow.self, from: body)) ?? [:]) { $1 }
+            server.wrote.append("change \(table)")
+        case "DELETE":
+            for id in (server.tables[table] ?? [:]).keys where query.contains(id) { server.tables[table]?[id] = nil }
+            server.wrote.append("delete \(table)")
+        default: break
+        }
+        return (200, Data("[]".utf8))
+    }
+}
+
+/// Signing out and in against a server, through the app's own sync.
+@MainActor @Suite(.serialized)
+struct SignOutTests {
+    let device: DepartureTests.Device
+    let cloud: CloudSync
+    let profile: Profile
+    let server = CloudStub.server
+
+    init() async throws {
+        device = try DepartureTests.Device()
+        cloud = CloudSync(config: CloudConfig(url: URL(string: "https://stub.invalid")!, key: "k"),
+                          file: device.folder.appending(path: "support/cloud-state.json"), signedIn: false)
+        cloud.defaults = device.defaults
+        profile = Profile(folder: device.folder.appending(path: "support/Profile"))
+        server.delay = 0; server.down = false; server.refuses = false
+        // The server's own, with words the app's stock ones must never replace.
+        let helper = try DepartureTests.Device()
+        try helper.fill()
+        let mine = Project(name: "Mine on the server", tint: 0x123456)
+        mine.isPersonal = true
+        helper.context.insert(mine)
+        try CloudSync.adopt([:], base: [:], in: helper.context)
+        var tables: [String: [String: CloudRow]] = [:]
+        for (table, rows) in try helper.rows() { tables[table.rawValue] = rows }
+        tables["profiles"] = ["u1": ["id": .string("u1"), "name": .string("Server Name"), "worn": .array([.string("Writer")]), "roles": .array([]),
+                                     "framing": .object(["x": .number(0.4), "y": .number(0.4), "zoom": .number(1.5)]), "photo": .null]]
+        server.tables = tables
+        server.wrote = []
+        server.asked = 0
+    }
+
+    func departure() -> Departure {
+        var departure = device.departure()
+        departure = Departure(context: device.context, cloud: cloud, vault: device.vault, register: device.register, applications: device.applications,
+                              profile: profile, box: departure.box, defaults: device.defaults, support: departure.support, owner: departure.owner)
+        return departure
+    }
+
+    /// What the app does on the way in.
+    func enter() async {
+        #expect(await cloud.signIn(email: "a@example.com", password: "x", new: false))
+        departure().arrive()
+        Seed.ready(device.context)
+        cloud.start(device.context, profile: profile)
+        await settle()
+    }
+
+    func settle() async {
+        for _ in 0..<200 where cloud.last == nil || cloud.busy { try? await Task.sleep(for: .milliseconds(25)) }
+    }
+
+    func leave(patience: TimeInterval = 5) async {
+        await cloud.signOut(patience: patience)
+        #expect(departure().leave())
+    }
+
+    @Test func outAndInAgainLeavesTheServerExactlyAsItWas() async throws {
+        Leaving.set(emptied: true, device.defaults)
+        await enter()
+        #expect(server.asked > 0 && cloud.problem == "")
+        let before = server.tables
+        #expect(try device.rows()[.items]?.count == 2 && profile.name == "Server Name")
+        server.wrote = []
+        for _ in 0..<2 {
+            await leave()
+            #expect(!cloud.signedIn && profile.name != "Server Name")
+            #expect(try device.rows().values.allSatisfy(\.isEmpty) && device.found("PHRASE") == [])
+            await enter()
+            #expect(try device.rows()[.items]?.count == 2 && device.rows()[.notes]?.count == 1 && profile.name == "Server Name")
+        }
+        #expect(server.wrote == [])
+        #expect(server.tables == before)
+        await leave()
+    }
+
+    @Test func theLastChangesAreSentBeforeLeaving() async throws {
+        Leaving.set(emptied: true, device.defaults)
+        await enter()
+        device.context.insert(Note(text: "Written just before"))
+        await leave()
+        #expect(server.tables["notes"]?.values.contains { $0["text"] == .string("Written just before") } == true)
+        #expect(device.departure().box.files.compactMap(device.departure().box.open).allSatisfy { $0.rows == nil })
+    }
+
+    @Test func offlineTheChangesWaitAndGoUpAtTheNextSignIn() async throws {
+        Leaving.set(emptied: true, device.defaults)
+        await enter()
+        server.down = true
+        device.context.insert(Note(text: "Written offline"))
+        for deadline in try device.context.fetch(FetchDescriptor<Deadline>()) { device.context.delete(deadline) }
+        await leave()
+        #expect(try device.rows().values.allSatisfy(\.isEmpty) && device.found("Written offline") == [])
+        #expect(server.tables["deadlines"]?.count == 1)
+        server.down = false
+        server.wrote = []
+        await enter()
+        #expect(server.tables["notes"]?.count == 2 && server.tables["deadlines"]?.isEmpty == true && server.tables["items"]?.count == 2)
+        #expect(Set(server.wrote) == ["add notes", "delete deadlines"])
+        await leave()
+    }
+
+    /// The sync was still waiting on a slow server when the device was emptied.
+    @Test func aSyncUnderWayCannotWriteAfterwards() async throws {
+        Leaving.set(emptied: true, device.defaults)
+        await enter()
+        let before = server.tables
+        server.wrote = []
+        server.delay = 0.3
+        Task { await cloud.pass() }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(cloud.busy)
+        await leave(patience: 0)
+        server.delay = 0
+        try await Task.sleep(for: .seconds(2.5))
+        #expect(try device.rows().values.allSatisfy(\.isEmpty))
+        #expect(cloud.agreed.base.isEmpty && server.wrote == [] && server.tables == before)
+    }
+
+    @Test func refusedByTheServerCountsAsSignedOut() async throws {
+        Leaving.set(emptied: true, device.defaults)
+        server.refuses = true
+        let fresh = CloudSync(config: CloudConfig(url: URL(string: "https://stub.invalid")!, key: "k"),
+                              file: device.folder.appending(path: "support/cloud-state.json"), signedIn: true)
+        fresh.defaults = device.defaults
+        #expect(Keychain.set("old", for: CloudAccount.renewalKey), "The Keychain works here")
+        Keychain.delete(CloudAccount.passwordKey)
+        fresh.start(device.context, profile: profile)
+        for _ in 0..<100 where fresh.signedIn { try await Task.sleep(for: .milliseconds(25)) }
+        #expect(!fresh.signedIn && Leaving.stage(device.defaults) == 1)
+        // No connection is not a refusal.
+        let offline = CloudSync(config: fresh.config, file: device.folder.appending(path: "other.json"), signedIn: true)
+        offline.defaults = UserDefaults(suiteName: device.name + "2")!
+        server.down = true
+        Keychain.set("old", for: CloudAccount.renewalKey)
+        offline.start(device.context, profile: profile)
+        try await Task.sleep(for: .seconds(0.6))
+        #expect(offline.signedIn && Leaving.stage(offline.defaults) == 0)
+        offline.pause()
+        Keychain.delete(CloudAccount.renewalKey)
+    }
+}

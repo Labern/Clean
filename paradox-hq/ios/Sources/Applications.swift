@@ -136,6 +136,11 @@ extension CloudSync {
         }
     }
 
+    /// Changes kept at a sign-out because the server hadn't taken them.
+    func putBack(_ waiting: [String: CloudRow]) {
+        for (id, columns) in waiting { unsent[id, default: [:]].merge(columns) { mine, _ in mine } }
+    }
+
     /// Signed out: nothing of anyone's stays.
     func clear() {
         guard !Launch.unlocked else { return }

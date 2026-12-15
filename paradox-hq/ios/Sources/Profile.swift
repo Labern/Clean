@@ -201,6 +201,23 @@ nonisolated struct Framing: Codable, Equatable, Sendable {
         if self.framing != framing { self.framing = framing }
     }
 
+    /// Signed out: the name, the roles and the photo go. They come back from the server.
+    func clear() {
+        guard !Launch.unlocked else { return }
+        let tell = onChange
+        onChange = nil
+        try? FileManager.default.removeItem(at: file)
+        photo = nil
+        name = "Labern"
+        worn = [Self.roles[0]]
+        added = []
+        framing = Framing()
+        for key in ["profile-name", "profile-worn", "profile-role", "profile-roles", "profile-framing-2", "profile-no-photo"] {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
+        onChange = tell
+    }
+
     /// Takes the photo chosen on another device, exactly as it is (its framing comes with it), or none.
     func takePhoto(_ data: Data?) {
         if let data, let picture = UIImage(data: data) {
@@ -427,7 +444,7 @@ struct ProfileBadge: View {
                 }
             }
         } message: {
-            Text("Everything stays on this \(Device.name). Nothing is shown, and nothing syncs, until you sign in again.")
+            Text(CloudSync.leavingWords)
         }
         .alert("New role", isPresented: $adding) {
             TextField("Role", text: $draft)

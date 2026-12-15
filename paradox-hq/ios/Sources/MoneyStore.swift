@@ -283,6 +283,14 @@ nonisolated enum Example {
         blank()
     }
 
+    /// Signed out: the figures are only ever in memory, and they go too. A key given to this device stays in the Keychain.
+    func clear() {
+        live = false
+        problem = nil
+        updated = nil
+        blank()
+    }
+
     private func blank() { show(demo ? Example.snapshot(now: .now) : Snapshot()) }
 
     var hasKey: Bool { Keychain.get(Self.keyName) != nil }

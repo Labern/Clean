@@ -283,6 +283,18 @@ extension RecordProject {
     /// Where the record on show came from: "Dashboard" or "GitHub".
     private(set) var via = ""
     @ObservationIgnored private let saved: URL
+    /// Signed out: an answer already on its way is dropped. The next refresh opens it again.
+    @ObservationIgnored private var shut = false
+
+    func clear() {
+        guard !Launch.unlocked else { return }
+        shut = true
+        file = nil
+        fetched = nil
+        via = ""
+        problem = ""
+        try? FileManager.default.removeItem(at: saved)
+    }
 
     var projects: [RecordProject] { file?.projects ?? [] }
 
@@ -304,6 +316,7 @@ extension RecordProject {
     func refresh(cloud: CloudSync, fresh: Bool = false) async {
         guard !Launch.unlocked, !loading else { return }
         loading = true
+        shut = false
         defer { loading = false }
         var why = ""
         do {
@@ -378,6 +391,7 @@ extension RecordProject {
     }
 
     private func keep(_ read: RecordFile, data: Data, via: String, read when: Date? = nil) {
+        guard !shut else { return }
         file = read
         fetched = when ?? .now
         self.via = via

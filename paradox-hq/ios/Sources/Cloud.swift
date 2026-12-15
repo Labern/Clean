@@ -152,6 +152,8 @@ actor CloudAccount {
     private(set) var userID: String? = nil
     /// Goes up with each sign-out, so an answer already on its way can't sign back in.
     private var ended = 0
+    /// The sign-in ended because the server refused it, not because someone chose to leave.
+    private(set) var refused = false
 
     init(config: CloudConfig) { self.config = config }
 
@@ -183,6 +185,7 @@ actor CloudAccount {
     /// page; `byHand` (Sign out was chosen) stops them being used without being asked.
     func signOut(byHand: Bool = true) {
         ended += 1
+        refused = !byHand
         Keychain.delete(Self.renewalKey)
         if byHand { UserDefaults.standard.set(true, forKey: Self.leftKey) }
         access = nil
@@ -237,6 +240,7 @@ actor CloudAccount {
         access = pass.access_token
         expires = Date().addingTimeInterval(pass.expires_in)
         userID = pass.user?.id ?? userID
+        refused = false
         Keychain.set(pass.refresh_token, for: Self.renewalKey)
         if let email = pass.user?.email { Keychain.set(email, for: Self.emailKey) }
     }

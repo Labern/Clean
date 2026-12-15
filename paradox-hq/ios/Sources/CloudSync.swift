@@ -136,7 +136,7 @@ nonisolated enum CloudMerge {
 }
 
 /// What the phone and the server last agreed on, kept between launches.
-nonisolated struct CloudState: Codable, Sendable {
+nonisolated struct CloudState: Codable, Equatable, Sendable {
     /// Whose it is. Signing in as someone else starts afresh.
     var account = ""
     /// table → id → row.
@@ -153,6 +153,16 @@ nonisolated struct CloudState: Codable, Sendable {
     private(set) var signedIn = false
     private(set) var busy = false
     private(set) var last: Date? = nil
+    /// Sign out was chosen, and the last changes are being sent.
+    private(set) var leaving = false
+    /// Goes up at each sign-out, so a pass already under way can't write to what has been emptied.
+    @ObservationIgnored private var visit = 0
+    /// Tests give their own.
+    @ObservationIgnored var defaults = UserDefaults.standard
+
+    static var leavingWords: String {
+        "Your lists, notes and figures come off this \(Device.name). They're on the dashboard, and come back when you sign in. Anything not synced yet stays here, locked, until you do."
+    }
     /// Goes up when the server has read something afresh: the project record, or Claude's sessions.
     private(set) var readings = 0
     /// Why the last sync didn't finish. Empty when the two are in step.
@@ -259,15 +269,51 @@ nonisolated struct CloudState: Codable, Sendable {
         }
     }
 
-    func signOut() async {
+    /// Sends what is still to be sent (for as long as `patience` allows), then ends the sign-in. The work is taken
+    /// off the device once the sign-in has ended: see `Departure`, which checks for itself what was sent.
+    func signOut(patience: TimeInterval = 12) async {
+        guard !leaving else { return }
+        leaving = true
+        defer { leaving = false }
+        let end = Date.now.addingTimeInterval(patience)
+        func wait() async { while running, Date.now < end { try? await Task.sleep(for: .milliseconds(50)) } }
+        await wait()
+        if !running, context != nil, signedIn {
+            Task { await pass() }
+            await Task.yield()
+            await wait()
+        }
+        await depart { await self.account?.signOut() }
+    }
+
+    /// The sign-in is over, here or at the server.
+    private func depart(_ end: () async -> Void) async {
         socket?.close()
         socket = nil
-        await account?.signOut()
+        waiting?.cancel()
+        again = false
+        visit += 1
+        context = nil
+        Leaving.set(1, defaults)
+        await end()
         signedIn = false
         email = nil
         last = nil
-        try? FileManager.default.removeItem(at: file)
     }
+
+    /// What the device and the server last agreed on.
+    var agreed: CloudState { load() }
+
+    func remember(_ state: CloudState) throws { try JSONEncoder().encode(state).write(to: file, options: .atomic) }
+
+    /// Drops it. False when it is still there.
+    func forget() -> Bool {
+        try? FileManager.default.removeItem(at: file)
+        return !FileManager.default.fileExists(atPath: file.path(percentEncoded: false))
+    }
+
+    /// Stops a pass that began before a sign-out.
+    private func still(_ visit: Int) throws { if visit != self.visit { throw CancellationError() } }
 
     // MARK: When to sync
 
@@ -328,6 +374,7 @@ nonisolated struct CloudState: Codable, Sendable {
             again = true
             return
         }
+        let visit = visit
         running = true
         busy = true
         defer {
@@ -349,6 +396,7 @@ nonisolated struct CloudState: Codable, Sendable {
             for table in CloudTable.allCases {
                 remote[table] = try await api.rows(table.rawValue).map(table.tidy)
             }
+            try still(visit)
             // Every account has at least its own list. Nothing at all means a fault: change nothing.
             guard remote[.projects]?.isEmpty == false else {
                 throw CloudError(code: 0, message: "The dashboard sent nothing back, so nothing was changed.")
@@ -361,6 +409,9 @@ nonisolated struct CloudState: Codable, Sendable {
             let local = try Self.rows(context)
             // An empty phone never empties the server: it starts afresh and takes everything down.
             if local.values.allSatisfy(\.isEmpty) { state.base = [:] }
+            // Emptied by a sign-out: what this device starts with (My list) is a stand-in, so the server's is taken.
+            let emptied = Leaving.emptied(defaults)
+            if emptied { state.base = Self.yielding(local, to: remote, base: state.base) }
 
             var plans: [CloudTable: CloudMerge.Plan] = [:]
             for table in CloudTable.allCases {
@@ -387,6 +438,7 @@ nonisolated struct CloudState: Codable, Sendable {
             }
 
             // Then the phone.
+            try still(visit)
             if plans.values.contains(where: { !$0.putHere.isEmpty || !$0.removeHere.isEmpty }) {
                 try Self.apply(plans, to: context)
                 try context.save()
@@ -395,14 +447,18 @@ nonisolated struct CloudState: Codable, Sendable {
             try JSONEncoder().encode(state).write(to: file, options: .atomic)
 
             // Who he is: name, roles, the photo and how it sits in its circle.
-            try await syncProfile(api: api, user: user.lowercased(), state: &state)
+            try await syncProfile(api: api, user: user.lowercased(), state: &state, emptied: emptied, visit: visit)
+            try still(visit)
             try JSONEncoder().encode(state).write(to: file, options: .atomic)
+            if emptied { Leaving.set(emptied: false, defaults) }
             last = .now
             problem = ""
         } catch {
             // Called off part-way (the app went to the background): not a fault, the next pass does it.
             if error is CancellationError || (error as? URLError)?.code == .cancelled { return }
             if (error as? CloudError)?.code == 401 {
+                // Refused by the server, not just unreadable for the moment (a locked Keychain): signed out.
+                if signedIn, visit == self.visit, !account.hasRenewal, await account.refused { return await depart {} }
                 signedIn = account.hasRenewal
             }
             problem = (error as? CloudError)?.message ?? "No connection to the dashboard. It will sync when there is one."
@@ -451,10 +507,25 @@ nonisolated struct CloudState: Codable, Sendable {
                 "roles": .array(extra), "framing": Self.framing(framing), "photo": photo]
     }
 
-    private func syncProfile(api: CloudAPI, user: String, state: inout CloudState) async throws {
+    /// On a device that was emptied, a row both sides have is the server's: agreeing to what is here makes the
+    /// merge take what is there. Rows only here are still added, and nothing is ever removed.
+    nonisolated static func yielding(_ local: [CloudTable: [CloudRow]], to remote: [CloudTable: [CloudRow]],
+                                     base: [String: [String: CloudRow]]) -> [String: [String: CloudRow]] {
+        var base = base
+        for table in CloudTable.allCases {
+            let there = Set((remote[table] ?? []).map(CloudMerge.id))
+            for row in local[table] ?? [] where there.contains(CloudMerge.id(row)) && base[table.rawValue]?[CloudMerge.id(row)] == nil {
+                base[table.rawValue, default: [:]][CloudMerge.id(row)] = row
+            }
+        }
+        return base
+    }
+
+    private func syncProfile(api: CloudAPI, user: String, state: inout CloudState, emptied: Bool, visit: Int) async throws {
         guard let profile else { return }
         let table = "profiles"
         guard let sent = try await api.rows(table).first(where: { $0["id"]?.string?.lowercased() == user }) else { return }
+        try still(visit)
         var remote: CloudRow = [:]
         for column in Self.profileColumns { remote[column] = sent[column] ?? .null }
         remote["id"] = .string(user)
@@ -464,6 +535,7 @@ nonisolated struct CloudState: Codable, Sendable {
         let mark = bytes.map(Self.mark)
         let local = Self.profileRow(id: user, name: profile.name, worn: profile.worn, added: profile.added,
                                     framing: profile.framing, photoMark: mark, state: state)
+        if emptied, state.base[table] == nil { state.base[table] = [user: local] }
         let plan = CloudMerge.plan(local: [local], remote: [remote], base: state.base[table] ?? [:])
         var agreed = plan.base[user] ?? local
 
@@ -483,6 +555,7 @@ nonisolated struct CloudState: Codable, Sendable {
             try await api.change(user, to: send, in: table)
         }
 
+        try still(visit)
         if let merged = plan.putHere.first {
             profile.take(name: merged["name"]?.string ?? profile.name, worn: Self.strings(merged["worn"]),
                          added: Self.strings(merged["roles"]), framing: Self.framing(merged["framing"]) ?? profile.framing)
@@ -490,6 +563,7 @@ nonisolated struct CloudState: Codable, Sendable {
                 // Another device chose a photo: it comes down as it is.
                 if let path = merged["photo"]?.string, !path.hasPrefix("local:") {
                     let data = try await api.download(path, from: "profile")
+                    try still(visit)
                     profile.takePhoto(data)
                     state.photoPath = path
                     state.photoMark = Self.mark(data)

@@ -36,7 +36,7 @@ nonisolated enum SavedSettings {
     static func belongs(_ key: String) -> Bool {
         // Launch arguments, this phone's folder bookmark, and clocks that tick on
         // every launch (they would make every copy look new).
-        let skipped = ["unlocked", "screen", "sampleNotes", "backup-folder", "vault-restored",
+        let skipped = ["unlocked", "screen", "sampleNotes", "backup-folder", "vault-restored", Leaving.key, Leaving.emptiedKey,
                        "lock-last-seen", "backup-last", "backup-summary", Entry.ownerKey, Entry.installedKey]
         return !skipped.contains(key) && !key.hasPrefix("Apple") && !key.hasPrefix("NS") && !key.hasPrefix("com.apple")
             && !key.hasPrefix("AK") && !key.hasPrefix("PK") && !key.hasPrefix("WebKit") && !key.hasPrefix("INNext")
@@ -151,6 +151,29 @@ nonisolated enum SavedSettings {
             return false
         }
     }
+
+    // MARK: Signing out and in (see `Departure`)
+
+    func file(_ copy: Copy) -> URL { folder.appending(path: copy.name) }
+
+    /// Takes the dated copies off the device. The Keychain's are left alone.
+    func empty() {
+        for copy in copies { try? FileManager.default.removeItem(at: file(copy)) }
+        copies = Self.list(folder)
+        last = nil
+    }
+
+    func put(_ kept: [Sealed.Copy]) throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for copy in kept {
+            let target = folder.appending(path: copy.name)
+            try copy.data.write(to: target, options: .atomic)
+            try? FileManager.default.setAttributes([.modificationDate: copy.made], ofItemAtPath: target.path(percentEncoded: false))
+        }
+        copies = Self.list(folder)
+    }
+
+    func trouble(_ text: String) { problem = text }
 
     /// Reads a copy kept on the phone.
     func open(_ copy: Copy) throws -> BackupFile {

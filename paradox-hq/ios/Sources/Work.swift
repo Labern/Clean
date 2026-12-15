@@ -702,6 +702,7 @@ nonisolated struct ServerWork: Sendable {
     func refresh(force: Bool = false, cloud: CloudSync? = nil, now: Date = .now) async {
         guard !loading, !Launch.unlocked else { return }
         loading = true
+        shut = false
         defer { loading = false }
 
         if let cloud, owner == "Labern" || owner.isEmpty, let answer = ServerWork(await cloud.read("work")) {
@@ -747,7 +748,29 @@ nonisolated struct ServerWork: Sendable {
         keep()
     }
 
+    /// Signed out: nothing stays, and an answer already on its way isn't kept. The next refresh opens it again.
+    @ObservationIgnored private var shut = false
+
+    func clear() {
+        guard !Launch.unlocked else { return }
+        shut = true
+        empty()
+        try? FileManager.default.removeItem(at: file)
+    }
+
+    private func empty() {
+        entries = []
+        sessions = []
+        claudeCounted = nil
+        repos = []
+        fetched = nil
+        problem = ""
+        progress = Progress()
+        refused = nil
+    }
+
     private func keep() {
+        guard !shut else { return empty() }
         let saved = Saved(version: Self.version, entries: entries, sessions: sessions, fetched: fetched, repos: repos,
                           claudeCounted: claudeCounted, progress: progress)
         try? JSONEncoder().encode(saved).write(to: file, options: .atomic)

@@ -140,6 +140,8 @@ struct Gate<Content: View>: View {
             if !cloud.inside {
                 CloudSignIn(page: true)
                     .transition(.opacity)
+            } else if cloud.leaving || Launch.screen == "leaving" {
+                LeavingView()
             } else if Launch.screen == "widgets" {
                 WidgetGallery()
             } else if Launch.screen == "designer" {
@@ -157,10 +159,7 @@ struct Gate<Content: View>: View {
         // Anything saved on the phone is sent on a moment later.
         .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in cloud.kick() }
         .onChange(of: cloud.inside) { _, inside in
-            guard inside else {
-                applications.clear()
-                return Bridge.clear()
-            }
+            guard inside else { return left() }
             Task { await enter() }
         }
         // A sync finished, here or because something changed on another device: these follow it.
@@ -188,13 +187,17 @@ struct Gate<Content: View>: View {
             // change below puts it on the moment it is.
             if phase == .active { shelf.adopt() }
             // An older build may have left figures and reminders behind without a sign-in.
-            guard cloud.inside else { return Bridge.clear() }
+            guard cloud.inside else { return left() }
             await enter()
         }
         .onChange(of: phase) { _, new in
             // Closing one of several windows isn't leaving the app.
             if new == .background, Windows.anyInFront { return }
-            guard cloud.inside else { return }
+            guard cloud.inside else {
+                // A sign-out that couldn't be finished is tried again.
+                if new == .active { left() }
+                return
+            }
             lock.changed(to: new)
             if new == .background {
                 cloud.pause()
@@ -220,10 +223,27 @@ struct Gate<Content: View>: View {
         }
     }
 
+    private var departure: Departure {
+        Departure(context: context, cloud: cloud, vault: vault, register: register, applications: applications,
+                  record: record, work: work, money: money, profile: profile)
+    }
+
+    /// Signed out: the work comes off the device, the widgets go blank.
+    private func left() {
+        Bridge.clear()
+        Task {
+            // The app's own pages are gone from the window before what they show is removed.
+            try? await Task.sleep(for: .seconds(0.5))
+            guard !cloud.inside else { return }
+            departure.leave()
+        }
+    }
+
     /// Signed in: the store is made ready, and everything is read.
     private func enter() async {
         if !Launch.unlocked {
-            Vault.recoverIfFresh(context)
+            // What was kept at the last sign-out, if there was one; a new install finds the Keychain's copy instead.
+            if !departure.arrive() { Vault.recoverIfFresh(context) }
             vault.reread()
             Seed.ready(context)
         }

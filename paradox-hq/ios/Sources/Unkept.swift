@@ -14,6 +14,10 @@ nonisolated extension URLSessionConfiguration {
         setup.requestCachePolicy = .reloadIgnoringLocalCacheData
         setup.httpCookieStorage = nil
         setup.urlCredentialStorage = nil
+        #if DEBUG
+        // The tests' stand-in for the server, there only while they run.
+        if let stub = NSClassFromString("CloudStub") { setup.protocolClasses = [stub] + (setup.protocolClasses ?? []) }
+        #endif
         return setup
     }
 }

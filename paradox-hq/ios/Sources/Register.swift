@@ -293,6 +293,31 @@ extension CloudSync {
     private(set) var problem = ""
     @ObservationIgnored private var loading = false
     @ObservationIgnored private var asked: Date? = nil
+    /// Signed out: an answer already on its way is dropped. The next refresh opens it again.
+    @ObservationIgnored private var shut = false
+
+    /// The ideas the server hasn't taken yet, alone.
+    var waitingToSend: Kept? {
+        let ideas = kept.ideas.filter { kept.unsent.contains($0.id) }
+        return ideas.isEmpty ? nil : Kept(ideas: ideas, open: true, unsent: Set(ideas.map(\.id)))
+    }
+
+    func putBack(_ waiting: Kept) {
+        kept.ideas = kept.ideas.filter { !waiting.unsent.contains($0.id) } + waiting.ideas
+        kept.unsent.formUnion(waiting.unsent)
+        kept.open = true
+        shut = false
+        write()
+    }
+
+    func clear() {
+        guard !Launch.unlocked else { return }
+        shut = true
+        kept = Kept()
+        asked = nil
+        problem = ""
+        try? FileManager.default.removeItem(at: saved)
+    }
     @ObservationIgnored private let saved = URL.applicationSupportDirectory.appending(path: "register.json")
 
     init() {
@@ -307,6 +332,7 @@ extension CloudSync {
     func refresh(cloud: CloudSync, force: Bool = false) async {
         guard !Launch.unlocked, !loading else { return }
         loading = true
+        shut = false
         defer { loading = false }
         await send(cloud: cloud)
         let due = force || asked.map { Date.now.timeIntervalSince($0) > 240 } ?? true
@@ -317,6 +343,7 @@ extension CloudSync {
                 if kept != Kept() { kept = Kept(); write() }
                 return
             }
+            guard !shut else { return }
             asked = .now
             kept = Self.merged(kept, with: answer)
             problem = ""
@@ -349,7 +376,7 @@ extension CloudSync {
     }
 
     private func write() {
-        guard !Launch.unlocked, let data = try? JSONEncoder().encode(kept) else { return }
+        guard !Launch.unlocked, !shut, let data = try? JSONEncoder().encode(kept) else { return }
         try? data.write(to: saved, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
