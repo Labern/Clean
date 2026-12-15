@@ -171,7 +171,7 @@ nonisolated struct CloudState: Codable, Equatable, Sendable {
     /// under way is not a failed sign-in.
     var refusal = ""
 
-    @ObservationIgnored private let account: CloudAccount?
+    @ObservationIgnored let account: CloudAccount?
     @ObservationIgnored let api: CloudAPI?
     @ObservationIgnored private var socket: CloudSocket? = nil
     @ObservationIgnored private var context: ModelContext? = nil

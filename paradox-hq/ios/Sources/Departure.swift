@@ -71,6 +71,17 @@ nonisolated struct Strongbox: Sendable {
             .filter { $0.pathExtension == "sealed" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
 
+    /// Anything small, sealed the same way.
+    func seal(_ plain: Data) -> Data? {
+        guard let secret = key(true) else { return nil }
+        return try? AES.GCM.seal(plain, using: SymmetricKey(data: secret)).combined
+    }
+
+    func unseal(_ data: Data) -> Data? {
+        guard let secret = key(false), let box = try? AES.GCM.SealedBox(combined: data) else { return nil }
+        return try? AES.GCM.open(box, using: SymmetricKey(data: secret))
+    }
+
     /// Writes it, and opens it again to be sure. Only then is it true.
     func put(_ sealed: Sealed) -> Bool {
         guard let secret = key(true), let plain = try? JSONEncoder().encode(sealed),
@@ -188,7 +199,7 @@ nonisolated enum Leaving {
             sealed.emptied = emptied
         }
         sealed.register = register.waitingToSend
-        sealed.applications = applications.unsent
+        sealed.applications = applications.waitingToSend
         sealed.copies = try vault.copies.map { try Self.copy(vault.file($0), made: $0.made) }
         sealed.older = try olderFiles.map { try Self.copy($0, made: now) }
         return sealed

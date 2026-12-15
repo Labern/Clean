@@ -26,6 +26,8 @@ struct CompanyView: View {
     @Environment(\.horizontalSizeClass) private var size
     /// The command centre, pushed (on iPad it is a section of its own).
     @State private var centre = false
+    /// What Claude and ChatGPT are doing, pushed.
+    @State private var agents = false
 
     static let names = ["links": "Links", "deadlines": "Deadlines", "connections": "Connected to", "notifications": "Notifications",
                         "settings": "Settings", "lock": "Lock", "backup": "Backup"]
@@ -78,7 +80,31 @@ struct CompanyView: View {
                                         Text("Command centre")
                                             .font(Face.style(.headline))
                                             .foregroundStyle(Ink.head)
-                                        Text(record.projects.isEmpty ? "Every project" : "\(record.projects.count) projects")
+                                        Text(record.projects.isEmpty ? "Every project" : "\(record.projects.count { !$0.isLife }) projects")
+                                            .font(Face.style(.caption))
+                                            .foregroundStyle(Ink.muted)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                        .font(Face.style(.footnote, .bold))
+                                        .foregroundStyle(Ink.muted)
+                                }
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        Button { agents = true } label: {
+                            Card {
+                                HStack(spacing: 12) {
+                                    Image(systemName: "bubble.left.and.bubble.right.fill")
+                                        .font(Face.at(17, .semibold))
+                                        .foregroundStyle(Ink.violet)
+                                        .frame(width: 40, height: 40)
+                                        .background(Ink.surface2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("Agents")
+                                            .font(Face.style(.headline))
+                                            .foregroundStyle(Ink.head)
+                                        Text("What Claude and ChatGPT are doing")
                                             .font(Face.style(.caption))
                                             .foregroundStyle(Ink.muted)
                                     }
@@ -110,9 +136,14 @@ struct CompanyView: View {
             .background(Ink.ground)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(isPresented: $centre) { CommandCentre() }
+            .navigationDestination(isPresented: $agents) {
+                AgentsView().navigationTitle("Agents").navigationBarTitleDisplayMode(.inline)
+            }
             .onAppear {
                 // The cloud build opens the phone's command centre to photograph it.
-                if ["centre", "centre-line"].contains(Launch.screen), size != .regular { centre = true }
+                if ["centre", "centre-line", "centre-projects"].contains(Launch.screen), size != .regular { centre = true }
+                if Launch.screen.hasPrefix("agents"), size != .regular { agents = true }
+                if Launch.screen == "account" { sheet = .cloud }
             }
             .sheet(item: $draft) { DeadlineEditor(draft: $0) }
             .fileImporter(isPresented: Binding(get: { picking != nil }, set: { if !$0 { picking = nil } }),

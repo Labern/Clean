@@ -370,7 +370,9 @@ extension RootView {
         case "project", "cards": .projects
         case "note": .notes
         case "board", "board-project": .board
-        case "centre", "centre-project", "centre-line": .centre
+        case "centre", "centre-project", "centre-line", "centre-projects": .centre
+        case "account": .company
+        case let name where name.hasPrefix("agents"): .company
         default: Screen(rawValue: Launch.screen) ?? .today
         }
     }

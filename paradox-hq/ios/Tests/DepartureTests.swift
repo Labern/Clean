@@ -15,7 +15,7 @@ struct DepartureTests {
         let vault: Vault
         let cloud: CloudSync
         let register = RegisterStore()
-        let applications = ApplicationStore()
+        let applications: ApplicationStore
         var key: Data? = Data(repeating: 7, count: 32)
         var context: ModelContext { container.mainContext }
         var store: URL { folder.appending(path: "shared/test.store") }
@@ -23,6 +23,8 @@ struct DepartureTests {
         init() throws {
             for part in ["shared", "support"] { try FileManager.default.createDirectory(at: folder.appending(path: part), withIntermediateDirectories: true) }
             defaults = UserDefaults(suiteName: name)!
+            applications = ApplicationStore(file: folder.appending(path: "support/applications.waiting"),
+                                            box: Strongbox(folder: folder) { _ in Data(repeating: 7, count: 32) })
             container = try ModelContainer(for: Project.self, FocusItem.self, Deadline.self, Note.self,
                                            configurations: ModelConfiguration(url: folder.appending(path: "shared/test.store")))
             vault = Vault(folder: folder.appending(path: "support/Backups"), usesKeychain: false)

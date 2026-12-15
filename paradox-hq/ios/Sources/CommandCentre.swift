@@ -81,6 +81,14 @@ nonisolated struct RecordProject: Codable, Identifiable, Hashable, Sendable {
         var type: String? = nil
     }
 
+    /// The build out on one platform, kept by hand in the record.
+    nonisolated struct Out: Codable, Hashable, Sendable {
+        var platform: String?
+        var version: String?
+        var date: String?
+        var note: String?
+    }
+
     var id: String
     var name: String
     var kind: String?
@@ -107,10 +115,11 @@ nonisolated struct RecordProject: Codable, Identifiable, Hashable, Sendable {
     var live: Live? = nil
     /// Found by the server in recent pushes, not yet written into the record.
     var auto: Bool? = nil
+    var versions: [Out]? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, name, kind, status, stage, progress, summary, next, payment, repos, links, parent, started, touched, tags
-        case site, repo, platforms, history, live, auto
+        case site, repo, platforms, history, live, auto, versions
         case isPublic = "public"
     }
 
@@ -231,11 +240,11 @@ nonisolated enum Records {
     // belongs to: counted on that project's row and listed when it is opened, as on the site
     // (`inside`, `insideOf` and `tallyOf` in dash/site/js/projects.js).
 
-    /// The projects that stand on their own. One whose parent isn't in the record stays in the list,
+    /// The projects that stand on their own, without life off the screen (the Summary has that). One whose parent isn't in the record stays in the list,
     /// so nothing can disappear.
     static func listed(_ all: [RecordProject]) -> [RecordProject] {
         let ids = Set(all.map(\.id))
-        return all.filter { !$0.isInside || !ids.contains($0.parent ?? "") }
+        return all.filter { !$0.isLife && (!$0.isInside || !ids.contains($0.parent ?? "")) }
     }
 
     /// What sits inside this project, by name, with 2 before 10.
@@ -416,7 +425,9 @@ extension RecordFile {
                                   frames: .init(today: .init(n: 4, c: 4), week: .init(n: 9, c: 7), month: .init(n: 31, c: 22),
                                                 year: .init(n: 212, c: 140), all: .init(n: 212, c: 140), first: "2026-07-01"),
                                   milestones: [.init(date: "2026-12-11", type: "milestone", text: "Shipped the iPad version to TestFlight"),
-                                               .init(date: "2026-07-01", type: "started", text: "Began")])),
+                                               .init(date: "2026-07-01", type: "started", text: "Began")]),
+                      versions: [.init(platform: "iPhone", version: "1.2", date: "2026-12-11", note: "Installed from the Mac"),
+                                 .init(platform: "Web", version: "live", date: nil, note: nil)]),
         RecordProject(id: "first", name: "Example first app", kind: "app", status: "live", stage: "Released",
                       progress: 100, summary: "Where it all began.", next: "Windows version",
                       payment: .init(model: "paid", state: "Test mode", price: "£5"), started: "2026-06-18",
@@ -430,6 +441,10 @@ extension RecordFile {
         RecordProject(id: "idea", name: "Example idea", kind: "idea", status: "idea", stage: "Written down",
                       summary: "An idea not touched for a while.", next: "Decide whether to start",
                       started: "2026-10-01", touched: "2026-10-02"),
+        RecordProject(id: "held", name: "Example waiting", kind: "app", status: "building", stage: "Built",
+                      next: "One signature", started: "2026-11-01", touched: "2026-12-01", tags: ["waiting"]),
+        RecordProject(id: "house", name: "Example house", kind: "life", status: "building", stage: "Boiler booked",
+                      touched: "2026-12-05"),
         RecordProject(id: "old", name: "Example paused", kind: "site", status: "paused", stage: "On hold",
                       summary: "Paused in the summer.", started: "2026-06-01", touched: "2026-08-01"),
     ],
@@ -470,12 +485,29 @@ struct CommandCentre: View {
     @State private var path: [RecordRoute] = []
     @Namespace private var space
     @State private var search = ""
-    /// Chronology: every event on one line, in place of the groups (the site's Chronology filter).
-    @State private var line = Launch.screen == "centre-line"
+    /// The Summary first, as on the site; then the groups; then every event on one line.
+    @State private var view: Show = Launch.screen == "centre-line" ? .line : Launch.screen == "centre-projects" ? .projects : .summary
     /// A project opened from the line on the phone.
     @State private var pushed: MomentRoute? = nil
 
     private var wide: Bool { size == .regular }
+    private var line: Bool { view == .line }
+
+    enum Show: String, CaseIterable, Identifiable {
+        case summary = "Summary", projects = "Projects", line = "Chronology"
+        var id: Self { self }
+    }
+
+    private var picker: some View {
+        Picker("Show", selection: $view) {
+            ForEach(Show.allCases) { Text($0.rawValue).tag($0) }
+        }
+        .pickerStyle(.segmented)
+        .sensoryFeedback(.selection, trigger: view)
+    }
+
+    /// Life off the screen isn't a thing made.
+    private var made: Int { record.projects.count { !$0.isLife } }
 
     var body: some View {
         Group {
@@ -519,24 +551,21 @@ struct CommandCentre: View {
         let quiet = search.isEmpty ? Records.quiet(shown) : []
         return ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                Heading(title: "Command centre", detail: record.projects.isEmpty ? "" : "\(record.projects.count) things made")
+                Heading(title: "Command centre", detail: record.projects.isEmpty ? "" : "\(made) things made")
                 HStack(alignment: .top, spacing: 18) {
-                    FrameBar()
+                    if view != .summary { FrameBar() }
                     VStack(spacing: 10) {
-                        Picker("Show", selection: $line) {
-                            Text("Projects").tag(false)
-                            Text("Chronology").tag(true)
-                        }
-                        .pickerStyle(.segmented)
-                        .sensoryFeedback(.selection, trigger: line)
-                        if !line { SearchField(text: $search, place: .centre) }
+                        picker
+                        if view == .projects { SearchField(text: $search, place: .centre) }
                     }
                     .frame(maxWidth: 420)
                 }
                 if !record.problem.isEmpty {
                     Text(record.problem).font(Face.style(.footnote)).foregroundStyle(Ink.muted)
                 }
-                if line {
+                if view == .summary {
+                    SummaryView(projects: record.projects, open: open)
+                } else if line {
                     Card { ChronologyLine(moments: moments, frame: record.frame, open: open) }
                 } else {
                     if search.isEmpty { CommandCounts(projects: shown) }
@@ -601,14 +630,9 @@ struct CommandCentre: View {
         let quiet = search.isEmpty ? Records.quiet(shown) : []
             Section {
                 VStack(alignment: .leading, spacing: 14) {
-                    FrameBar()
-                    Picker("Show", selection: $line) {
-                        Text("Projects").tag(false)
-                        Text("Chronology").tag(true)
-                    }
-                    .pickerStyle(.segmented)
-                    .sensoryFeedback(.selection, trigger: line)
-                    if !line { SearchField(text: $search, place: .centre) }
+                    picker
+                    if view != .summary { FrameBar() }
+                    if view == .projects { SearchField(text: $search, place: .centre) }
                     if !record.problem.isEmpty {
                         Text(record.problem)
                             .font(Face.style(.footnote))
@@ -619,7 +643,12 @@ struct CommandCentre: View {
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
             }
-            if line {
+            if view == .summary {
+                SummaryView(projects: record.projects) { pushed = MomentRoute(id: $0) }
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 8, trailing: 0))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            } else if line {
                 Section {
                     ChronologyLine(moments: moments, frame: record.frame) { pushed = MomentRoute(id: $0) }
                         .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
@@ -830,6 +859,33 @@ struct CommandDetail: View {
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .top, spacing: 12) { standing.frame(minWidth: 260); payment.frame(minWidth: 200) }
                     VStack(alignment: .leading, spacing: 12) { standing; payment }
+                }
+
+                if let out = project.versions?.filter({ !($0.platform ?? "").isEmpty }), !out.isEmpty {
+                    block {
+                        SectionHeader(title: "Out now")
+                        Card {
+                            VStack(alignment: .leading, spacing: 10) {
+                                ForEach(Array(out.enumerated()), id: \.offset) { _, one in
+                                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(one.platform ?? "").font(Face.style(.body, .semibold)).foregroundStyle(Ink.head)
+                                            if let note = one.note, !note.isEmpty {
+                                                Text(note).font(Face.style(.caption)).foregroundStyle(Ink.muted)
+                                            }
+                                        }
+                                        Spacer(minLength: 8)
+                                        VStack(alignment: .trailing, spacing: 2) {
+                                            Text(one.version ?? "").monospacedDigit().foregroundStyle(Ink.body)
+                                            if let day = one.date.flatMap(Records.day) {
+                                                Text(day.formatted(.dateTime.day().month(.abbreviated))).font(Face.style(.caption)).foregroundStyle(Ink.muted)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
 
                 if let frames = project.live?.frames {

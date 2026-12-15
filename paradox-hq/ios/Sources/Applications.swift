@@ -4,7 +4,8 @@ import SwiftUI
 // keep. The same rows as the site (`dash/CONTRACT.md`, Applications; `dash/site/js/applications.js`).
 //
 // These are other people's words and addresses, so they are never written to this device: they are read
-// from the server while the app is open and let go at sign-out. Only the owner has any; the database
+// from the server while the app is open and let go at sign-out. The one thing kept here is what the owner
+// changed and the server hasn't taken yet (a state, a note), sealed, so closing the app offline loses nothing. Only the owner has any; the database
 // gives nobody else a row, and lets nobody change what a person wrote.
 
 nonisolated enum ApplicationState: String, CaseIterable, Identifiable, Sendable {
@@ -97,7 +98,7 @@ extension CloudSync {
     }
 }
 
-/// The applications, in memory only.
+/// The applications, in memory only, but for the owner's own changes still to be sent: those are in a sealed file.
 @MainActor @Observable final class ApplicationStore {
     static let notesLimit = 20_000
 
@@ -107,13 +108,19 @@ extension CloudSync {
     private(set) var problem = ""
     @ObservationIgnored private var loading = false
     /// Changes the server has not taken yet, by application: they are shown, and sent again at the next read.
-    @ObservationIgnored private(set) var unsent: [String: CloudRow] = [:]
+    @ObservationIgnored private(set) var unsent: [String: CloudRow] = [:] { didSet { if unsent != oldValue { write() } } }
+    /// The sealed file has been read, or there was none. Until then nothing is written over it.
+    @ObservationIgnored private var opened = false
+    @ObservationIgnored private let file: URL
+    @ObservationIgnored private let box: Strongbox
     /// Goes up at sign-out, so an answer already on its way is dropped when it lands.
     @ObservationIgnored private var visit = 0
 
     var fresh: Int { all.filter { $0.state == .new }.count }
 
-    init() {
+    init(file: URL = .applicationSupportDirectory.appending(path: "applications.waiting"), box: Strongbox = .device) {
+        self.file = file
+        self.box = box
         if Launch.unlocked { all = Application.sorted(Application.samples); owner = true }
     }
 
@@ -122,6 +129,7 @@ extension CloudSync {
         loading = true
         defer { loading = false }
         let visit = visit
+        open()
         for id in unsent.keys { await send(id, cloud: cloud) }
         do {
             let read = try await cloud.applications()
@@ -136,8 +144,33 @@ extension CloudSync {
         }
     }
 
+    /// What the server hasn't taken, with anything from before the app was last closed.
+    var waitingToSend: [String: CloudRow] { open(); return unsent }
+
+    /// Reads what was waiting when the app was last closed. The file can't be read while the device is locked:
+    /// then it is tried again at the next use.
+    private func open() {
+        guard !opened, !Launch.unlocked else { return }
+        guard FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) else { opened = true; return }
+        guard let data = try? Data(contentsOf: file) else { return }
+        opened = true
+        guard let plain = box.unseal(data), let kept = try? JSONDecoder().decode([String: CloudRow].self, from: plain) else { return }
+        unsent = kept.merging(unsent) { old, new in old.merging(new) { $1 } }
+    }
+
+    private func write() {
+        guard opened, !Launch.unlocked else { return }
+        if unsent.isEmpty {
+            try? FileManager.default.removeItem(at: file)
+        } else if let plain = try? JSONEncoder().encode(unsent), let sealed = box.seal(plain) {
+            try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? sealed.write(to: file, options: [.atomic, .completeFileProtection])
+        }
+    }
+
     /// Changes kept at a sign-out because the server hadn't taken them.
     func putBack(_ waiting: [String: CloudRow]) {
+        open()
         for (id, columns) in waiting { unsent[id, default: [:]].merge(columns) { mine, _ in mine } }
     }
 
@@ -148,6 +181,8 @@ extension CloudSync {
         all = []
         owner = false
         unsent = [:]
+        try? FileManager.default.removeItem(at: file)
+        opened = true
         problem = ""
     }
 
@@ -174,6 +209,7 @@ extension CloudSync {
     }
 
     private func change(_ id: String, _ columns: CloudRow, cloud: CloudSync) {
+        open()
         unsent[id, default: [:]].merge(columns) { $1 }
         all = Self.merged(all, unsent)
         guard !Launch.unlocked else { unsent = [:]; return }

@@ -54,6 +54,14 @@ import UIKit
 
     private func answer(_ server: Server) -> (Int, Data) {
         let url = request.url!, method = request.httpMethod ?? "GET", table = url.lastPathComponent
+        if url.path().contains("functions/v1/hq") {
+            server.wrote.append("hq " + String(decoding: body, as: UTF8.self))
+            return server.refuses ? (401, Data(#"{"error":"A valid token is required"}"#.utf8)) : (200, Data(#"{"messages":[]}"#.utf8))
+        }
+        if url.path().contains("auth/v1/user") || url.path().contains("auth/v1/recover") || url.path().contains("rpc/password_changed") {
+            server.wrote.append("\(method) \(url.path()) \(String(decoding: body, as: UTF8.self))")
+            return (200, Data("{}".utf8))
+        }
         if url.path().contains("auth/v1/token") {
             if server.refuses { return (400, Data(#"{"error_description":"refused"}"#.utf8)) }
             return (200, Data(#"{"access_token":"a","refresh_token":"r","expires_in":3600,"user":{"id":"u1","email":"a@example.com"}}"#.utf8))

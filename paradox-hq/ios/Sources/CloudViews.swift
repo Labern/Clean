@@ -19,6 +19,9 @@ struct CloudSignIn: View {
     @State private var hits = 0
     @State private var landed = 0
     @State private var going = false
+    @State private var changing = false
+    /// What became of asking for a reset email.
+    @State private var sent = ""
     @FocusState private var field: Field?
 
     enum Field { case email, password, again }
@@ -157,9 +160,32 @@ struct CloudSignIn: View {
                 }
             }
 
+            if !new {
+                Button {
+                    cloud.refusal = ""
+                    guard email.contains("@") else { sent = "Type your email above first."; field = .email; return }
+                    sent = "Sending"
+                    Task { sent = await cloud.forgotPassword(email) ?? "If that address has an account, a link to choose a new password is on its way to it." }
+                } label: {
+                    Text("Forgot password?")
+                        .font(Face.style(.subheadline, .medium))
+                        .foregroundStyle(Ink.muted)
+                        .frame(minHeight: 44)
+                }
+                .buttonStyle(.plain)
+                .disabled(sent == "Sending")
+                if !sent.isEmpty {
+                    Text(sent)
+                        .font(Face.style(.footnote))
+                        .foregroundStyle(Ink.muted)
+                        .multilineTextAlignment(.center)
+                }
+            }
+
             Button {
                 withAnimation(.snappy) {
                     new.toggle()
+                    sent = ""
                     cloud.refusal = ""
                 }
             } label: {
@@ -187,6 +213,12 @@ struct CloudSignIn: View {
                     }
                 }
                 .buttonStyle(.plain)
+                Hairline(inset: 58)
+                Button { changing = true } label: {
+                    InfoRow(symbol: "key", title: "Change password") { EmptyView() }
+                }
+                .buttonStyle(.plain)
+                .sheet(isPresented: $changing) { PasswordSheet() }
             }
             .background(Ink.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 

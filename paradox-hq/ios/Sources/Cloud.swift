@@ -189,6 +189,48 @@ actor CloudAccount {
         try await signIn(email: email, password: password)
     }
 
+    /// A new password, once the server has said the one in use is right. What is kept for signing straight back
+    /// in follows it, so a later refusal doesn't try the old one and end the sign-in.
+    func changePassword(from old: String, to new: String) async throws {
+        guard let email else { throw CloudError(code: 401, message: "Not signed in to the dashboard.") }
+        let before = ended
+        do {
+            try await take(grant: "password", body: ["email": email, "password": old])
+        } catch let error as CloudError where error.code == 400 || error.code == 401 {
+            throw CloudError(code: error.code, message: "That isn't your current password.")
+        }
+        guard ended == before, let access else { throw CloudError(code: 499, message: "Signed out of the dashboard.") }
+        func ask(_ path: String, _ method: String, _ body: [String: String]) async throws {
+            var request = URLRequest(url: config.url.appending(path: path))
+            request.httpMethod = method
+            request.setValue(config.key, forHTTPHeaderField: "apikey")
+            request.setValue("Bearer \(access)", forHTTPHeaderField: "Authorization")
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONEncoder().encode(body)
+            let (data, response) = try await URLSession.unkept.data(for: request)
+            let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+            guard (200..<300).contains(code) else { throw CloudError.read(data, code: code) }
+        }
+        try await ask("auth/v1/user", "PUT", ["password": new])
+        if ended == before { Keychain.set(new, for: Self.passwordKey) }
+        // Only clears the "choose a new password" mark; the password has changed whatever this answers.
+        try? await ask("rest/v1/rpc/password_changed", "POST", [:])
+    }
+
+    /// The link in the email opens the dashboard's own page, where the new password is chosen.
+    func sendReset(_ email: String) async throws {
+        var parts = URLComponents(url: config.url.appending(path: "auth/v1/recover"), resolvingAgainstBaseURL: false)!
+        parts.queryItems = [URLQueryItem(name: "redirect_to", value: "https://paradoxica.co.uk/dash/")]
+        var request = URLRequest(url: parts.url!)
+        request.httpMethod = "POST"
+        request.setValue(config.key, forHTTPHeaderField: "apikey")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(["email": email])
+        let (data, response) = try await URLSession.unkept.data(for: request)
+        let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(code) else { throw CloudError.read(data, code: code) }
+    }
+
     /// Ends the sign-in on this phone, and forgets the password. `byHand`: Sign out was chosen.
     func signOut(byHand: Bool = true) {
         ended += 1
@@ -358,12 +400,12 @@ nonisolated struct CloudAPI: Sendable {
         return found.first?["value"]
     }
 
-    /// Asks a server function to read afresh (POST, empty body), as the site and the Mac do.
-    func call(_ name: String) async throws -> Data {
+    /// Asks a server function to read afresh (POST, empty body), as the site and the Mac do. `hq` takes a body.
+    func call(_ name: String, _ body: CloudRow = [:]) async throws -> Data {
         var request = try await ask("functions/v1/\(name)")
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = Data("{}".utf8)
+        request.httpBody = try JSONEncoder().encode(body)
         return try await send(request)
     }
 }
