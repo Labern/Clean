@@ -23,7 +23,7 @@ These are first thoughts from knowing the code, not researched facts. Anything m
 | Reopen an app | NSWorkspace.openApplication | start the executable / app id | start its .desktop entry |
 | Apps restore their own windows | macOS window restoration | no system-wide equivalent | none |
 | Global shortcuts | Carbon RegisterEventHotKey | RegisterHotKey | X11 grabs; Wayland needs the desktop's shortcuts portal (check) |
-| Mode shortcuts | ⌘⇧ + digit; skips 3, 4, 5 (macOS screenshots) | Ctrl+Shift + digit, all ten (nothing system-wide uses them); keep the skip list per platform, not hard-coded | Ctrl+Shift + digit (check the desktop's own bindings) |
+| Mode shortcuts | ⌘⇧ + 1, 2, 6, 9 (3–5 screenshots, 7/8 list keys in web apps) | Ctrl+Shift + the same four (Ctrl+Shift+7/8 are list keys in Docs/Gmail there too); keep the list per platform, not hard-coded | Ctrl+Shift + digit (check the desktop's own bindings) |
 | Tray icon + menu | NSStatusItem + NSMenu | notification-area icon + popup | StatusNotifierItem (not on stock GNOME without an extension — check) |
 | Open at login | SMAppService | Startup registry key / Task Scheduler | autostart .desktop file |
 | Settings storage | UserDefaults | file in AppData | file in ~/.config |

@@ -69,10 +69,11 @@ let menuModifierChoices: [KeyChoice] = [
 ]
 /// Mode shortcuts are a modifier + a digit (0–9), the digit chosen per mode by the user. The modifier is shared.
 /// ⌘⇧ by default since 0.31.0 (his choice, 2026-12-14): plain ⌘ took ⌘1–9 from every app (browser tabs, editors,
-/// Finder views). ⌘⇧3, ⌘⇧4 and ⌘⇧5 are macOS's screenshot keys, so with ⌘⇧ modes use 1, 2, 6, 7, 8, 9, 0.
+/// Finder views). With ⌘⇧ modes get four keys only (his choice, 2026-12-15): 1, 2, 6, 9. ⌘⇧3/4/5 are macOS
+/// screenshots and ⌘⇧7/8 are list keys in Docs, Gmail and Slack; 0 is dropped to keep it to four.
 /// On Windows the same choice is Ctrl+Shift (Ctrl+Shift+3/4/5 are free there; see docs/PORTING.md).
 let modeModifierChoices: [KeyChoice] = [
-    KeyChoice(label: "⌘⇧", mods: cmdKey | shiftKey, clash: "skips 3, 4, 5 (macOS screenshots); Docs, Gmail and Slack use ⌘⇧7/8 for lists", reserved: [3, 4, 5]),
+    KeyChoice(label: "⌘⇧", mods: cmdKey | shiftKey, clash: "four modes: 1, 2, 6, 9 (3–5 are screenshots, 7/8 are lists in Docs, Gmail, Slack)", reserved: [0, 3, 4, 5, 7, 8]),
     KeyChoice(label: "⌃⌥", mods: controlKey | optionKey, clash: "free, except while VoiceOver is on"),
     KeyChoice(label: "⌃⌥⌘", mods: controlKey | optionKey | cmdKey, clash: "free — three keys, nothing else uses it"),
     KeyChoice(label: "⌃", mods: controlKey, clash: "Mission Control uses ⌃1–9 for Spaces if you turned that on"),
@@ -1294,7 +1295,7 @@ final class Focus: NSObject, NSMenuDelegate {
     func menuLabel(_ mods: Int) -> String { menuModifierChoices.first { $0.mods == mods }?.label ?? "⌥⇧" }
     /// ⌘⇧ by default since 0.31.0. New storage key, so everyone on the old ⌘ default (or ⌘ picked) moves to ⌘⇧ once.
     var modeMods: Int { get { store.object(forKey: "modeModsV2") as? Int ?? modeModifierChoices[0].mods } set { store.set(newValue, forKey: "modeModsV2"); freeReservedModeKeys(); applyShortcuts() } }
-    /// Digits the current mode modifier can't have (⌘⇧3/4/5 are macOS screenshots).
+    /// Digits the current mode modifier can't have (with ⌘⇧: everything but 1, 2, 6, 9).
     var reservedModeDigits: Set<Int> { modeModifierChoices.first { $0.mods == modeMods }?.reserved ?? [] }
     /// The digits modes can use with the current modifier, in the order new modes take them.
     var modeDigits: [Int] { [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].filter { !reservedModeDigits.contains($0) } }
@@ -2149,7 +2150,7 @@ final class Focus: NSObject, NSMenuDelegate {
         let id = UUID().uuidString
         var seen = Set<String>()
         let used = Set(modes.compactMap { $0["key"] as? Int })
-        let digit = modeDigits.first { !used.contains($0) }     // ⌘⇧1, ⌘⇧2, ⌘⇧6 … ⌘⇧0 (3–5 are screenshots); past those, none
+        let digit = modeDigits.first { !used.contains($0) }     // ⌘⇧1, ⌘⇧2, ⌘⇧6, ⌘⇧9; past those, none
         let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
         var m: [String: Any] = ["id": id, "name": n.isEmpty ? "Mode \(digit.map(String.init) ?? String(modes.count + 1))" : n,
                                 "apps": ids.filter { path($0) != nil && seen.insert($0).inserted }]
@@ -2207,7 +2208,7 @@ final class Focus: NSObject, NSMenuDelegate {
     }
     /// Gives a mode a digit (nil = none). A digit belongs to one mode: taking it moves it.
     func setModeKey(_ id: String, _ digit: Int?) {
-        if let digit, reservedModeDigits.contains(digit) { return }     // macOS keeps it (⌘⇧3/4/5)
+        if let digit, reservedModeDigits.contains(digit) { return }     // not one of the four (⌘⇧1, 2, 6, 9)
         var all = modes
         for i in all.indices {
             if all[i]["id"] as? String == id { if let digit { all[i]["key"] = digit } else { all[i].removeValue(forKey: "key") } }
@@ -3674,7 +3675,7 @@ if CommandLine.arguments.contains(where: { $0.hasPrefix("--selftest-stress") || 
         done(webOK && allInstalled && made != nil && gone && edited && rows && (ideas.count <= 1 || sugMenu != nil),
              "suggestions \(ideas.map { "\($0.name): \(t.names($0.apps))" }); Web Only = default browser: \(webOK); all apps installed: \(allInstalled); added as a mode: \(made != nil), then leaves the list: \(gone); add/remove apps: \(edited); mode menu has app rows + Add App: \(rows)")
     }))
-    steps.append(("36. mode shortcuts: each new mode takes the next number; a digit belongs to one mode; the row shows it; the modifier is a Setting; a self-test never takes the keys; ⌘⇧3–5 (screenshots) are skipped", { done in
+    steps.append(("36. mode shortcuts: each new mode takes the next number; a digit belongs to one mode; the row shows it; the modifier is a Setting; a self-test never takes the keys; ⌘⇧ gives four: 1, 2, 6, 9", { done in
         t.modes = []
         let a = t.createMode("Web", apps: [calc]), b = t.createMode("Games", apps: [edit])
         let noneYet = t.mode(a)?["key"] as? Int == 1 && t.mode(b)?["key"] as? Int == 2     // given in order as they're made
@@ -3691,16 +3692,18 @@ if CommandLine.arguments.contains(where: { $0.hasPrefix("--selftest-stress") || 
         let modsOK = keys?.items.contains { $0.title.hasPrefix("⌘⇧1") } == true
         let untouched = t.keyRefs.isEmpty                                // the test copy registered nothing global
         t.setModeKey(b, nil); let cleared = t.modeForKey(1) == nil
-        // ⌘⇧3/4/5 are macOS screenshots: new modes skip them, they can't be picked, and a mode left on one moves off it.
+        // With ⌘⇧ modes get four keys (1, 2, 6, 9): new modes take them in turn, a fifth gets none, the rest can't be
+        // picked, and a mode left on one of the rest moves off it.
         t.modes = []
-        let k = (0..<4).map { t.createMode("M\($0)", apps: [calc]) }.compactMap { t.mode($0)?["key"] as? Int }
-        let skips = k == [1, 2, 6, 7] && !(picker?.items.contains { $0.title.hasPrefix("⌘⇧3") } ?? true)
+        let k = (0..<5).map { t.createMode("M\($0)", apps: [calc]) }.compactMap { t.mode($0)?["key"] as? Int }
+        t.removeMode(t.modes[4]["id"] as? String ?? "")
+        let skips = k == [1, 2, 6, 9] && !(picker?.items.contains { $0.title.hasPrefix("⌘⇧7") } ?? true) && !(picker?.items.contains { $0.title.hasPrefix("⌘⇧3") } ?? true)
         t.setModeKey(t.modeForKey(1)?["id"] as? String ?? "", 4); let refused = t.modeForKey(4) == nil && t.modeForKey(1) != nil
         var old = t.modes; old[0]["key"] = 3; t.modes = old; t.freeReservedModeKeys()
         let healed = t.modeForKey(3) == nil && t.mode(old[0]["id"] as? String ?? "")?["key"] as? Int == 1
         t.modes = []
         done(noneYet && set && moved && shows && pickerOK && modsOK && untouched && cleared && skips && refused && healed,
-             "numbered 1, 2 as created: \(noneYet); set: \(set); digit moves: \(moved); row shows ⌘⇧1: \(shows); picker: \(pickerOK); modifier in Settings: \(modsOK); test took no keys: \(untouched); None clears: \(cleared); skips ⌘⇧3–5 (got \(k)): \(skips); ⌘⇧4 refused: \(refused); old ⌘⇧3 moves off: \(healed)")
+             "numbered 1, 2 as created: \(noneYet); set: \(set); digit moves: \(moved); row shows ⌘⇧1: \(shows); picker: \(pickerOK); modifier in Settings: \(modsOK); test took no keys: \(untouched); None clears: \(cleared); only ⌘⇧1, 2, 6, 9 (got \(k)): \(skips); ⌘⇧4 refused: \(refused); old ⌘⇧3 moves off: \(healed)")
     }))
     steps.append(("38. app rows: hovering shows + (will add) or × (will remove); after 2.5 s a popup says exactly what a click does", { done in
         let row = AppRow("Chrome", NSImage(), on: false, target: "your session") { true }
@@ -4229,7 +4232,7 @@ InstallEventHandler(GetEventDispatcherTarget(), { _, event, _ in
     }
     return noErr
 }, 1, &spec, nil, nil)
-focus.freeReservedModeKeys()                                    // a mode left on ⌘⇧3/4/5 by an older build moves off it
+focus.freeReservedModeKeys()                                    // a mode left on ⌘⇧3/4/5/7/8/0 by an older build moves off it
 focus.applyShortcuts()                                          // ⌘⇧F / ⌘⇧E by default; Settings ▸ Shortcuts changes them
 SSSIndex.shared.keepWarm()                                      // Super Smart Search reads pages while they're awake
 app.run()
