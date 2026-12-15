@@ -6,7 +6,7 @@
 Your tabs, the page you were on, your documents, and the window's position, size and monitor.</p>
 
 <p align="center">
-  <a href="https://github.com/Labern/labern.github.io/raw/master/Clean/whereWasI/download/WhereWasI-Setup.exe"><b>⬇ Download WhereWasI for Windows (Setup.exe)</b></a><br>
+  <a href="https://github.com/Labern/Clean/raw/master/whereWasI/download/WhereWasI-Setup.exe"><b>⬇ Download WhereWasI for Windows (Setup.exe)</b></a><br>
   <sub>Windows 10 / 11 · free · under 1 MB · no admin rights needed</sub>
 </p>
 
@@ -58,7 +58,7 @@ Right-click the tray icon → **Send feedback…**
 
 This opens a GitHub feedback form that already includes your Windows version, along with the folder containing `log.txt`. If something went wrong, drag `log.txt` into the form. The log only contains app names, window titles and positions.
 
-You can also [open an issue](https://github.com/Labern/labern.github.io/issues/new?title=WhereWasI%20feedback%3A%20) directly.
+You can also [open an issue](https://github.com/Labern/Clean/issues/new?title=WhereWasI%20feedback%3A%20) directly.
 
 ## Tray menu
 

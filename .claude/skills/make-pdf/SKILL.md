@@ -62,7 +62,7 @@ The first two are done by a script. The third is done by you, and the script ref
    changing the words, never the look. Build and look again.
 
 10. **Deliver.** In the Clean repository: the guide's folder goes on `master`; the PDF is copied to the same folder
-    name on `gh-pages`, then `bin/publish-pages` puts it live; the link is added to the list at the top of the root `CLAUDE.md`. Check the live link
+    name on `gh-pages`; the link is added to the list at the top of the root `CLAUDE.md`. Check the live link
     returns the new file before saying it is live. Send him the PDF. End the reply with the live link and the code
     link, and nothing after them.
     If you are not working in the Clean repository, send him the PDF and say that it has not been published.
