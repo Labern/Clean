@@ -41,7 +41,12 @@ struct FactPills: View {
 
     var body: some View {
         Flow {
-            Pill(text: facts.isPublic ? "Public" : "Not public yet", color: facts.isPublic ? Ink.ok : Ink.muted)
+            // "Not public yet" only when the store says so; the record alone can't tell.
+            if facts.isPublic {
+                Pill(text: "Public", color: Ink.ok)
+            } else if facts.id != nil {
+                Pill(text: "Not public yet")
+            }
             if !facts.version.isEmpty {
                 link(facts.version, facts.versionLink, Ink.violet)
             } else if register.versionProblem(facts.slug) != nil {
@@ -288,7 +293,7 @@ struct IdeaSheet: View {
                         TextField("Why, how, anything", text: $idea.body, axis: .vertical)
                             .lineLimit(4...)
                     }
-                    Section("Where it is") {
+                    Section {
                         Picker("Where it is", selection: $idea.status) {
                             ForEach(IdeaStatus.allCases) { Text($0.title).tag($0) }
                         }
