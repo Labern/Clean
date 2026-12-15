@@ -6,7 +6,7 @@
 # EVERYTHING ON gh-pages IS PUBLIC. Nothing private goes on that branch.
 set -euo pipefail
 PAGES=https://github.com/Labern/labern.github.io
-FROM="$(git -C "$(dirname "$0")" remote get-url origin)"
+FROM=https://github.com/Labern/Clean
 W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT
 git clone -q --depth 1 --filter=blob:none --no-checkout "$PAGES" "$W"
 cd "$W"
