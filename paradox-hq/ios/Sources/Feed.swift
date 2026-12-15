@@ -79,7 +79,7 @@ extension Feed {
         if let token, !token.isEmpty {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await URLSession.unkept.data(for: request)
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard code == 200 else { throw FeedError(message: "The feed returned \(code).") }
         do {
@@ -314,7 +314,7 @@ nonisolated enum GitHub {
     }
 
     static func get(_ address: FeedAddress, token: String?) async throws -> GitHubFile {
-        let (data, response) = try await URLSession.shared.data(for: try prepare(address, token: token))
+        let (data, response) = try await URLSession.unkept.data(for: try prepare(address, token: token))
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard code == 200 else {
             throw FeedError(message: code == 404 ? "GitHub can't see that file. A private repo needs a token." : "GitHub returned \(code).")
@@ -333,7 +333,7 @@ nonisolated enum GitHub {
         if let ref = address.ref { body["branch"] = ref }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        let (_, response) = try await URLSession.shared.data(for: request)
+        let (_, response) = try await URLSession.unkept.data(for: request)
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard code == 200 || code == 201 else {
             throw FeedError(message: code == 403 || code == 404 ? "the token can't write to the repo" : "GitHub returned \(code)")
@@ -575,7 +575,7 @@ enum Outbox {
         let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
         let started = Date()
         do {
-            let (_, response) = try await URLSession.shared.data(for: request)
+            let (_, response) = try await URLSession.unkept.data(for: request)
             let code = (response as? HTTPURLResponse)?.statusCode ?? 0
             let ms = Int(Date().timeIntervalSince(started) * 1000)
             state = (200..<400).contains(code) ? .up(ms) : .down("Returned \(code)")

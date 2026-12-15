@@ -396,7 +396,7 @@ nonisolated struct StripeClient: Sendable {
         guard let url = components.url else { throw StripeError(code: 0, message: "Bad address.") }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await URLSession.unkept.data(for: request)
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard code == 200 else {
             let said = (try? Self.decoder().decode(StripeFailure.self, from: data))?.error.message

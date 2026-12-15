@@ -761,7 +761,7 @@ nonisolated struct ServerWork: Sendable {
         for feed in Self.claudeFeeds {
             var request = URLRequest(url: feed)
             request.cachePolicy = .reloadIgnoringLocalCacheData
-            guard let (data, response) = try? await URLSession.shared.data(for: request),
+            guard let (data, response) = try? await URLSession.unkept.data(for: request),
                   (response as? HTTPURLResponse)?.statusCode == 200,
                   let file = try? GitHubWork.decoder().decode(ClaudeFeed.self, from: data) else { continue }
             answered = true
@@ -878,7 +878,7 @@ nonisolated struct ServerWork: Sendable {
         request.setValue("2022-11-28", forHTTPHeaderField: "X-GitHub-Api-Version")
         request.cachePolicy = .reloadIgnoringLocalCacheData
         if let token, !token.isEmpty { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await URLSession.unkept.data(for: request)
         let answer = response as? HTTPURLResponse
         let code = answer?.statusCode ?? 0
         guard code == 200 else {

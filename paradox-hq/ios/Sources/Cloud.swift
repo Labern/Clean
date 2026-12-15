@@ -172,7 +172,7 @@ actor CloudAccount {
         request.setValue(config.key, forHTTPHeaderField: "apikey")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(["email": email, "password": password])
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await URLSession.unkept.data(for: request)
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard code == 200 else { throw CloudError.read(data, code: code) }
         // An allowed address is confirmed at once, so signing in works straight away.
@@ -224,7 +224,7 @@ actor CloudAccount {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(body)
         let before = ended
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await URLSession.unkept.data(for: request)
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard code == 200 else { throw CloudError.read(data, code: code) }
         let pass = try JSONDecoder().decode(Pass.self, from: data)
@@ -260,7 +260,7 @@ nonisolated struct CloudAPI: Sendable {
     }
 
     private func send(_ request: URLRequest) async throws -> Data {
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await URLSession.unkept.data(for: request)
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(code) else { throw CloudError.read(data, code: code) }
         return data
@@ -402,7 +402,7 @@ nonisolated final class CloudSocket: NSObject, URLSessionWebSocketDelegate, @unc
         var parts = URLComponents(url: config.url.appending(path: "realtime/v1/websocket"), resolvingAgainstBaseURL: false)!
         parts.scheme = "wss"
         parts.queryItems = [URLQueryItem(name: "apikey", value: config.key), URLQueryItem(name: "vsn", value: "1.0.0")]
-        let session = URLSession(configuration: .default, delegate: self, delegateQueue: nil)
+        let session = URLSession(configuration: .unkept, delegate: self, delegateQueue: nil)
         let task = session.webSocketTask(with: parts.url!)
         self.session = session
         self.task = task

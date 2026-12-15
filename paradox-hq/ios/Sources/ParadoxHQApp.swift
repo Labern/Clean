@@ -28,6 +28,8 @@ struct ParadoxHQApp: App {
     private let container: ModelContainer
 
     init() {
+        // What older builds let the system keep of the server's answers goes before anything is drawn.
+        WebCache.wipe()
         Face.load()
         // The system's own spinner on pull to refresh is hidden: the five stars turn in its place.
         UIRefreshControl.appearance().tintColor = .clear
