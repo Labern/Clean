@@ -25,7 +25,7 @@ struct DepartureTests {
             defaults = UserDefaults(suiteName: name)!
             applications = ApplicationStore(file: folder.appending(path: "support/applications.waiting"),
                                             box: Strongbox(folder: folder) { _ in Data(repeating: 7, count: 32) })
-            container = try ModelContainer(for: Project.self, FocusItem.self, Deadline.self, Note.self,
+            container = try ModelContainer(for: Project.self, FocusItem.self, Deadline.self, Note.self, Shortcut.self,
                                            configurations: ModelConfiguration(url: folder.appending(path: "shared/test.store")))
             vault = Vault(folder: folder.appending(path: "support/Backups"), usesKeychain: false)
             cloud = CloudSync(config: nil, file: folder.appending(path: "support/cloud-state.json"))

@@ -191,7 +191,7 @@ struct CompanyView: View {
         ForEach(Layout.order(layout, Layout.company.cards), id: \.self) { card in
             Arranged(card: card, name: Self.names[card] ?? card, tab: Layout.company) {
                 switch card {
-                case "links": linkSection
+                case "links": LinksCard()
                 case "deadlines": deadlineSection
                 case "connections": connectionSection
                 case "notifications": notifySection
@@ -361,20 +361,6 @@ struct CompanyView: View {
             .onChange(of: value.wrappedValue) { _, on in
                 if on { Task { await Notifier.ask() } }
             }
-    }
-
-    private var linkSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(title: "Links")
-            Card(padding: 0) {
-                VStack(spacing: 0) {
-                    ForEach(Array(QuickLink.all.enumerated()), id: \.element.id) { index, link in
-                        if index > 0 { Hairline(inset: 58) }
-                        QuickLinkRow(link: link)
-                    }
-                }
-            }
-        }
     }
 
     private var settingsSection: some View {

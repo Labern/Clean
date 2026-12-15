@@ -193,6 +193,7 @@ enum Seed {
         if existing == 0, let feed = Feed.bundled() {
             feed.apply(to: context)
         }
+        if (try? context.fetchCount(FetchDescriptor<Shortcut>())) == 0 { Shortcut.usual.forEach(context.insert) }
         personal(context)
         mendAddresses(context)
     }
