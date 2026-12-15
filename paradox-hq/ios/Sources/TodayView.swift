@@ -77,7 +77,7 @@ struct TodayView: View {
     /// An iPad with room: the cards go in columns.
     private var wide: Bool { size == .regular }
 
-    static let names = ["work": "Work", "mylist": "My list", "focus": "Projects", "needs": "Needs you", "claude": "Claude needs you", "ideas": "Ideas", "balance": "This month"]
+    static let names = ["work": "Work", "mylist": "My list", "focus": "Projects", "needs": "Needs you", "claude": "Claude needs you", "applications": "Applications", "ideas": "Ideas", "balance": "This month"]
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -165,6 +165,8 @@ struct TodayView: View {
                 NeedsYou(needs: needs)
             case "claude":
                 ClaudeCard()
+            case "applications":
+                ApplicationsCard()
             case "ideas":
                 IdeasCard()
             default:

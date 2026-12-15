@@ -28,6 +28,7 @@ enum WorkRoute: Hashable {
 struct WorkCard: View {
     @Environment(WorkStore.self) private var work
     @Query private var notes: [Note]
+    @Environment(CloudSync.self) private var cloud
     @AppStorage("work-span") private var span: WorkSpan = .day
     /// Bottom left: the last 24 hours, 7 days, 30 days, instead of today, this week, this month.
     @AppStorage("work-rolling") private var rolling = false
@@ -239,6 +240,8 @@ struct WorkCard: View {
         .onChange(of: picked?.date) { _, date in
             if let date { chosen = date }
         }
+        // Chosen here, shown on every device.
+        .onChange(of: "\(span.rawValue) \(rolling) \(on)") { Task { await WorkChoice.changed(cloud: cloud) } }
         .onChange(of: span) {
             chosen = nil
             // Another stretch lets go of the picked day, so "Today" is today when it is chosen again.

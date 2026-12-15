@@ -19,6 +19,7 @@ struct ParadoxHQApp: App {
     @State private var cloud: CloudSync
     @State private var record: RecordStore
     @State private var register: RegisterStore
+    @State private var applications: ApplicationStore
     @AppStorage("appearance") private var appearance: Appearance = .dark
     @AppStorage("typeface") private var typeface: Typeface = .system
     @AppStorage(Palette.accentKey) private var accent = 0
@@ -51,6 +52,7 @@ struct ParadoxHQApp: App {
         _cloud = State(initialValue: CloudSync())
         _record = State(initialValue: RecordStore())
         _register = State(initialValue: RegisterStore())
+        _applications = State(initialValue: ApplicationStore())
         if Launch.unlocked {
             Seed.run(container.mainContext)
             Seed.sampleNotes(container.mainContext)
@@ -92,6 +94,7 @@ struct ParadoxHQApp: App {
                 .environment(cloud)
                 .environment(record)
                 .environment(register)
+                .environment(applications)
                 .preferredColorScheme(appearance.scheme)
                 // Text with no font of its own follows the typeface too; a change redraws everything.
                 .font(Face.style(.body))
@@ -116,6 +119,7 @@ struct Gate<Content: View>: View {
     @Environment(CloudSync.self) private var cloud
     @Environment(RecordStore.self) private var record
     @Environment(RegisterStore.self) private var register
+    @Environment(ApplicationStore.self) private var applications
     @Environment(Profile.self) private var profile
     @Environment(\.scenePhase) private var phase
     @Environment(\.modelContext) private var context
@@ -151,8 +155,16 @@ struct Gate<Content: View>: View {
         // Anything saved on the phone is sent on a moment later.
         .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in cloud.kick() }
         .onChange(of: cloud.inside) { _, inside in
-            guard inside else { return Bridge.clear() }
+            guard inside else {
+                applications.clear()
+                return Bridge.clear()
+            }
             Task { await enter() }
+        }
+        // A sync finished, here or because something changed on another device: these follow it.
+        .onChange(of: cloud.last) { _, last in
+            guard last != nil, cloud.inside else { return }
+            Task { await follow() }
         }
         .task {
             // Face ID can only be asked for while the app is in front; before that
@@ -218,6 +230,13 @@ struct Gate<Content: View>: View {
         // Nothing kept yet: ask the server to read it now, rather than wait for the command centre to be opened.
         if record.projects.isEmpty { await record.open(cloud: cloud) } else { await record.refresh(cloud: cloud) }
         await register.refresh(cloud: cloud)
+        await follow()
+    }
+
+    /// What is read straight from the server rather than kept in the phone's own store.
+    private func follow() async {
+        await applications.refresh(cloud: cloud)
+        await WorkChoice.pull(cloud: cloud)
     }
 }
 
