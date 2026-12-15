@@ -41,15 +41,16 @@ struct ChipBar<Option: Hashable>: View {
     @Binding var choice: Option
 
     var body: some View {
+        ScrollViewReader { reader in
         ScrollView(.horizontal) {
-            HStack(spacing: 6) {
+            HStack(spacing: 4) {
                 ForEach(options, id: \.0) { option, title in
                     let on = option == choice
                     Button { withAnimation(.snappy(duration: 0.2)) { choice = option } } label: {
                         Text(title)
                             .font(Face.style(.subheadline, on ? .semibold : .medium))
                             .foregroundStyle(on ? Ink.head : Ink.muted)
-                            .padding(.horizontal, 13)
+                            .padding(.horizontal, 9)
                             .frame(minHeight: 36)
                             .background(on ? Ink.surface2 : Ink.surface, in: Capsule())
                             .overlay { Capsule().strokeBorder(on ? Ink.violet : Ink.edge, lineWidth: 1) }
@@ -57,12 +58,16 @@ struct ChipBar<Option: Hashable>: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(on ? .isSelected : [])
+                    .id(option)
                 }
             }
             .padding(.horizontal, 1)
         }
         .scrollIndicators(.hidden)
         .sensoryFeedback(.selection, trigger: choice)
+        .onAppear { reader.scrollTo(choice) }
+        .onChange(of: choice) { withAnimation(.snappy) { reader.scrollTo(choice) } }
+        }
     }
 }
 
@@ -184,7 +189,7 @@ private struct AgentsNow: View {
                                     VStack(alignment: .leading, spacing: 4) {
                                         if let focus = brief.focus, let value = focus.value, !value.isEmpty {
                                             Text(value).font(Face.style(.headline)).foregroundStyle(Ink.head)
-                                            small("Set by \(Agents.who(focus.agent)) \(Agents.ago(focus.updated))")
+                                            small("Set by \(focus.agent == "owner" ? "you" : Agents.who(focus.agent)) \(Agents.ago(focus.updated))")
                                         } else {
                                             Text("Not set. Both agents read this first: say what you are working towards.")
                                                 .font(Face.style(.subheadline)).foregroundStyle(Ink.muted)

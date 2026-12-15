@@ -406,17 +406,23 @@ account is Labern's login address; "Founder & Director" is that account's alone.
   the path. The phone knows its own photo by a mark of its bytes (`CloudSync.mark`): the
   same photo is never sent twice, a new one is, and one chosen on another device comes
   down as it is. Framing crosses to four decimal places so it always compares equal.
-  **Not yet:** settings and layout, links (the server makes its seven), Money and Work
+  **Not yet:** settings and layout, Money and Work
   read through the server's functions (the phone still reads Stripe and GitHub itself).
 - **Signing out is under the photo, on every platform** (Labern, 2026-11-19: "if you click
   the user you need to be able to sign out… click pic and have it there as an option").
   On the phone the photo is a menu: Photo and position, the account's address, Sign out
-  (asked once more before it does; the data stays on the phone and stops syncing), or
-  Sign in when signed out. Signing out leads straight to the sign-in page.
+  (asked once more before it does). Signing out leads straight to the sign-in page.
+- **Signing out takes the work off the device** (since 0.10; `Departure.swift`, whose head comment has the order and
+  why). What the server holds is removed and the store's file rewritten without it; what it isn't known to hold is kept
+  in one sealed file (`Strongbox`, key in the Keychain) and put back at the next sign-in. Traps: an emptied device must
+  never read as "everything was deleted" (`Leaving.emptied`), nor its blank profile as an edit (0.10 sent one; fixed in
+  0.12); requests under way are called off (0.13). A test that sets `leaving` writes the app container's own plist:
+  `simctl spawn defaults write <bundle id>` writes one for the whole simulator and empties every later install.
 - **The sign-in is typed once per phone** (Labern, 2026-11-27: "it should clearly save login details so I don't
-  have to"). The address and password of the last sign-in are kept in the Keychain (`cloud-email`,
-  `cloud-password`; this phone only). They fill in `CloudSignIn` after Sign out, once Face ID or the passcode has been given, and `CloudAccount.token` uses
-  them to sign straight back in when the server refuses the long-lived pass (ended elsewhere), unless Sign out
+  have to"). While signed in, the address and password are kept in the Keychain (`cloud-email`,
+  `cloud-password`; this phone only), and `CloudAccount.token` uses them to sign straight back in when the server
+  refuses the long-lived pass (ended elsewhere). Since 2026-12-15 signing out forgets the password, and the sign-in page
+  is never filled in by the app: that is for the person's password manager, unless Sign out
   was chosen here (`cloud-signed-out-here`). Only a refusal (400/401/403) ends a sign-in, never a failed
   connection. Same three rules as the Mac and the site: `Labern/paradoxica-hub` `dash/CONTRACT.md` §7.
 - **NOTHING is shown before the sign-in, ever, on any platform** (Londaro, 2026-12-15: "NOTHING is to be shown before
@@ -552,11 +558,26 @@ swap the master in when on the Mac. Do not adjust spacing, order or glyphs.
 - **Charging by hand** opens Stripe's own invoice and payment-link pages; the key in
   the app stays read-only on purpose.
 
+## Agents, the Summary, the password (0.15, 2026-12-15)
+- **Agents** (`Agents.swift`, `AgentsViews.swift`; on the phone from Company): the site's Agents tab, through the same
+  server function `hq` (`{ call, args }`), so every client shows the same. In memory only. The function answers 401 to
+  anyone it doesn't serve, which is not a sign-out. A new token is shown once and leaves the clipboard after ten minutes.
+- **Summary** (`Summary.swift`): the command centre opens on it. The groups are `summarise` in `dash/site/lib/ledger.js`;
+  change both together. `kind: life` is on the Summary only and never counted.
+- **Out now**: `versions` on a project in the record. Whoever installs a build updates its line in `dash/ledger/projects.json`.
+- **Password** (`Password.swift`): the current one is checked by the server first, then the new one replaces it in the
+  Keychain too, or the next refusal would end the sign-in. "Forgot password?" asks for the emailed link.
+- **Applications changed offline** wait in a sealed file (`applications.waiting`), never in plain form.
+- **People is not built**: the live server has neither the `people` function nor `profiles.status`, because applying that
+  migration opens sign-up to anyone, which is Londaro's to decide.
+
 ## Not verified yet (needs the Mac or a live account)
 - Widgets on a real Home Screen: the App Group needs signing under Labern's team.
 - Background notifications arriving: the Simulator doesn't run background refresh
   on its own (Xcode ▸ Debug ▸ Simulate Background Fetch triggers it).
 - The commit back to GitHub, and Stripe with a live key.
+- Agents, changing the password and the reset email against the live server (tested against a stand-in only).
+- A real sign-out on a real device: list what is left in the app's and the shared folder afterwards.
 
 ## Not built
 Instant payment notifications. They need Stripe's webhook to reach Apple's push

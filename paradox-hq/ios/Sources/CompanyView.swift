@@ -141,7 +141,7 @@ struct CompanyView: View {
             }
             .onAppear {
                 // The cloud build opens the phone's command centre to photograph it.
-                if ["centre", "centre-line", "centre-projects"].contains(Launch.screen), size != .regular { centre = true }
+                if ["centre", "centre-line", "centre-projects", "centre-project"].contains(Launch.screen), size != .regular { centre = true }
                 if Launch.screen.hasPrefix("agents"), size != .regular { agents = true }
                 if Launch.screen == "account" { sheet = .cloud }
             }
