@@ -166,7 +166,16 @@ struct Gate<Content: View>: View {
         // A sync finished, here or because something changed on another device: these follow it.
         .onChange(of: cloud.last) { _, last in
             guard last != nil, cloud.inside else { return }
-            Task { await follow() }
+            Task {
+                await follow()
+                // An idea written on another device is here at once, not at the next refresh.
+                await register.refresh(cloud: cloud, force: true)
+            }
+        }
+        // The last reading only: asking the server to read again would change it again.
+        .onChange(of: cloud.readings) {
+            guard cloud.inside else { return }
+            Task { await record.refresh(cloud: cloud) }
         }
         .task {
             // Face ID can only be asked for while the app is in front; before that

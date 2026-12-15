@@ -299,7 +299,7 @@ struct IdeaSheet: View {
                         }
                         .pickerStyle(.menu)
                     }
-                    let rows = record.projects.filter { $0.kind != "idea" && ($0.status != "archived" || idea.projects.contains($0.id)) }
+                    let rows = record.projects.filter { (!$0.isInside || idea.projects.contains($0.id)) && $0.kind != "idea" && ($0.status != "archived" || idea.projects.contains($0.id)) }
                         .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
                     if !rows.isEmpty {
                         Section("Projects it belongs to") {

@@ -153,6 +153,8 @@ nonisolated struct CloudState: Codable, Sendable {
     private(set) var signedIn = false
     private(set) var busy = false
     private(set) var last: Date? = nil
+    /// Goes up when the server has read something afresh: the project record, or Claude's sessions.
+    private(set) var readings = 0
     /// Why the last sync didn't finish. Empty when the two are in step.
     private(set) var problem = ""
     /// Why a sign-in was refused. Kept apart from `problem`: a sync that is still
@@ -287,8 +289,11 @@ nonisolated struct CloudState: Codable, Sendable {
 
     private func listen() {
         guard socket == nil, let config, let account else { return }
-        let socket = CloudSocket(config: config, account: account) { [weak self] in
-            Task { @MainActor in self?.kick(after: 0.15) }
+        let socket = CloudSocket(config: config, account: account) { [weak self] readings in
+            Task { @MainActor in
+                if readings { self?.readings += 1 }
+                self?.kick(after: 0.15)
+            }
         }
         self.socket = socket
         socket.open()

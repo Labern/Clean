@@ -364,7 +364,8 @@ nonisolated struct CloudAPI: Sendable {
 nonisolated final class CloudSocket: NSObject, URLSessionWebSocketDelegate, @unchecked Sendable {
     private let config: CloudConfig
     private let account: CloudAccount
-    private let changed: @Sendable () -> Void
+    /// True when what changed is something the server read for everyone: the project record, Claude's sessions.
+    private let changed: @Sendable (_ readings: Bool) -> Void
     private var task: URLSessionWebSocketTask? = nil
     private var session: URLSession? = nil
     private var beat: Task<Void, Never>? = nil
@@ -372,7 +373,7 @@ nonisolated final class CloudSocket: NSObject, URLSessionWebSocketDelegate, @unc
     private var wanted = false
     private let lock = NSLock()
 
-    init(config: CloudConfig, account: CloudAccount, changed: @escaping @Sendable () -> Void) {
+    init(config: CloudConfig, account: CloudAccount, changed: @escaping @Sendable (_ readings: Bool) -> Void) {
         self.config = config
         self.account = account
         self.changed = changed
@@ -404,6 +405,8 @@ nonisolated final class CloudSocket: NSObject, URLSessionWebSocketDelegate, @unc
         parts.queryItems = [URLQueryItem(name: "apikey", value: config.key), URLQueryItem(name: "vsn", value: "1.0.0")]
         let session = URLSession(configuration: .unkept, delegate: self, delegateQueue: nil)
         let task = session.webSocketTask(with: parts.url!)
+        // A reading is large; past the usual limit the whole line would drop, over and over.
+        task.maximumMessageSize = 16 << 20
         self.session = session
         self.task = task
         task.resume()
@@ -427,9 +430,16 @@ nonisolated final class CloudSocket: NSObject, URLSessionWebSocketDelegate, @unc
 
         beat?.cancel()
         beat = Task { [weak self] in
+            var held = token
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(25))
                 guard let self, !Task.isCancelled else { return }
+                // The server stops sending once the pass it was given runs out (an hour), so it is handed each new one.
+                if let now = try? await self.account.token(), now != held, !Task.isCancelled {
+                    held = now
+                    self.send(.object(["topic": .string("realtime:phone"), "event": .string("access_token"),
+                                       "payload": .object(["access_token": .string(now)]), "ref": .string(self.next())]))
+                }
                 self.send(.object(["topic": .string("phoenix"), "event": .string("heartbeat"),
                                    "payload": .object([:]), "ref": .string(self.next())]))
             }
@@ -446,7 +456,7 @@ nonisolated final class CloudSocket: NSObject, URLSessionWebSocketDelegate, @unc
             guard let self, self.task === task else { return }
             switch result {
             case .success(let message):
-                if case .string(let text) = message, text.contains("\"postgres_changes\"") { self.changed() }
+                if case .string(let text) = message, text.contains("\"postgres_changes\"") { self.changed(text.contains("\"readings\"")) }
                 self.listen(task)
             case .failure:
                 self.dropped()
@@ -465,7 +475,7 @@ nonisolated final class CloudSocket: NSObject, URLSessionWebSocketDelegate, @unc
             try? await Task.sleep(for: .seconds(4))
             await self?.connect()
             // Anything that changed while the line was down is caught by a read.
-            self?.changed()
+            self?.changed(true)
         }
     }
 
