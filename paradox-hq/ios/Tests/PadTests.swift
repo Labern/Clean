@@ -75,6 +75,13 @@ struct PadRenders {
     static let sizes: [(name: String, size: CGSize, wide: Bool)] = [
         ("13-side", CGSize(width: 1376, height: 1032), true),
         ("13-up", CGSize(width: 1032, height: 1376), true),
+        // The M1 iPads: Air 10.9-inch, Pro 11-inch, Pro 12.9-inch.
+        ("m1-air-side", CGSize(width: 1180, height: 820), true),
+        ("m1-air-up", CGSize(width: 820, height: 1180), true),
+        ("m1-pro11-side", CGSize(width: 1194, height: 834), true),
+        ("m1-pro11-up", CGSize(width: 834, height: 1194), true),
+        ("m1-pro13-side", CGSize(width: 1366, height: 1024), true),
+        ("m1-pro13-up", CGSize(width: 1024, height: 1366), true),
         ("mini-up", CGSize(width: 744, height: 1133), true),
         ("split", CGSize(width: 375, height: 1032), false),
     ]

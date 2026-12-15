@@ -638,7 +638,7 @@ struct CommandOverview: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 Heading(title: "Everything", detail: projects.isEmpty ? "" : "\(projects.count) projects")
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 112, maximum: 400), spacing: 12)], spacing: 12) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 104, maximum: 400), spacing: 12)], spacing: 12) {
                     ForEach(RecordStatus.allCases) { status in
                         let count = Records.group(projects, status).count
                         Card {
