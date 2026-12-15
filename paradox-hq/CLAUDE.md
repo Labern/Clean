@@ -29,14 +29,14 @@ and kept in the Keychain on the phone.
 Universal build (`TARGETED_DEVICE_FAMILY 1,2`), every orientation, Split View and Stage Manager. **The phone's
 layout is untouched**: everything below keys off `horizontalSizeClass == .regular`, so a narrow iPad window is
 laid out like the phone (`Sources/Wide.swift` holds the widths).
-- `RootView` uses `.tabViewStyle(.sidebarAdaptable)`: a sidebar on iPad, the same five tabs on iPhone. On iPad
-  To-do and Projects are sections of their own (`ProjectsView(fixed:)`; his wish, 2026-11-18), and there is a
-  seventh, **Command centre**. Narrowing to phone width moves off the iPad-only sections.
-- To-do, Projects and Notes are a `NavigationSplitView`: the list, and the chosen line, project or note beside it
-  (the first one opens by itself, so the pane is never empty). A page shown beside a list can't "go back", so deleting
-  it calls the `leave` environment value (clears the choice) instead of `dismiss()`; a page pushed from there gets
-  `leave` set to nil so it still goes back. `flushTop()` takes back the space the system leaves twice above the list
-  when the sections are a bar along the top (iPad upright).
+- **No column on the left, ever** (Londaro, 2026-12-15: "The layout of the iPad app is AWFUL. A column on the left?
+  Really?"). `Stage` (`Sources/Stage.swift`): one slim bar along the top with the mark, seven sections and the profile,
+  and each section a canvas the whole width of the screen. To-do is every list as a card (`TodoBoard`), Projects a grid
+  (`ProjectBoard`), Notes a wall of tiles, the Command centre a canvas. Things open in place, as a panel or by zooming
+  from their card. Narrowing to phone width gives the phone's five tabs.
+- **Use the display** ("Use its OLED screen", 2026-12-15): the ground is true black and surfaces are darker on iPad only
+  (`dynamic(_:_:pad:)` in `Shared/Theme.swift`), edges are `Ink.edge`, graph bars are the accent at full strength
+  (`Ink.bar`). Colour is kept for what is lit or live. No thin bright lines on black.
 - **It uses all of the screen** (his ask, 2026-12-15: "It should use all of its size and features"). `Sources/Pad.swift`:
   Work, Money and Company lay their cards out with `CardColumns`, one to four columns by the width there is
   (340pt at the narrowest), each card in order to the shortest column. Cards stay in their column as they grow and fold,
@@ -562,3 +562,10 @@ swap the master in when on the Mac. Do not adjust spacing, order or glyphs.
 Instant payment notifications. They need Stripe's webhook to reach Apple's push
 service: the webhook already lands on the site (`/api/stripe/webhook`, in
 Labern/paradoxica-hub), so that is where the push would be sent from, with an APNs key.
+
+## What comes from the server (2026-12-15)
+Built to `paradoxica-hub/dash/CONTRACT.md`, "What every client builds to". Signed in, the app reads Work, Money, the
+project record and Claude's sessions from the server's readings (`CloudSync.read(_:)` asks it to read again,
+`reading(_:)` takes the last), and ideas from the table `ideas` by `refs`. GitHub is asked directly only when the server
+has no work to give: without a token it allows 60 questions an hour for the whole network, and the iPad's Work page was
+empty because they were used up. A Stripe key given to this device still wins over the server's figures.

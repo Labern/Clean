@@ -17,21 +17,7 @@ struct TodayHeader: View {
                 row(mark: 124)
                 row(mark: 100)
             }
-            // ——— Dashboard ———  in grey: the white version shouted over the mark
-            // (Labern, 2026-11-18: "it looks worse. Try a grey variation.").
-            HStack(spacing: 12) {
-                Rectangle().fill(Ink.idle).frame(height: 1)
-                Text("Dashboard")
-                    .font(Face.graphik(15))
-                    .tracking(0.6)
-                    .foregroundStyle(Ink.muted)
-                    .lineLimit(1)
-                    .fixedSize()
-                Rectangle().fill(Ink.idle).frame(height: 1)
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Dashboard")
-            .accessibilityAddTraits(.isHeader)
+            DashboardRule()
         }
     }
 
@@ -67,6 +53,9 @@ struct TodayView: View {
     @Query(sort: \Project.order) private var projects: [Project]
     @Query(sort: \Deadline.date) private var deadlines: [Deadline]
     @State private var connecting = false
+    @Environment(Deck.self) private var deck: Deck?
+    /// On iPad a line opens in a panel over the page.
+    @State private var line: FocusItem? = nil
     /// Goes up each time a pull to refresh finishes.
     @State private var refreshed = 0
     /// A pull to refresh is under way: the stars turn beside the mark.
@@ -84,8 +73,13 @@ struct TodayView: View {
             ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
-                    TodayHeader(loading: money.loading || refreshing, refreshed: refreshed)
-                        .padding(.top, 6)
+                    if wide {
+                        // The mark and the account are in the bar along the top.
+                        DashboardRule()
+                    } else {
+                        TodayHeader(loading: money.loading || refreshing, refreshed: refreshed)
+                            .padding(.top, 6)
+                    }
 
                     // The cards, in the order chosen: hold one and drop it on another to move it.
                     // On iPad they fill the window in columns, still in that order.
@@ -94,6 +88,7 @@ struct TodayView: View {
                         CardColumns {
                             ForEach(cards, id: \.element) { index, card in
                                 arranged(card, index: index, proxy: proxy)
+                                    .span(card == "work" ? 2 : 1)
                             }
                         }
                     } else {
@@ -111,19 +106,22 @@ struct TodayView: View {
             .toolbar(.hidden, for: .navigationBar)
             .refreshable { @MainActor in
                 refreshing = true
-                defer { refreshing = false }
-                await money.refresh()
+                deck?.working = true
+                defer { refreshing = false; deck?.working = false }
+                await money.refresh(cloud: cloud)
                 await feed.pull(into: context)
                 await site.check()
-                await work.refresh(force: true)
+                await work.refresh(force: true, cloud: cloud)
                 await register.refresh(cloud: cloud, force: true)
                 // Done: the mark's five stars play, with a haptic.
                 refreshed += 1
+                deck?.refreshed += 1
             }
             .sensoryFeedback(.success, trigger: refreshed)
             .sheet(isPresented: $connecting) {
                 ConnectStripe()
             }
+            .linePanel($line)
             .navigationDestination(for: Project.self) { ProjectDetail(project: $0) }
             .navigationDestination(for: WorkRoute.self) { route in
                 switch route {
@@ -154,13 +152,13 @@ struct TodayView: View {
                 WorkCard { path.append($0) }
             case "mylist":
                 if let mine = projects.first(where: \.isPersonal) {
-                    MyListCard(project: mine, open: { path.append($0) }, openAll: { path.append(mine) }) {
+                    MyListCard(project: mine, open: show, openAll: { path.append(mine) }) {
                         // Keep the field being typed in above the keyboard.
                         withAnimation(.snappy) { proxy.scrollTo(MyListCard.fieldID, anchor: .bottom) }
                     }
                 }
             case "focus":
-                FocusNow(projects: projects.filter { !$0.isPersonal }) { path.append($0) }
+                FocusNow(projects: projects.filter { !$0.isPersonal }, open: show)
             case "needs":
                 NeedsYou(needs: needs)
             case "claude":
@@ -180,6 +178,10 @@ struct TodayView: View {
             }
         }
         .rise(index)
+    }
+
+    private func show(_ item: FocusItem) {
+        if wide { line = item } else { path.append(item) }
     }
 
     private var needs: [Need] {
@@ -224,7 +226,7 @@ struct TakingsCard: View {
                 }
                 HStack(alignment: .firstTextBaseline) {
                     Text(money.money(pickedDay?.amount ?? today))
-                        .figure(44, value: Double(pickedDay?.amount ?? today))
+                        .figure(size == .regular ? 64 : 44, value: Double(pickedDay?.amount ?? today))
                         .foregroundStyle(Ink.head)
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
@@ -260,7 +262,7 @@ struct TakingsCard: View {
                 .chartYAxis(.hidden)
                 .chartXSelection(value: $touched)
                 .sensoryFeedback(.selection, trigger: picked?.date)
-                .frame(height: size == .regular ? 150 : 72)
+                .frame(height: size == .regular ? 190 : 72)
                 .accessibilityLabel("Revenue over the last 30 days")
                 HStack {
                     Text("30 days ago")

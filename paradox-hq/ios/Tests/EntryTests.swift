@@ -134,6 +134,9 @@ struct EntryTests {
     @Test func anotherAccountIsTurnedAway() {
         #expect(Entry.admits("a", owner: nil) && Entry.admits("a", owner: "a"))
         #expect(!Entry.admits("b", owner: "a") && !Entry.admits("", owner: nil))
+        #expect(Entry.admits("new", email: "me@example.com", owner: "old|me@example.com"))
+        #expect(!Entry.admits("new", email: "you@example.com", owner: "old|me@example.com"))
+        #expect(!Entry.admits("new", email: "", owner: "old|"))
     }
 
     @Test func widgetsHaveNothingOnceCleared() {

@@ -1,10 +1,9 @@
 import SwiftUI
 import UIKit
 
-// The iPad. The phone's layout is untouched; when there's room (a regular horizontal size
-// class) the To-do, Projects and Notes tabs become a list with the chosen thing beside it,
-// the cards on Work, Money and Company fill the window in columns (`Pad.swift`), and a page of words keeps
-// a readable width.
+// The iPad. The phone's layout is untouched; when there's room (a regular horizontal size class) every
+// section is the whole screen under one bar (`Stage.swift`), with its cards in columns (`Pad.swift`),
+// and a page of words keeps a readable width.
 
 extension EnvironmentValues {
     /// Set when a page is shown beside a list rather than pushed on a stack: deleting the thing
@@ -33,11 +32,6 @@ enum Wide {
     static let full: CGFloat = 1800
     /// The longest a line of a note may be and still read well.
     static let words: CGFloat = 820
-    /// The list beside a page (Projects, Notes, the command centre).
-    static let listMin: CGFloat = 320
-    static let listIdeal: CGFloat = 380
-    static let listMax: CGFloat = 460
-
     /// The cloud build photographs the iPad turned on its side: `-landscape YES`.
     static func landscapeForScreenshots() {
         guard UserDefaults.standard.bool(forKey: "landscape"),

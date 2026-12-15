@@ -341,6 +341,38 @@ nonisolated struct Snapshot: Sendable {
     var currency = "gbp"
 }
 
+extension Snapshot {
+    /// The server's `money` reading (`dash/site/lib/stripe.js`). Nil when it has none, or only example figures.
+    init?(server value: JSONValue?) {
+        guard case .object(let all)? = value, all["live"]?.bool == true, case .array(let paid)? = all["payments"] else { return nil }
+        func rows(_ key: String) -> [CloudRow] {
+            guard case .array(let list)? = all[key] else { return [] }
+            return list.compactMap { if case .object(let row) = $0 { row } else { nil } }
+        }
+        let usual = all["currency"]?.string ?? "gbp"
+        payments = paid.compactMap { item in
+            guard case .object(let row) = item, let id = row["id"]?.string, let amount = row["amount"]?.int,
+                  let date = row["date"]?.string.flatMap(CloudDate.read), let status = row["status"]?.string.flatMap(PaymentStatus.init) else { return nil }
+            return Payment(id: id, amount: amount, refunded: row["refunded"]?.int ?? 0, fee: row["fee"]?.int, net: row["net"]?.int,
+                           currency: row["currency"]?.string ?? usual, date: date, status: status, who: row["who"]?.string ?? "Customer",
+                           what: row["what"]?.string ?? "", method: row["method"]?.string ?? "")
+        }
+        payouts = rows("payouts").compactMap { row in
+            guard let id = row["id"]?.string, let amount = row["amount"]?.int, let arrives = row["arrives"]?.string.flatMap(CloudDate.read) else { return nil }
+            return Payout(id: id, amount: amount, arrives: arrives, status: row["status"]?.string ?? "")
+        }
+        disputes = rows("disputes").compactMap { row in
+            guard let id = row["id"]?.string, let amount = row["amount"]?.int else { return nil }
+            return Dispute(id: id, amount: amount, reason: row["reason"]?.string ?? "", due: row["due"]?.string.flatMap(CloudDate.read), status: row["status"]?.string ?? "")
+        }
+        available = all["available"]?.int ?? 0
+        pending = all["pending"]?.int ?? 0
+        subscribers = all["subscribers"]?.int
+        mrr = all["mrr"]?.int
+        currency = usual
+    }
+}
+
 // MARK: - The client
 
 /// Reads the Stripe account with a restricted, read-only key.

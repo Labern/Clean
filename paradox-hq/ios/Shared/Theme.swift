@@ -19,9 +19,15 @@ extension Color {
 /// white text on a white surface (tested in `InkTests`).
 enum Ink {
     static let ground = dynamic(0x000000, 0xF2F2F2)
-    static let surface = dynamic(0x1A1A1A, 0xFFFFFF)
-    static let surface2 = dynamic(0x232323, 0xE8E8E8)
-    static let line = dynamic(0x2A2A2A, 0xDCDCDC)
+    // On iPad the cards are nearly as black as the ground and held by their edge: its screen turns black
+    // off altogether, so what is lit is what stands out (Londaro, 2026-12-15: "Use its OLED screen").
+    static let surface = dynamic(0x1A1A1A, 0xFFFFFF, pad: 0x0D0D0F)
+    static let surface2 = dynamic(0x232323, 0xE8E8E8, pad: 0x1D1D21)
+    static let line = dynamic(0x2A2A2A, 0xDCDCDC, pad: 0x26262B)
+    /// The edge of a card on iPad in the dark. Nothing anywhere else.
+    static let edge = Color(UIColor { traits in
+        traits.userInterfaceIdiom == .pad && traits.userInterfaceStyle != .light ? UIColor(white: 1, alpha: 0.1) : .clear
+    })
     /// Headings, big figures, the mark.
     static let head = dynamic(0xFFFFFF, 0x262626)
     static let body = dynamic(0xEEEEEE, 0x333333)
@@ -35,6 +41,8 @@ enum Ink {
     static var ok: Color {
         Palette.second.map { dynamic($0, Palette.deep($0)) } ?? dynamic(0x5FD7AF, 0x16916B)
     }
+    /// A bar in a graph that isn't the one being read. On iPad it is the accent at full strength: colour that glows on black.
+    static var bar: Color { UIDevice.current.userInterfaceIdiom == .pad ? violet : violet.opacity(0.65) }
     static let hazard = dynamic(0xED4E3B, 0xD13A27)
     static let amber = dynamic(0xFFD27A, 0xA86A00)
     /// The one solid button on a screen, and the words on it. White (dark in
@@ -48,9 +56,10 @@ enum Ink {
     /// What is drawn on a filled tick: always the opposite of the heading ink.
     static let onHead = dynamic(0x000000, 0xFFFFFF)
 
-    nonisolated static func dynamic(_ dark: UInt32, _ light: UInt32) -> Color {
+    nonisolated static func dynamic(_ dark: UInt32, _ light: UInt32, pad: UInt32? = nil) -> Color {
         Color(UIColor { traits in
-            UIColor(hex: traits.userInterfaceStyle == .light ? light : dark)
+            if traits.userInterfaceStyle == .light { return UIColor(hex: light) }
+            return UIColor(hex: traits.userInterfaceIdiom == .pad ? pad ?? dark : dark)
         })
     }
 

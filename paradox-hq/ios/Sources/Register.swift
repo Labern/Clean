@@ -1,12 +1,9 @@
 import SwiftUI
 
-// PARADOX OS on the phone: what the register knows about each project (its site, repo, whether it is
-// public, its platforms and current version), its ideas, and the Claude sessions about it. The same rows
-// and the same reading as the site (`dash/CONTRACT.md`, "PARADOX OS"; `dash/site/js/ideas.js`).
-//
-// The server may not have these yet (migration 6 and the `registry` function). Then nothing fails: the
-// facts are worked out from the project record the way the register does, the record's own ideas are shown
-// to read, and Claude's sessions are simply absent.
+// PARADOX OS on the phone and the iPad: each project's site, repo and whether it is public, its ideas, and the
+// Claude sessions about it. The same rows and readings as the site (`dash/CONTRACT.md`, "What every client
+// builds to"): projects are the reading `ledger` (`RecordStore`), ideas the table `ideas`, linked to projects
+// by the record's own ids (`refs`), and Claude's sessions the reading `claude`.
 
 /// What is known about one project, for its pills.
 nonisolated struct ProjectFacts: Codable, Equatable, Sendable {
@@ -41,6 +38,8 @@ nonisolated struct ProjectFacts: Codable, Equatable, Sendable {
     /// From the project record, by the register's own rules (`buildRegistry`).
     init(record p: RecordProject) {
         slug = p.id
+        // The server says outright whether it is public; without that the record alone can't tell.
+        id = p.isPublic == nil ? nil : p.id
         name = p.name
         site = p.site ?? Self.site(p.links ?? [])
         repo = p.repo ?? p.repos?.first ?? ""
@@ -87,14 +86,20 @@ nonisolated enum SafeLink {
 nonisolated struct ClaudeThread: Codable, Identifiable, Equatable, Sendable {
     var id: String
     var title: String?
-    /// "needs you", "working", "review", "done", "failed".
+    /// "needs_you", "review", "failed", "working", "stopped", "done".
     var state: String?
     var updated: String?
     var needs: String?
     var done: String?
     var url: String?
 
-    var waiting: Bool { state == "needs you" }
+    /// Where it stands among those waiting on you: asking, then to look over, then failed. Nil when it isn't.
+    var rank: Int? { ["needs_you", "review", "failed"].firstIndex(of: (state ?? "").replacingOccurrences(of: " ", with: "_")) }
+    var waiting: Bool { rank != nil }
+    var stateTitle: String {
+        let words = (state ?? "").replacingOccurrences(of: "_", with: " ")
+        return words.prefix(1).uppercased() + words.dropFirst()
+    }
     var when: Date? { updated.flatMap(CloudDate.read) }
     var link: URL? {
         guard let link = url.flatMap(SafeLink.web), link.host() == "claude.ai" else { return nil }
@@ -127,7 +132,28 @@ nonisolated struct RegisterReading: Codable, Equatable, Sendable {
         var seen = Set<String>()
         return ((projects ?? [:]).values.flatMap { $0.claude ?? [] } + (claude?.other ?? []))
             .filter { $0.waiting && seen.insert($0.id).inserted }
-            .sorted { ($0.updated ?? "", $0.id) > ($1.updated ?? "", $1.id) }
+            .sorted { ($0.rank ?? 9, $1.updated ?? "", $1.id) < ($1.rank ?? 9, $0.updated ?? "", $0.id) }
+    }
+
+    /// The server's `claude` reading: `{ sessions: [{ id, title, state, url, project, updated, detail }], reported }`.
+    init?(claude data: JSONValue?) {
+        guard case .object(let all)? = data, case .array(let list)? = all["sessions"] else { return nil }
+        var named: [String: Entry] = [:]
+        var other: [ClaudeThread] = []
+        for case .object(let row) in list {
+            guard let id = row["id"]?.string else { continue }
+            let thread = ClaudeThread(id: id, title: row["title"]?.string, state: row["state"]?.string, updated: row["updated"]?.string,
+                                      needs: row["detail"]?.string, url: row["url"]?.string)
+            let project = row["project"]?.string ?? ""
+            if project.isEmpty { other.append(thread) } else { named[project, default: Entry()].claude = (named[project]?.claude ?? []) + [thread] }
+        }
+        projects = named
+        claude = Others(updated: all["reported"]?.string, other: other)
+    }
+
+    init(projects: [String: Entry]? = nil, claude: Others? = nil) {
+        self.projects = projects
+        self.claude = claude
     }
 }
 
@@ -155,7 +181,7 @@ nonisolated struct Idea: Codable, Identifiable, Equatable, Sendable {
     var title: String = ""
     var body: String = ""
     var status: IdeaStatus = .new
-    /// Store ids; slugs for an idea read from the record.
+    /// The record's own ids (`refs` in the store).
     var projects: [String] = []
     var created: Date = .now
     var edited: Date = .now
@@ -169,7 +195,7 @@ nonisolated struct Idea: Codable, Identifiable, Equatable, Sendable {
         title = row["title"]?.string ?? ""
         body = row["body"]?.string ?? ""
         status = row["status"]?.string.flatMap(IdeaStatus.init) ?? .new
-        if case .array(let list)? = row["project_ids"] { projects = list.compactMap(\.string) }
+        if case .array(let list)? = row["refs"] { projects = list.compactMap(\.string) }
         created = row["created"]?.string.flatMap(CloudDate.read) ?? .distantPast
         edited = row["edited"]?.string.flatMap(CloudDate.read) ?? created
     }
@@ -194,7 +220,7 @@ nonisolated struct Idea: Codable, Identifiable, Equatable, Sendable {
 
     var row: CloudRow {
         ["id": .string(id), "slug": .string(slug), "title": .string(title), "body": .string(body),
-         "status": .string(status.rawValue), "project_ids": .array(projects.map(JSONValue.string)),
+         "status": .string(status.rawValue), "refs": .array(projects.map(JSONValue.string)),
          "created": .string(CloudDate.write(created)), "edited": .string(CloudDate.write(edited))]
     }
 
@@ -207,32 +233,37 @@ nonisolated struct Idea: Codable, Identifiable, Equatable, Sendable {
 
 /// What the store answered when asked for the register.
 nonisolated struct RegisterAnswer: Sendable {
-    var projects: [CloudRow]
-    /// Nil when the store has no ideas table yet.
+    /// Nil when the store has no ideas for this person.
     var ideas: [CloudRow]?
-    var reading: Data?
+    var reading: RegisterReading?
 }
 
 extension CloudSync {
-    /// The register's rows and its reading. `fresh` asks the server to read GitHub and Claude again first
-    /// (it writes the rows as it does). Nil when nobody is signed in.
-    func register(fresh: Bool) async throws -> RegisterAnswer? {
+    /// The ideas, and Claude's sessions. Nil when nobody is signed in.
+    func register() async throws -> RegisterAnswer? {
         guard available, signedIn, let api else { return nil }
-        // Not deployed yet, or refused: what was read last will do.
-        let now = fresh ? try? await api.call("registry") : nil
-        let projects = try await api.rows("projects")
         var ideas: [CloudRow]? = nil
         do {
             ideas = try await api.rows("ideas")
-        } catch let error as CloudError where error.code == 404 || error.code == 400 {
-            // No such table yet.
+        } catch let error as CloudError where [400, 403, 404].contains(error.code) {
+            // Not this person's to see.
         }
-        var reading = now
-        if reading == nil {
-            reading = try await api.rows("readings").first { $0["source"]?.string == "registry" }?["data"]
-                .flatMap { $0.isNull ? nil : try? JSONEncoder().encode($0) }
-        }
-        return RegisterAnswer(projects: projects, ideas: ideas, reading: reading)
+        return RegisterAnswer(ideas: ideas, reading: RegisterReading(claude: try await reading("claude")))
+    }
+
+    /// The last reading of one kind: what the server read with its own keys, and saved for every device.
+    func reading(_ source: String) async throws -> JSONValue? {
+        guard available, signedIn, let api else { return nil }
+        let row = try await api.rows("readings").first { $0["source"]?.string == source }
+        return row?["data"].flatMap { $0.isNull ? nil : $0 }
+    }
+
+    /// Asks the server to read again now; its last reading when it can't.
+    func read(_ source: String) async -> JSONValue? {
+        guard available, signedIn, let api else { return nil }
+        if let data = try? await api.call(source), let value = try? JSONDecoder().decode(JSONValue.self, from: data),
+           case .object(let all) = value, all["error"] == nil { return value }
+        return try? await reading(source)
     }
 
     func save(idea: Idea) async throws {
@@ -280,12 +311,13 @@ extension CloudSync {
         await send(cloud: cloud)
         let due = force || asked.map { Date.now.timeIntervalSince($0) > 240 } ?? true
         do {
-            guard let answer = try await cloud.register(fresh: due) else {
+            guard due || kept == Kept() else { return }
+            guard let answer = try await cloud.register() else {
                 // Signed out: nothing of the company's stays on show.
                 if kept != Kept() { kept = Kept(); write() }
                 return
             }
-            if due { asked = .now }
+            asked = .now
             kept = Self.merged(kept, with: answer)
             problem = ""
             write()
@@ -298,13 +330,12 @@ extension CloudSync {
     /// The server's answer over what was here; an idea still to be sent keeps the phone's words.
     nonisolated static func merged(_ old: Kept, with answer: RegisterAnswer) -> Kept {
         var next = old
-        next.facts = answer.projects.compactMap(ProjectFacts.init(row:))
         next.open = answer.ideas != nil
         if let rows = answer.ideas {
             let mine = old.ideas.filter { old.unsent.contains($0.id) }
             next.ideas = rows.compactMap(Idea.init(row:)).filter { !old.unsent.contains($0.id) } + mine
         }
-        if let data = answer.reading, let read = try? JSONDecoder().decode(RegisterReading.self, from: data) { next.reading = read }
+        if let read = answer.reading { next.reading = read }
         return next
     }
 

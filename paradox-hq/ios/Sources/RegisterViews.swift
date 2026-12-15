@@ -99,7 +99,7 @@ struct ClaudeRow: View {
                             .foregroundStyle(Ink.muted)
                     }
                 } else if let state = session.state, !state.isEmpty {
-                    Pill(text: state.prefix(1).uppercased() + state.dropFirst(),
+                    Pill(text: session.stateTitle,
                          color: session.waiting ? Ink.amber : state == "working" ? Ink.violet : Ink.muted)
                 }
                 Image(systemName: "arrow.up.forward")
@@ -299,14 +299,14 @@ struct IdeaSheet: View {
                         }
                         .pickerStyle(.menu)
                     }
-                    let rows = register.kept.facts.filter { $0.id != nil && !$0.slug.isEmpty }
+                    let rows = record.projects.filter { $0.kind != "idea" && ($0.status != "archived" || idea.projects.contains($0.id)) }
                         .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
                     if !rows.isEmpty {
                         Section("Projects it belongs to") {
-                            ForEach(rows, id: \.slug) { row in
-                                let on = idea.projects.contains(row.id ?? "")
+                            ForEach(rows) { row in
+                                let on = idea.projects.contains(row.id)
                                 Button {
-                                    if on { idea.projects.removeAll { $0 == row.id } } else if let id = row.id { idea.projects.append(id) }
+                                    if on { idea.projects.removeAll { $0 == row.id } } else { idea.projects.append(row.id) }
                                 } label: {
                                     HStack {
                                         Text(row.name).foregroundStyle(Ink.body)
@@ -371,7 +371,7 @@ struct ProjectRegister: View {
         let ideas = register.ideas(for: facts, record.projects)
         let sessions = register.sessions(facts.slug)
         VStack(alignment: .leading, spacing: 18) {
-            IdeasList(ideas: ideas, starting: [facts.id].compactMap { $0 }, none: facts.id == nil ? nil : "None yet for this one.")
+            IdeasList(ideas: ideas, starting: facts.slug.isEmpty ? [] : [facts.slug], none: facts.slug.isEmpty ? nil : "None yet for this one.")
             if !sessions.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     SectionHeader(title: "Claude", trailing: "\(sessions.count)")

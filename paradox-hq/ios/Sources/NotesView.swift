@@ -59,52 +59,108 @@ struct NotesView: View {
     /// The section being made or changed.
     @State private var section: SectionDraft? = nil
     @Environment(\.horizontalSizeClass) private var size
-    /// On iPad, the note open beside the list.
-    @State private var chosen: Note? = nil
+    @Namespace private var space
     @Environment(Deck.self) private var deck: Deck?
     private var wide: Bool { size == .regular }
 
     var body: some View {
-        if wide {
-            // iPad: the notes on the left, the one being written beside them.
-            NavigationSplitView {
-                list
-                    .flushTop()
-                .navigationSplitViewColumnWidth(min: Wide.listMin, ideal: Wide.listIdeal, max: Wide.listMax)
-            } detail: {
-                NavigationStack {
-                    if let chosen, !chosen.isGone {
-                        NoteEditor(note: chosen)
-                            .id(chosen.persistentModelID)
-                            .environment(\.leave, Leave { self.chosen = nil })
-                    } else {
-                        Text(notes.isEmpty ? "Nothing written yet." : "Choose a note, or write a new one.")
-                            .font(Face.style(.body))
-                            .foregroundStyle(Ink.muted)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .background(Ink.ground)
-                    }
+        NavigationStack(path: $path) {
+            Group {
+                if wide { wall } else { list }
+            }
+            .navigationDestination(for: Note.self) { note in
+                if wide {
+                    NoteEditor(note: note).navigationTransition(.zoom(sourceID: note.persistentModelID, in: space))
+                } else {
+                    NoteEditor(note: note)
                 }
             }
-            .navigationSplitViewStyle(.balanced)
             .onAppear {
+                // The cloud build opens straight into a note to photograph the editor.
+                if Launch.screen == "note", path.isEmpty, let first = notes.first {
+                    path = [first]
+                }
                 take()
-                // The note written last is open beside the list, so the pane is never empty.
-                if chosen == nil { chosen = notes.first { !$0.done } }
             }
             .onChange(of: deck?.note) { take() }
-        } else {
-            NavigationStack(path: $path) {
-                list
-                    .navigationDestination(for: Note.self) { NoteEditor(note: $0) }
-                    .onAppear {
-                        // The cloud build opens straight into a note to photograph the editor.
-                        if Launch.screen == "note", path.isEmpty, let first = notes.first {
-                            path = [first]
-                        }
-                        take()
+        }
+    }
+
+    /// iPad: every note on one wall, as much of each as fits. A tap opens it to the whole screen.
+    private var wall: some View {
+        let shown = notes.filter { NoteText.matches($0.text, search) && (only == nil || $0.project === only) }
+        let pinned = shown.filter { $0.pinned && !$0.done }
+        let rest = shown.filter { !$0.pinned && !$0.done }
+        let done = Note.doneOrder(shown)
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                Heading(title: "Notes", detail: notes.isEmpty ? "" : "\(notes.count)")
+                HStack(alignment: .bottom, spacing: 18) {
+                    if !notes.isEmpty {
+                        NotesChart(dates: notes.map(\.created))
+                        SearchField(text: $search, place: .notes)
+                            .frame(maxWidth: 360)
+                    } else {
+                        Spacer(minLength: 0)
                     }
-                    .onChange(of: deck?.note) { take() }
+                    Button(action: write) {
+                        Label("New note", systemImage: "square.and.pencil")
+                            .font(Face.style(.subheadline, .semibold))
+                            .foregroundStyle(Ink.buttonInk)
+                            .padding(.horizontal, 18)
+                            .frame(minHeight: 40)
+                            .background(Ink.button, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+                ProjectChips(projects: projects, only: $only,
+                             add: { section = SectionDraft(project: nil) },
+                             edit: { section = SectionDraft(project: $0) })
+                if shown.isEmpty {
+                    Text(notes.isEmpty ? "Nothing written yet." : only != nil && search.isEmpty ? "Nothing here yet." : "Nothing matches.")
+                        .foregroundStyle(Ink.muted)
+                }
+                if !pinned.isEmpty { tiles(pinned) }
+                if !rest.isEmpty { tiles(rest) }
+                if !done.isEmpty {
+                    Button {
+                        withAnimation(.snappy) { showDone.toggle() }
+                    } label: {
+                        HStack(spacing: 6) {
+                            label("Done  \(done.count)")
+                            Image(systemName: showDone ? "chevron.down" : "chevron.right")
+                                .font(Face.style(.caption2, .bold))
+                                .foregroundStyle(Ink.muted)
+                        }
+                        .frame(minHeight: 30)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(showDone ? "Hide done notes" : "Show done notes")
+                    if showDone { tiles(done) }
+                }
+            }
+            .page(width: Wide.full)
+        }
+        .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        .sensoryFeedback(.selection, trigger: showDone)
+        .statusBarFade()
+        .background(Ink.ground)
+        .toolbar(.hidden, for: .navigationBar)
+        .onChange(of: projects.map(\.persistentModelID)) { _, ids in
+            if let chosen = only, !ids.contains(chosen.persistentModelID) { only = nil }
+        }
+        .sheet(item: $section) { draft in
+            SectionEditor(project: draft.project) { made in withAnimation(.snappy) { only = made } }
+        }
+    }
+
+    private func tiles(_ notes: [Note]) -> some View {
+        CardColumns(rowSpacing: 18, narrowest: 290) {
+            ForEach(notes) { note in
+                NoteTile(note: note) { path = [note] }
+                    .matchedTransitionSource(id: note.persistentModelID, in: space)
             }
         }
     }
@@ -114,19 +170,12 @@ struct NotesView: View {
         guard let made = deck?.note else { return }
         deck?.note = nil
         search = ""
-        if wide { chosen = made } else { path = [made] }
+        path = [made]
     }
 
     /// Every note: the chart, search, sections, then pinned, the rest and the Done list.
-    /// On iPad the list carries the choice of note shown beside it.
     private var list: some View {
-        Group {
-            if wide {
-                List(selection: $chosen) { rows }
-            } else {
-                List { rows }
-            }
-        }
+        List { rows }
             .sensoryFeedback(.selection, trigger: showDone)
             .listStyle(.insetGrouped)
             .contentMargins(.top, 0, for: .scrollContent)
@@ -252,7 +301,7 @@ struct NotesView: View {
         let note = Note(project: only)
         context.insert(note)
         search = ""
-        if wide { chosen = note } else { path = [note] }
+        path = [note]
     }
 }
 
@@ -625,7 +674,7 @@ struct NotesChart: View {
                 BarMark(x: .value("Day", bar.date, unit: .day),
                         y: .value("Notes", max(Double(bar.amount), 0.12)))
                     .cornerRadius(2)
-                    .foregroundStyle(bar.date == lit ? Ink.head : Ink.violet.opacity(bar.amount == 0 ? 0.25 : 0.7))
+                    .foregroundStyle(bar.date == lit ? Ink.head : (bar.amount == 0 ? Ink.violet.opacity(0.25) : Ink.bar))
             }
             .chartXAxis(.hidden)
             .chartYAxis(.hidden)

@@ -222,11 +222,11 @@ struct Gate<Content: View>: View {
 
     private func refresh() async {
         guard cloud.inside else { return }
-        await money.refresh()
+        await money.refresh(cloud: cloud)
         await feed.pull(into: context)
         await site.check()
         await Bridge.publish(money: money, site: site, context: context)
-        await work.refresh()
+        await work.refresh(cloud: cloud)
         // Nothing kept yet: ask the server to read it now, rather than wait for the command centre to be opened.
         if record.projects.isEmpty { await record.open(cloud: cloud) } else { await record.refresh(cloud: cloud) }
         await register.refresh(cloud: cloud)
@@ -257,6 +257,7 @@ struct RootView: View {
     @Environment(SiteMonitor.self) private var site
     @Environment(WorkStore.self) private var work
     @Environment(RecordStore.self) private var record
+    @Environment(RegisterStore.self) private var register
     @Environment(CloudSync.self) private var cloud
     @Environment(\.modelContext) private var context
 
@@ -264,24 +265,14 @@ struct RootView: View {
     /// is laid out exactly like the phone.
     private var wide: Bool { size == .regular }
 
-    var body: some View {
+    private var tabs: some View {
         TabView(selection: $deck.screen) {
             // The front page. It was "Today"; the tab's value keeps that name for launch arguments.
             Tab("Work", systemImage: "star.fill", value: Screen.today) {
                 TodayView()
             }
-            if wide {
-                // On iPad there's room for To-do and Projects to be things of their own.
-                Tab("To-do", systemImage: "checklist", value: Screen.projects) {
-                    ProjectsView(fixed: .todo)
-                }
-                Tab("Projects", systemImage: "square.stack.3d.up", value: Screen.board) {
-                    ProjectsView(fixed: .projects)
-                }
-            } else {
-                Tab("To-do", systemImage: "checklist", value: Screen.projects) {
-                    ProjectsView()
-                }
+            Tab("To-do", systemImage: "checklist", value: Screen.projects) {
+                ProjectsView()
             }
             Tab("Notes", systemImage: "note.text", value: Screen.notes) {
                 NotesView()
@@ -292,14 +283,13 @@ struct RootView: View {
             Tab("Company", systemImage: "building.columns.fill", value: Screen.company) {
                 CompanyView()
             }
-            if wide {
-                Tab("Command centre", systemImage: "square.grid.2x2.fill", value: Screen.centre) {
-                    CommandCentre()
-                }
-            }
         }
-        // A sidebar on iPad (the tab bar turns into it), the tab bar on iPhone.
-        .tabViewStyle(.sidebarAdaptable)
+    }
+
+    var body: some View {
+        Group {
+            if wide { Stage(deck: deck) } else { tabs }
+        }
         .scrollDismissesKeyboard(.interactively)
         .environment(deck)
         // The menu bar acts on the window in front, and on nothing while the app is locked.
@@ -314,12 +304,16 @@ struct RootView: View {
             fit()
         }
         .onChange(of: deck.refreshes) {
+            deck.working = true
             Task {
-                await money.refresh()
+                await money.refresh(cloud: cloud)
                 await feed.pull(into: context)
                 await site.check()
-                await work.refresh(force: true)
+                await work.refresh(force: true, cloud: cloud)
                 await record.refresh(cloud: cloud, fresh: true)
+                await register.refresh(cloud: cloud, force: true)
+                deck.working = false
+                deck.refreshed += 1
                 Thud.success()
             }
         }
