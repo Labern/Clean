@@ -553,6 +553,43 @@ nonisolated enum GitHubWork {
     }
 }
 
+/// The server's `work` reading: `{ entries, fetched, claude: { sessions, counted } }`.
+nonisolated struct ServerWork: Sendable {
+    var entries: [WorkEntry]
+    var sessions: [ClaudeSession]
+    var counted: Date?
+    var fetched: Date?
+
+    /// Nil when there is no reading, or it holds no work at all (the server was refused before it ever read any).
+    init?(_ value: JSONValue?) {
+        guard case .object(let all)? = value, case .array(let list)? = all["entries"] else { return nil }
+        entries = list.compactMap { item in
+            guard case .object(let row) = item, let id = row["id"]?.string, let repo = row["repo"]?.string,
+                  let date = row["date"]?.string.flatMap(CloudDate.read), let raw = row["raw"]?.string else { return nil }
+            var branches: [String] = []
+            if case .array(let names)? = row["branches"] { branches = names.compactMap(\.string) }
+            var entry = WorkEntry.read(id: id, date: date, repo: repo, branches: branches, message: raw)
+            entry.published = entry.published || row["published"]?.bool ?? false
+            entry.shipped = (entry.shipped ?? false) || row["shipped"]?.bool ?? false
+            return entry
+        }
+        guard !entries.isEmpty else { return nil }
+        fetched = all["fetched"]?.string.flatMap(CloudDate.read)
+        var found: [ClaudeSession] = []
+        if case .object(let claude)? = all["claude"] {
+            counted = claude["counted"]?.string.flatMap(CloudDate.read)
+            if case .array(let rows)? = claude["sessions"] {
+                for case .object(let row) in rows {
+                    guard let id = row["id"]?.string, let started = row["started"]?.string.flatMap(CloudDate.read),
+                          let last = row["last"]?.string.flatMap(CloudDate.read), case .object(let hours)? = row["hours"] else { continue }
+                    found.append(ClaudeSession(id: id, started: started, last: last, hours: hours.compactMapValues(\.int), link: row["link"]?.string))
+                }
+            }
+        }
+        sessions = found
+    }
+}
+
 /// Fetches the work and keeps the last answer on the phone.
 ///
 /// Nothing here is made up: versions come from GitHub's own API, message
@@ -659,10 +696,28 @@ nonisolated enum GitHubWork {
     /// question when nothing has), so a refresh always goes through: without a
     /// token GitHub allows 60 questions an hour, and reading everything every
     /// time used them up and left the app showing old work (2026-11-18).
-    func refresh(force: Bool = false, now: Date = .now) async {
+    ///
+    /// Signed in, the server is asked first: it reads GitHub with its own key and gives every device the same
+    /// answer, so the phone, the iPad and the site never disagree and none uses up the network's allowance.
+    func refresh(force: Bool = false, cloud: CloudSync? = nil, now: Date = .now) async {
         guard !loading, !Launch.unlocked else { return }
         loading = true
         defer { loading = false }
+
+        if let cloud, owner == "Labern" || owner.isEmpty, let answer = ServerWork(await cloud.read("work")) {
+            guard cloud.inside else { return }
+            let oldest = now.addingTimeInterval(-Double(Self.days + 5) * 86_400)
+            entries = WorkLedger.merged(answer.entries + entries).filter { $0.date >= oldest }
+            repos = Array(Set(entries.map(\.repo))).sorted()
+            fetched = answer.fetched ?? now
+            problem = ""
+            if !answer.sessions.isEmpty {
+                sessions = WorkLedger.unique(answer.sessions)
+                claudeCounted = answer.counted
+            }
+            keep()
+            return
+        }
 
         await readClaude()
 
@@ -689,6 +744,10 @@ nonisolated enum GitHubWork {
                 refused = now
             }
         }
+        keep()
+    }
+
+    private func keep() {
         let saved = Saved(version: Self.version, entries: entries, sessions: sessions, fetched: fetched, repos: repos,
                           claudeCounted: claudeCounted, progress: progress)
         try? JSONEncoder().encode(saved).write(to: file, options: .atomic)

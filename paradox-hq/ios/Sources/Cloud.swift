@@ -59,6 +59,8 @@ nonisolated enum JSONValue: Codable, Equatable, Sendable {
 
     var string: String? { if case .string(let value) = self { value } else { nil } }
     var number: Double? { if case .number(let value) = self { value } else { nil } }
+    /// Nil for a number too big to be one, rather than a crash.
+    var int: Int? { number.flatMap { Int(exactly: $0.rounded()) } }
     var bool: Bool? { if case .bool(let value) = self { value } else { nil } }
     var isNull: Bool { self == .null }
 }

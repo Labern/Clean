@@ -108,10 +108,10 @@ struct TodayView: View {
                 refreshing = true
                 deck?.working = true
                 defer { refreshing = false; deck?.working = false }
-                await money.refresh()
+                await money.refresh(cloud: cloud)
                 await feed.pull(into: context)
                 await site.check()
-                await work.refresh(force: true)
+                await work.refresh(force: true, cloud: cloud)
                 await register.refresh(cloud: cloud, force: true)
                 // Done: the mark's five stars play, with a haptic.
                 refreshed += 1

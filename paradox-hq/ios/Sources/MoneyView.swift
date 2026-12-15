@@ -4,6 +4,7 @@ import Charts
 /// Stripe in full: revenue over any period, subscribers, payouts, every payment.
 struct MoneyView: View {
     @Environment(MoneyStore.self) private var money
+    @Environment(CloudSync.self) private var cloud
     @State private var period: Period = .month
     @State private var connecting = false
     @AppStorage(Layout.money.key) private var layout = ""
@@ -44,7 +45,7 @@ struct MoneyView: View {
             .statusBarFade()
             .background(Ink.ground)
             .toolbar(.hidden, for: .navigationBar)
-            .refreshStars { await money.refresh() }
+            .refreshStars { await money.refresh(cloud: cloud) }
             .navigationDestination(for: MoneyPane.Pick.self) { MoneyPage(pick: $0) }
             .sheet(isPresented: $connecting) { ConnectStripe() }
         }

@@ -425,6 +425,7 @@ struct WorkLine: View {
 /// opens or closes everything at once.
 struct WorkLog: View {
     @Environment(WorkStore.self) private var work
+    @Environment(CloudSync.self) private var cloud
     /// Nil shows every day.
     let day: Date?
     /// Lines showing their bullets.
@@ -512,7 +513,7 @@ struct WorkLog: View {
             }
         }
         .sensoryFeedback(.selection, trigger: open.count)
-        .refreshStars { await work.refresh(force: true) }
+        .refreshStars { await work.refresh(force: true, cloud: cloud) }
     }
 
     /// "5 added · 2 fixed · 1 styled": the day in a line.

@@ -315,9 +315,23 @@ nonisolated enum Example {
         return calendar.date(byAdding: .year, value: -1, to: year) ?? year
     }
 
-    func refresh() async {
+    /// This device's own key if it was given one; else the server's figures, read with its key, the same as the site's.
+    func refresh(cloud: CloudSync? = nil) async {
         guard !loading else { return }
         guard let key = Keychain.get(Self.keyName) else {
+            loading = true
+            defer { loading = false }
+            if let cloud, let answer = Snapshot(server: await cloud.read("money")) {
+                guard cloud.inside else { return }
+                show(answer)
+                Herald.absorb(answer)
+                live = true
+                problem = nil
+                updated = .now
+                return
+            }
+            // The server couldn't be reached: its last figures stay.
+            if live, cloud?.inside == true { return }
             live = false
             problem = nil
             show(Example.snapshot(now: .now))
