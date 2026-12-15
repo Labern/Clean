@@ -22,7 +22,7 @@ concurrency:
 jobs:
   build:
     runs-on: macos-26
-    timeout-minutes: 40
+    timeout-minutes: 55
     defaults:
       run:
         working-directory: paradox-hq/ios
@@ -86,7 +86,7 @@ jobs:
           xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 || true
           xcrun simctl ui "$UDID" appearance dark
           xcrun simctl install "$UDID" "$APP"
-          for screen in lock today projects project cards notes note money company widgets designer; do
+          for screen in lock today projects project cards notes note money company centre centre-line widgets designer; do
             xcrun simctl launch --terminate-running-process "$UDID" "$BID" -unlocked YES -sampleNotes YES -screen "$screen" >/dev/null
             sleep 7
             xcrun simctl io "$UDID" screenshot "out/$screen.png" >/dev/null
@@ -94,6 +94,49 @@ jobs:
           done
           xcrun simctl spawn "$UDID" log show --last 3m --style compact \
             --predicate 'process == "ParadoxHQ" AND messageType >= 16' > out/console.log 2>/dev/null || true
+
+      - name: iPad screenshots
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 22
+        run: |
+          APP="DerivedData/Build/Products/Debug-iphonesimulator/ParadoxHQ.app"
+          [ -d "$APP" ] || exit 0
+          BID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")"
+          xcrun simctl shutdown "$UDID" 2>/dev/null || true
+          # The iPad: the same build on an iPad simulator, turned on its side (-landscape YES), then
+          # the Work tab upright too. Files are named ipad-<screen>.png.
+          IPAD="$(xcrun simctl list devices available -j | python3 -c '
+          import json,sys
+          d=json.load(sys.stdin)
+          devs=[(k,x) for k,v in d["devices"].items() if "iOS" in k for x in v if x["name"].startswith("iPad Pro")]
+          devs.sort(key=lambda t: (t[0], "13" in t[1]["name"]))
+          print(devs[-1][1]["udid"] if devs else "")')"
+          if [ -n "$IPAD" ]; then
+            xcrun simctl list devices | grep "$IPAD" | sed 's/^/ipad: /' | tee -a out/ci.txt
+            xcrun simctl boot "$IPAD" 2>/dev/null || true
+            echo "ipad booting $(date)" | tee -a out/ci.txt
+            xcrun simctl bootstatus "$IPAD" -b
+            echo "ipad booted $(date)" | tee -a out/ci.txt
+            xcrun simctl status_bar "$IPAD" override --time 9:41 --batteryState charged --batteryLevel 100 || true
+            xcrun simctl ui "$IPAD" appearance dark
+            xcrun simctl install "$IPAD" "$APP"
+            for screen in today projects board board-project notes note money company centre centre-project centre-line; do
+              xcrun simctl launch --terminate-running-process "$IPAD" "$BID" -unlocked YES -sampleNotes YES -landscape YES -screen "$screen" >/dev/null
+              sleep 11
+              xcrun simctl io "$IPAD" screenshot "out/ipad-$screen.png" >/dev/null
+              sips -Z 1400 "out/ipad-$screen.png" >/dev/null
+            done
+            xcrun simctl launch --terminate-running-process "$IPAD" "$BID" -unlocked YES -sampleNotes YES -landscape NO -screen today >/dev/null
+            sleep 8
+            xcrun simctl io "$IPAD" screenshot "out/ipad-today-portrait.png" >/dev/null
+            sips -Z 1400 "out/ipad-today-portrait.png" >/dev/null
+            xcrun simctl spawn "$IPAD" log show --last 6m --style compact \
+              --predicate 'process == "ParadoxHQ" AND messageType >= 16' > out/ipad-console.log 2>/dev/null || true
+            ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i paradox | tee -a out/ci.txt || true
+          else
+            echo "no iPad simulator" | tee -a out/ci.txt
+          fi
 
       - name: Publish results
         if: always()

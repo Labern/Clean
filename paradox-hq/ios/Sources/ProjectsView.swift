@@ -10,6 +10,12 @@ struct ProjectsView: View {
     @State private var adding = false
     @State private var path = NavigationPath()
     @AppStorage("lists-pane") private var pane: Pane = .todo
+    /// On iPad, To-do and Projects are sections of their own: this one shows only that pane, without the switch.
+    var fixed: Pane? = nil
+    @Environment(\.horizontalSizeClass) private var size
+    /// On iPad, the project chosen in the list beside it.
+    @State private var chosen: Project? = nil
+    private var showing: Pane { fixed ?? pane }
 
     enum Pane: String, CaseIterable, Identifiable {
         case todo = "To-do", projects = "Projects"
@@ -68,16 +74,25 @@ struct ProjectsView: View {
     }
 
     var body: some View {
+        if fixed == .projects, size == .regular {
+            board
+        } else {
+            stack
+        }
+    }
+
+    /// The phone's layout, and To-do on iPad: one page at a time.
+    private var stack: some View {
         NavigationStack(path: $path) {
             Group {
-                if pane == .todo, let mine = projects.first(where: \.isPersonal) {
+                if showing == .todo, let mine = projects.first(where: \.isPersonal) {
                     ProjectDetail(project: mine)
                 } else {
                     projectList
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if !keyboardUp { switcher }
+                if !keyboardUp, fixed == nil { switcher }
             }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
@@ -96,6 +111,41 @@ struct ProjectsView: View {
         }
     }
 
+    /// iPad: every project on the left, the chosen one open beside it.
+    private var board: some View {
+        NavigationSplitView {
+            projectList
+                .navigationSplitViewColumnWidth(min: Wide.listMin, ideal: Wide.listIdeal, max: Wide.listMax)
+                .toolbar(.hidden, for: .navigationBar)
+                .sheet(isPresented: $adding) { ProjectEditor(project: nil) }
+        } detail: {
+            NavigationStack {
+                if let chosen, !chosen.isDeleted {
+                    ProjectDetail(project: chosen)
+                        .id(chosen.persistentModelID)
+                        .environment(\.leave, { self.chosen = nil })
+                        // A note opened from the project is pushed, so deleting it goes back to the project.
+                        .navigationDestination(for: Note.self) { NoteEditor(note: $0).environment(\.leave, nil) }
+                } else {
+                    Text(projects.contains { !$0.isPersonal } ? "Choose a project." : "No projects yet.")
+                        .font(Face.style(.body))
+                        .foregroundStyle(Ink.muted)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Ink.ground)
+                }
+            }
+        }
+        .navigationSplitViewStyle(.balanced)
+        .onAppear {
+            if chosen == nil, Launch.screen == "board-project" { chosen = projects.first { !$0.isPersonal } }
+        }
+    }
+
+    /// Opens a project: pushed on the phone, beside the list on iPad.
+    private func open(_ project: Project) {
+        if fixed == .projects, size == .regular { chosen = project } else { path.append(project) }
+    }
+
     /// A list, so a project can be held and dragged to a new place like any line.
     private var projectList: some View {
         let shown = projects.filter { !$0.isPersonal }
@@ -104,9 +154,16 @@ struct ProjectsView: View {
                 .bareRow(top: 8)
             ForEach(shown) { project in
                 Button {
-                    path.append(project)
+                    open(project)
                 } label: {
                     ProjectCard(project: project)
+                        .overlay {
+                            // On iPad, the project open beside the list is outlined.
+                            if chosen === project, size == .regular {
+                                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                    .strokeBorder(Ink.tint(project.tint), lineWidth: 2)
+                            }
+                        }
                 }
                 .buttonStyle(.plain)
                 .bareRow()
@@ -223,6 +280,7 @@ struct ProjectDetail: View {
     @Environment(\.modelContext) private var context
     @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.leave) private var leave
     @State private var opened: FocusItem? = nil
     @State private var editingProject = false
     @State private var drafting: FocusItem? = nil
@@ -337,10 +395,11 @@ struct ProjectDetail: View {
         .safeAreaInset(edge: .bottom) {
             AddBar(project: project, tint: tint)
         }
-        .navigationDestination(item: $freshNote) { NoteEditor(note: $0) }
+        .navigationDestination(item: $freshNote) { NoteEditor(note: $0).environment(\.leave, nil) }
         .navigationDestination(item: $opened) { ItemPage(item: $0, tint: tint) }
         .sheet(isPresented: $editingProject) {
-            ProjectEditor(project: project) { dismiss() }
+            // Deleted: back to the list, or, beside the list on iPad, nothing chosen.
+            ProjectEditor(project: project) { if let leave { leave() } else { dismiss() } }
         }
     }
 }

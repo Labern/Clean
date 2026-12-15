@@ -519,11 +519,14 @@ struct ExampleBanner: View {
 
 extension View {
     /// Every screen sits on black with the same gutters.
-    func page() -> some View {
+    /// A page's gutters. On iPad the page keeps a readable width, centred; on iPhone the cap is never reached.
+    func page(width: CGFloat = Wide.column) -> some View {
         self
             .padding(.horizontal, 16)
             .padding(.top, 8)
             .padding(.bottom, 28)
+            .frame(maxWidth: width, alignment: .leading)
+            .frame(maxWidth: .infinity)
     }
 }
 

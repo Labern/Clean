@@ -19,7 +19,35 @@ and kept in the Keychain on the phone.
   screen on any push that touches `paradox-hq/ios/`, then force-pushes the results to
   `ci/paradox-hq` (`git fetch origin ci/paradox-hq`). `result.txt` holds the compiler
   errors. Launch arguments: `-unlocked YES -sampleNotes YES -screen lock|today|projects|project|cards|notes|note|money|company|widgets|designer`
-  (`cards` is the Projects pane).
+  (`cards` is the Projects pane). The iPad screens are photographed too, on an iPad Pro simulator turned on its
+  side with `-landscape YES` (the simulator has so far stayed upright): `ipad-<screen>.png`, plus `board`,
+  `board-project`, `centre`, `centre-project` and `centre-line` (the Chronology). The iPad simulator takes up to 7 minutes to boot on the runner,
+  and an app launch can be slow there: an all-black shot is the launch screen (its colour is Ground), not a blank
+  page (2026-12-11: `ipad-board` came out black, then rendered fine on the next run with a longer wait).
+
+## iPad (since 2026-12-11)
+Universal build (`TARGETED_DEVICE_FAMILY 1,2`), every orientation, Split View and Stage Manager. **The phone's
+layout is untouched**: everything below keys off `horizontalSizeClass == .regular`, so a narrow iPad window is
+laid out like the phone (`Sources/Wide.swift` holds the widths).
+- `RootView` uses `.tabViewStyle(.sidebarAdaptable)`: a sidebar on iPad, the same five tabs on iPhone. On iPad
+  To-do and Projects are sections of their own (`ProjectsView(fixed:)`; his wish, 2026-11-18), and there is a
+  seventh, **Command centre**. Narrowing to phone width moves off the iPad-only sections.
+- Projects and Notes are a `NavigationSplitView`: the list, and the chosen project or note beside it. A page shown
+  beside a list can't "go back", so deleting it calls the `leave` environment value (clears the choice) instead of
+  `dismiss()`; a note pushed from a project page gets `leave` set to nil so it still goes back.
+- Work sets its cards in two columns, left then right in the chosen order; every `.page()` keeps a readable width.
+- **Command centre** (`CommandCentre.swift`, `Chronology.swift`): the company's record of every project,
+  `dash/ledger/projects.json` in `Labern/paradoxica-hub`, read **the way the site reads it**: signed in, it asks the
+  server what the site asks (`work`, then `tally` until `complete`, at most 8 rounds, then `ledger`) when the last
+  reading is over a minute old, else the `readings` row `ledger`; signed out, GitHub's contents API with the token.
+  The iPad has it as a section; the iPhone opens it from Company. Every client must show the same numbers, so the app
+  never counts anything itself: it shows the server's `totals`, `projects[].live.frames` (Today, Week, Month, Year,
+  All time, each versions `n` and with-Claude `c`), `live.milestones`, `chronology` and `counted`
+  (`dash/CONTRACT.md`). The time frame is the synced setting `projects-frame` (the `settings` table, as the site).
+  Chronology is the site's straight line (`ChronologyLayout` ports `Chronology` in `dash/site/js/projects.js`:
+  even time except where events crowd, rows alternating above and below, the frame is the zoom); on iPad it is drawn
+  beside the list. Groups: Building, Live, Ideas, Paused, Archived, most versions in the frame first; "Gone quiet"
+  lists building or idea projects untouched for 14 days. Last good copy: Application Support/record.json. `RecordTests`.
 
 ## Cards can be rearranged (Work, Money, Company)
 `Sources/Layout.swift`. Every card on those tabs sits in an `Arranged` wrapper: hold it,
@@ -32,7 +60,7 @@ order". **What ships is only the default**: add a new card to the tab's list in
 A card carries the payload `card:<id>`, so it is never mistaken for a to-do line.
 
 ## The five tabs
-Work · To-do · Notes · Money · Company. (Six would push one behind a "More" button.)
+Work · To-do · Notes · Money · Company. (Six would push one behind a "More" button. The iPad has room for seven: see iPad.)
 "Work" was "Today" until 2026-11-18; in code it is still `TodayView` and `Screen.today`.
 - **Work card** (`Work.swift`, `WorkViews.swift`), first thing on the Work tab: versions
   pushed, published, and messages sent to Claude, for a stretch chosen along the
@@ -355,6 +383,12 @@ account is Labern's login address; "Founder & Director" is that account's alone.
   On the phone the photo is a menu: Photo and position, the account's address, Sign out
   (asked once more before it does; the data stays on the phone and stops syncing), or
   Sign in when signed out. Signing out leads straight to the sign-in sheet.
+- **The sign-in is typed once per phone** (Labern, 2026-11-27: "it should clearly save login details so I don't
+  have to"). The address and password of the last sign-in are kept in the Keychain (`cloud-email`,
+  `cloud-password`; this phone only). They fill in `CloudSignIn` after Sign out, and `CloudAccount.token` uses
+  them to sign straight back in when the server refuses the long-lived pass (ended elsewhere), unless Sign out
+  was chosen here (`cloud-signed-out-here`). Only a refusal (400/401/403) ends a sign-in, never a failed
+  connection. Same three rules as the Mac and the site: `Labern/paradoxica-hub` `dash/CONTRACT.md` §7.
 - Sign-in is asked once, by itself, the first time a build that can sync is opened
   (`CloudSignIn`: the mark, Dashboard, two fields); after that Company › Connected to ›
   Dashboard shows the account, "Sync now" and Sign out.
