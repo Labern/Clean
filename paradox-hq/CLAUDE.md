@@ -19,7 +19,65 @@ and kept in the Keychain on the phone.
   screen on any push that touches `paradox-hq/ios/`, then force-pushes the results to
   `ci/paradox-hq` (`git fetch origin ci/paradox-hq`). `result.txt` holds the compiler
   errors. Launch arguments: `-unlocked YES -sampleNotes YES -screen lock|today|projects|project|cards|notes|note|money|company|widgets|designer`
-  (`cards` is the Projects pane).
+  (`cards` is the Projects pane). The iPad screens are photographed too, on an iPad Pro simulator turned on its
+  side with `-landscape YES` (the simulator has so far stayed upright): `ipad-<screen>.png`, plus `board`,
+  `board-project`, `centre`, `centre-project` and `centre-line` (the Chronology). The iPad simulator takes up to 7 minutes to boot on the runner,
+  and an app launch can be slow there: an all-black shot is the launch screen (its colour is Ground), not a blank
+  page (2026-12-11: `ipad-board` came out black, then rendered fine on the next run with a longer wait).
+
+## iPad (since 2026-12-11)
+Universal build (`TARGETED_DEVICE_FAMILY 1,2`), every orientation, Split View and Stage Manager. **The phone's
+layout is untouched**: everything below keys off `horizontalSizeClass == .regular`, so a narrow iPad window is
+laid out like the phone (`Sources/Wide.swift` holds the widths).
+- **No column on the left, ever** (Londaro, 2026-12-15: "The layout of the iPad app is AWFUL. A column on the left?
+  Really?"). `Stage` (`Sources/Stage.swift`): one slim bar along the top with the mark, seven sections and the profile,
+  and each section a canvas the whole width of the screen. To-do is every list as a card (`TodoBoard`), Projects a grid
+  (`ProjectBoard`), Notes a wall of tiles, the Command centre a canvas. Things open in place, as a panel or by zooming
+  from their card. Narrowing to phone width gives the phone's five tabs.
+- **Use the display** ("Use its OLED screen", 2026-12-15): the ground is true black and surfaces are darker on iPad only
+  (`dynamic(_:_:pad:)` in `Shared/Theme.swift`), edges are `Ink.edge`, graph bars are the accent at full strength
+  (`Ink.bar`). Colour is kept for what is lit or live. No thin bright lines on black.
+- **It uses all of the screen** (his ask, 2026-12-15: "It should use all of its size and features"). `Sources/Pad.swift`:
+  Work, Money and Company lay their cards out with `CardColumns`, one to four columns by the width there is
+  (340pt at the narrowest), each card in order to the shortest column. Cards stay in their column as they grow and fold,
+  and are dealt again only when the page would be over 30% too tall. Only pages of words keep a readable width.
+- A payment or customer opens in an inspector beside Money (`MoneyLink`, `MoneyPane`); on the phone it is a page.
+- **Menu bar and shortcuts** (`DeckCommands`): ⌘1 to ⌘7 sections, ⌘N note, ⌘T to-do, ⇧⌘P project, ⌘F find, ⌘R refresh.
+  Each window has a `Deck` (its section and what the menu bar asked for); while locked the menu bar acts on nothing.
+- **Several windows**: hold a note or project for Open in New Window (`Loose`, `LooseWindow`), behind the same lock.
+  Backgrounding one window is ignored while another is in front (`Windows.anyInFront`), or the lock would count from it.
+- Widgets: large, and extra large on iPad, with the next line of each project (`WidgetSnapshot.lines`, optional).
+- **Look at it without a Simulator window**: `TEST_RUNNER_RENDER_DIR=/folder xcodebuild test
+  -only-testing:ParadoxHQTests/PadRenders …` draws every section at four iPad sizes (`RENDER_ONLY`, `RENDER_LIGHT`).
+- **Builds and checks run on the Mac, never GitHub Actions**: end every commit's subject with `[skip ci]`.
+- **Command centre** (`CommandCentre.swift`, `Chronology.swift`): the company's record of every project,
+  `dash/ledger/projects.json` in `Labern/paradoxica-hub`, read **the way the site reads it**: signed in, it asks the
+  server what the site asks (`work`, then `tally` until `complete`, at most 8 rounds, then `ledger`) when the last
+  reading is over a minute old, else the `readings` row `ledger`; signed out, GitHub's contents API with the token.
+  The iPad has it as a section; the iPhone opens it from Company. Every client must show the same numbers, so the app
+  never counts anything itself: it shows the server's `totals`, `projects[].live.frames` (Today, Week, Month, Year,
+  All time, each versions `n` and with-Claude `c`), `live.milestones`, `chronology` and `counted`
+  (`dash/CONTRACT.md`). The time frame is the synced setting `projects-frame` (the `settings` table, as the site).
+  Chronology is the site's straight line (`ChronologyLayout` ports `Chronology` in `dash/site/js/projects.js`:
+  even time except where events crowd, rows alternating above and below, the frame is the zoom); on iPad it is drawn
+  beside the list. Groups: Building, Live, Ideas, Paused, Archived, most versions in the frame first; "Gone quiet"
+  lists building or idea projects untouched for 14 days. Last good copy: Application Support/record.json. `RecordTests`.
+
+## PARADOX OS on the phone (since 2026-12-15)
+The web's register (`dash/CONTRACT.md`, "PARADOX OS"): `Register.swift` (model, store), `RegisterViews.swift`, tests in
+`RegisterTests`. Every project shows Public, version, site, repo and platforms, its ideas and its Claude sessions, in
+the command centre and on its To-do page. Work has two more cards, **Claude needs you** (hidden when nobody waits) and
+**Ideas**. Copy: Application Support/register.json; cleared on sign-out.
+- **It works before the server does.** Without migration 6 the facts are worked out from the project record by the
+  register's own rules (`ProjectFacts.init(record:)` ports `buildRegistry`) and the record's ideas are read only; the
+  plus and editing appear once the `ideas` table answers. Claude's sessions need the `registry` function.
+  On 2026-12-15 the hosted project had only `work` and `money`: no `ledger`, `tally`, `registry` or `ideas`.
+- An idea changed offline is kept in `unsent` and sent at the next refresh; the phone's words win until then.
+- Addresses from data open only as http(s) (`SafeLink`), and a session only on claude.ai.
+- **The Work card's day** (`WorkDay.swift`, `WorkDayTests`): Today, Last 24 hours, the last six days, or any day
+  (`work-on`, the site's `dayCard`). Choosing another stretch lets go of the day.
+- **On the phone, link to pages, not routes, from a view that was itself pushed by `isPresented:`**: a
+  `NavigationLink(value:)` in the command centre opened nothing.
 
 ## Cards can be rearranged (Work, Money, Company)
 `Sources/Layout.swift`. Every card on those tabs sits in an `Arranged` wrapper: hold it,
@@ -32,7 +90,7 @@ order". **What ships is only the default**: add a new card to the tab's list in
 A card carries the payload `card:<id>`, so it is never mistaken for a to-do line.
 
 ## The five tabs
-Work · To-do · Notes · Money · Company. (Six would push one behind a "More" button.)
+Work · To-do · Notes · Money · Company. (Six would push one behind a "More" button. The iPad has room for seven: see iPad.)
 "Work" was "Today" until 2026-11-18; in code it is still `TodayView` and `Screen.today`.
 - **Work card** (`Work.swift`, `WorkViews.swift`), first thing on the Work tab: versions
   pushed, published, and messages sent to Claude, for a stretch chosen along the
@@ -348,21 +406,36 @@ account is Labern's login address; "Founder & Director" is that account's alone.
   the path. The phone knows its own photo by a mark of its bytes (`CloudSync.mark`): the
   same photo is never sent twice, a new one is, and one chosen on another device comes
   down as it is. Framing crosses to four decimal places so it always compares equal.
-  **Not yet:** settings and layout, links (the server makes its seven), Money and Work
+  **Not yet:** settings and layout, Money and Work
   read through the server's functions (the phone still reads Stripe and GitHub itself).
 - **Signing out is under the photo, on every platform** (Labern, 2026-11-19: "if you click
   the user you need to be able to sign out… click pic and have it there as an option").
   On the phone the photo is a menu: Photo and position, the account's address, Sign out
-  (asked once more before it does; the data stays on the phone and stops syncing), or
-  Sign in when signed out. Signing out leads straight to the sign-in sheet.
+  (asked once more before it does). Signing out leads straight to the sign-in page.
+- **Signing out takes the work off the device** (since 0.10; `Departure.swift`, whose head comment has the order and
+  why). What the server holds is removed and the store's file rewritten without it; what it isn't known to hold is kept
+  in one sealed file (`Strongbox`, key in the Keychain) and put back at the next sign-in. Traps: an emptied device must
+  never read as "everything was deleted" (`Leaving.emptied`), nor its blank profile as an edit (0.10 sent one; fixed in
+  0.12); requests under way are called off (0.13). A test that sets `leaving` writes the app container's own plist:
+  `simctl spawn defaults write <bundle id>` writes one for the whole simulator and empties every later install.
 - **The sign-in is typed once per phone** (Labern, 2026-11-27: "it should clearly save login details so I don't
-  have to"). The address and password of the last sign-in are kept in the Keychain (`cloud-email`,
-  `cloud-password`; this phone only). They fill in `CloudSignIn` after Sign out, and `CloudAccount.token` uses
-  them to sign straight back in when the server refuses the long-lived pass (ended elsewhere), unless Sign out
+  have to"). While signed in, the address and password are kept in the Keychain (`cloud-email`,
+  `cloud-password`; this phone only), and `CloudAccount.token` uses them to sign straight back in when the server
+  refuses the long-lived pass (ended elsewhere). Since 2026-12-15 signing out forgets the password, and the sign-in page
+  is never filled in by the app: that is for the person's password manager, unless Sign out
   was chosen here (`cloud-signed-out-here`). Only a refusal (400/401/403) ends a sign-in, never a failed
   connection. Same three rules as the Mac and the site: `Labern/paradoxica-hub` `dash/CONTRACT.md` §7.
-- Sign-in is asked once, by itself, the first time a build that can sync is opened
-  (`CloudSignIn`: the mark, Dashboard, two fields); after that Company › Connected to ›
+- **NOTHING is shown before the sign-in, ever, on any platform** (Londaro, 2026-12-15: "NOTHING is to be shown before
+  the login screen. EVER." "On ANY of the platforms."). `Gate` asks `CloudSync.inside`: signed out, the content isn't
+  built at all, in any window; `CloudSignIn(page: true)` is the whole window and can't be closed. A build with no
+  `cloud.json` fails shut. Signed out, nothing is read, the store isn't filled, the widgets are only the mark
+  (`WidgetClosed`, never example figures), and reminders and notifications are cleared (`Bridge.clear`).
+  No words, lists or notes of the company's are ever written into the source: the app starts empty and fills from the
+  server; `feed.json` is made-up examples for the Simulator. `-unlocked` works in the Simulator only.
+  A new install signs in again though the Keychain outlives the app (`Entry.arrive`); an update does not.
+  The store belongs to the first account that signed in (`Entry.admits`). The lock is a window above everything
+  (`Shield`), so an open sheet is behind it too. `Tests/EntryTests.swift` holds all of this: never weaken it.
+- The sign-in page (`CloudSignIn`: the mark, Dashboard, two fields) comes first; after that Company › Connected to ›
   Dashboard shows the account, "Sync now" and Sign out.
 - **A pass is never cancelled by the next ask.** `kick` only debounces; the pass runs in
   a task of its own. When the pass ran inside the debounce task, the save it made itself
@@ -399,8 +472,8 @@ ticks through `set(done:)` so the tree cascades.
 - `Theme.swift`, `Components.swift` — the look.
 
 ## The Claude feed
-`ios/Resources/feed.json` is the list of projects and their Focus lines. It seeds
-the first launch, and it is the file a Claude session edits to put work on the
+The hosted feed (its address is set in Company) is a list of projects and their Focus lines.
+`ios/Resources/feed.json` shows its shape with made-up examples and is never shown on a real device. The hosted file is the one a Claude session edits to put work on the
 phone: add a project, add a line, set `"done": true`. The app pulls the hosted copy
 (address set in Company ▸ Claude; a token there reads it from a private repo through
 GitHub's contents API) on every open and on pull-to-refresh.
@@ -411,7 +484,7 @@ keeping its id; a new id is a new line.
 
 ## The look
 The Focus site's tokens (black, `#1A1A1A` surfaces, white and greys, one hazard red
-`#ED4E3B`), with the Focus icon's violet `#A78BFA` and green `#5FD7AF`. Headings are
+`#ED4E3B`), with violet `#A78BFA` and green `#5FD7AF`. The Focus logo is black and white everywhere (`design/brand/focus-bw.svg`, `.png`). Headings are
 large and white with a white line under. Solid white is the one primary button on a
 screen. SF Pro throughout. Dark only: the brand is the black box.
 
@@ -485,13 +558,35 @@ swap the master in when on the Mac. Do not adjust spacing, order or glyphs.
 - **Charging by hand** opens Stripe's own invoice and payment-link pages; the key in
   the app stays read-only on purpose.
 
+## Agents, the Summary, the password (0.15, 2026-12-15)
+- **Agents** (`Agents.swift`, `AgentsViews.swift`; on the phone from Company): the site's Agents tab, through the same
+  server function `hq` (`{ call, args }`), so every client shows the same. In memory only. The function answers 401 to
+  anyone it doesn't serve, which is not a sign-out. A new token is shown once and leaves the clipboard after ten minutes.
+- **Summary** (`Summary.swift`): the command centre opens on it. The groups are `summarise` in `dash/site/lib/ledger.js`;
+  change both together. `kind: life` is on the Summary only and never counted.
+- **Out now**: `versions` on a project in the record. Whoever installs a build updates its line in `dash/ledger/projects.json`.
+- **Password** (`Password.swift`): the current one is checked by the server first, then the new one replaces it in the
+  Keychain too, or the next refusal would end the sign-in. "Forgot password?" asks for the emailed link.
+- **Applications changed offline** wait in a sealed file (`applications.waiting`), never in plain form.
+- **People is not built**: the live server has neither the `people` function nor `profiles.status`, because applying that
+  migration opens sign-up to anyone, which is Londaro's to decide.
+
 ## Not verified yet (needs the Mac or a live account)
 - Widgets on a real Home Screen: the App Group needs signing under Labern's team.
 - Background notifications arriving: the Simulator doesn't run background refresh
   on its own (Xcode ▸ Debug ▸ Simulate Background Fetch triggers it).
 - The commit back to GitHub, and Stripe with a live key.
+- Agents, changing the password and the reset email against the live server (tested against a stand-in only).
+- A real sign-out on a real device: list what is left in the app's and the shared folder afterwards.
 
 ## Not built
 Instant payment notifications. They need Stripe's webhook to reach Apple's push
 service: the webhook already lands on the site (`/api/stripe/webhook`, in
 Labern/paradoxica-hub), so that is where the push would be sent from, with an APNs key.
+
+## What comes from the server (2026-12-15)
+Built to `paradoxica-hub/dash/CONTRACT.md`, "What every client builds to". Signed in, the app reads Work, Money, the
+project record and Claude's sessions from the server's readings (`CloudSync.read(_:)` asks it to read again,
+`reading(_:)` takes the last), and ideas from the table `ideas` by `refs`. GitHub is asked directly only when the server
+has no work to give: without a token it allows 60 questions an hour for the whole network, and the iPad's Work page was
+empty because they were used up. A Stripe key given to this device still wins over the server's figures.

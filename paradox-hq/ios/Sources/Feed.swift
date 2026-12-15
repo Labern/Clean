@@ -79,7 +79,7 @@ extension Feed {
         if let token, !token.isEmpty {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await URLSession.unkept.data(for: request)
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard code == 200 else { throw FeedError(message: "The feed returned \(code).") }
         do {
@@ -181,12 +181,19 @@ extension Feed {
 }
 
 enum Seed {
-    /// First launch: the bundled feed becomes the starting projects.
+    /// After the sign-in: My list exists, and old addresses are mended.
+    static func ready(_ context: ModelContext) {
+        personal(context)
+        mendAddresses(context)
+    }
+
+    /// Made-up projects for the screenshots and the tests. Never run on a real device.
     static func run(_ context: ModelContext) {
         let existing = (try? context.fetchCount(FetchDescriptor<Project>())) ?? 0
         if existing == 0, let feed = Feed.bundled() {
             feed.apply(to: context)
         }
+        if (try? context.fetchCount(FetchDescriptor<Shortcut>())) == 0 { Shortcut.usual.forEach(context.insert) }
         personal(context)
         mendAddresses(context)
     }
@@ -224,11 +231,11 @@ enum Seed {
         guard UserDefaults.standard.bool(forKey: "sampleNotes"),
               ((try? context.fetchCount(FetchDescriptor<Note>())) ?? 0) == 0 else { return }
         let texts = [
-            "Focus pricing\nAnnual at £45 reads better next to £5 a month. Keep £99 as the anchor.",
-            "Launch film\nOpen on the menu bar going quiet. No voiceover.",
-            "Ideas for HQ\nRelease count per week as a graph.\nNotes from the Mac.",
-            "Call with the accountant\nVAT threshold, year end, what to keep.",
-            "Things to read",
+            "Example note\nWords in an example note, long enough to wrap onto a second line.",
+            "Second example\nA few more example words.",
+            "Third example\nOne line.\nAnother line.",
+            "Finished example\nThis one is done.",
+            "Example with a title only",
         ]
         let focus = ((try? context.fetch(FetchDescriptor<Project>())) ?? []).first { $0.remoteID == "focus" }
         for (index, text) in texts.enumerated() {
@@ -308,7 +315,7 @@ nonisolated enum GitHub {
     }
 
     static func get(_ address: FeedAddress, token: String?) async throws -> GitHubFile {
-        let (data, response) = try await URLSession.shared.data(for: try prepare(address, token: token))
+        let (data, response) = try await URLSession.unkept.data(for: try prepare(address, token: token))
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard code == 200 else {
             throw FeedError(message: code == 404 ? "GitHub can't see that file. A private repo needs a token." : "GitHub returned \(code).")
@@ -327,7 +334,7 @@ nonisolated enum GitHub {
         if let ref = address.ref { body["branch"] = ref }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        let (_, response) = try await URLSession.shared.data(for: request)
+        let (_, response) = try await URLSession.unkept.data(for: request)
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard code == 200 || code == 201 else {
             throw FeedError(message: code == 403 || code == 404 ? "the token can't write to the repo" : "GitHub returned \(code)")
@@ -569,7 +576,7 @@ enum Outbox {
         let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
         let started = Date()
         do {
-            let (_, response) = try await URLSession.shared.data(for: request)
+            let (_, response) = try await URLSession.unkept.data(for: request)
             let code = (response as? HTTPURLResponse)?.statusCode ?? 0
             let ms = Int(Date().timeIntervalSince(started) * 1000)
             state = (200..<400).contains(code) ? .up(ms) : .down("Returned \(code)")

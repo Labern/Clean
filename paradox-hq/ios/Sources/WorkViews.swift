@@ -28,14 +28,19 @@ enum WorkRoute: Hashable {
 struct WorkCard: View {
     @Environment(WorkStore.self) private var work
     @Query private var notes: [Note]
+    @Environment(CloudSync.self) private var cloud
     @AppStorage("work-span") private var span: WorkSpan = .day
     /// Bottom left: the last 24 hours, 7 days, 30 days, instead of today, this week, this month.
     @AppStorage("work-rolling") private var rolling = false
+    /// A day picked instead ("2026-12-09"), empty for today or the last 24 hours.
+    @AppStorage(WorkDay.key) private var on = ""
     /// Folded, the card is its three figures and nothing else.
     @AppStorage("work-folded") private var folded = false
     /// Settings: also show what reached a product's main branch.
     @AppStorage("work-products") private var products = false
     @State private var measure: WorkMeasure = .pushed
+    @Environment(\.horizontalSizeClass) private var size
+    private var wide: Bool { size == .regular }
     @State private var touched: Date? = nil
     /// The bar last read off the graph. It stays chosen when the finger lifts.
     @State private var chosen: Date? = nil
@@ -44,7 +49,9 @@ struct WorkCard: View {
     var body: some View {
         let calendar = Calendar.current
         let now = Date.now
-        let start = span.start(now: now, calendar: calendar, rolling: rolling, session: work.session?.started)
+        let day = span == .day ? WorkDay(on, now: now, calendar: calendar) : nil
+        let start = day?.start ?? span.start(now: now, calendar: calendar, rolling: rolling, session: work.session?.started)
+        let end = day?.end ?? now
         let pushes = work.entries.map { (date: $0.date, amount: 1) }
         let messages = WorkLedger.messages(work.sessions)
         let written = notes.map { (date: $0.created, amount: 1) }
@@ -53,11 +60,12 @@ struct WorkCard: View {
         // not a stretch of the clock: its own changes and its own messages.
         let current = span == .session ? work.session : nil
         let pushed = current.map { WorkLedger.work(in: $0, work.entries, now: now) }
-            ?? work.entries.filter { $0.date >= start && $0.date <= now }
+            ?? work.entries.filter { $0.date >= start && $0.date <= end }
         let live = pushed.filter(\.published).count
-        let sent = current?.messages ?? WorkLedger.total(messages, from: start, to: now, calendar: calendar)
+        let sent = current?.messages ?? WorkLedger.total(messages, from: start, to: end, calendar: calendar)
         // Asked for the session before any conversation has been counted: say so, don't show noughts as fact.
-        let caption = span == .session && current == nil ? "no session counted yet" : span.caption(rolling: rolling)
+        let caption = day.map { "on \(Self.stamp($0.start, hourly: false))" }
+            ?? (span == .session && current == nil ? "no session counted yet" : span.caption(rolling: rolling))
 
         // The graph, cut by the hour or the day to suit the stretch.
         let cut = span.graph
@@ -66,9 +74,10 @@ struct WorkCard: View {
         case .claude: messages
         case .writing: written
         }
-        let bars = WorkLedger.buckets(points, unit: cut.unit, count: cut.count, now: now, calendar: calendar)
+        let bars = WorkLedger.buckets(points, unit: cut.unit, count: cut.count, now: day?.lastHour ?? now, calendar: calendar)
         let picked = touched.flatMap { Ledger.pick(bars, at: $0) }
-        let shown = bars.first { $0.date == chosen } ?? bars.last
+        let shown = bars.first { $0.date == chosen } 
+            ?? (day == nil ? bars.last : bars.last { $0.amount > 0 } ?? bars.last)
         let bar = picked ?? shown
         let barEnd = bar.flatMap { calendar.date(byAdding: cut.unit, value: 1, to: $0.date) } ?? now
         let barWork = work.entries.filter { entry in
@@ -119,6 +128,7 @@ struct WorkCard: View {
                             ForEach(WorkMeasure.allCases) { Text($0.rawValue).tag($0) }
                         }
                         .pickerStyle(.segmented)
+                        .frame(maxWidth: wide ? 460 : .infinity)
                         .sensoryFeedback(.selection, trigger: measure)
 
                         VStack(alignment: .leading, spacing: 6) {
@@ -138,15 +148,17 @@ struct WorkCard: View {
                             Chart(bars) { item in
                                 BarMark(x: .value("When", item.date, unit: cut.unit),
                                         y: .value(measure.rawValue, max(Double(item.amount), 0.12)))
-                                    .cornerRadius(2)
+                                    .cornerRadius(wide ? 5 : 2)
                                     .foregroundStyle(item.date == bar?.date
-                                                     ? Ink.head : Ink.violet.opacity(item.amount == 0 ? 0.25 : 0.7))
+                                                     ? Ink.head : (item.amount == 0 ? Ink.violet.opacity(0.25) : Ink.bar))
                             }
                             .chartXAxis(.hidden)
                             .chartYAxis(.hidden)
+                            // From nought up: a stretch with nothing in it is flat, not a wall of full bars.
+                            .chartYScale(domain: 0...Double(max(1, bars.map(\.amount).max() ?? 1)))
                             .chartXSelection(value: $touched)
                             .sensoryFeedback(.selection, trigger: picked?.date)
-                            .frame(height: 64)
+                            .frame(height: wide ? 220 : 64)
                             .accessibilityLabel("\(measure.rawValue), \(cut.unit == .hour ? "hour by hour" : "day by day")")
                         }
 
@@ -182,26 +194,13 @@ struct WorkCard: View {
                     // The stretch of time, along the bottom; bottom left, calendar or rolling.
                     VStack(alignment: .leading, spacing: 8) {
                         Picker("Stretch", selection: $span.animation(.snappy)) {
-                            ForEach(WorkSpan.allCases) { Text($0.title(rolling: rolling)).tag($0) }
+                            ForEach(WorkSpan.allCases) { Text($0 == .day && day != nil ? "Day" : $0.title(rolling: rolling)).tag($0) }
                         }
                         .pickerStyle(.segmented)
+                        .frame(maxWidth: wide ? 460 : .infinity)
                         .sensoryFeedback(.selection, trigger: span)
                         HStack {
-                            Button {
-                                withAnimation(.snappy) { rolling.toggle() }
-                            } label: {
-                                Label(rolling ? "Last 24 hours" : "Today", systemImage: rolling ? "clock.arrow.circlepath" : "calendar")
-                                    .font(Face.style(.caption, .semibold))
-                                    .foregroundStyle(Ink.body)
-                                    .padding(.horizontal, 10)
-                                    .frame(minHeight: 30)
-                                    .background(Ink.surface2, in: Capsule())
-                                    .frame(minHeight: 44)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .sensoryFeedback(.selection, trigger: rolling)
-                            .accessibilityLabel(rolling ? "Counting the last 24 hours. Switch to today." : "Counting today. Switch to the last 24 hours.")
+                            DayPicker(span: $span, rolling: $rolling, on: $on)
                             Spacer()
                             if span == .session, let session = work.session {
                                 // The conversation itself, a tap away when its address is known.
@@ -245,22 +244,29 @@ struct WorkCard: View {
         .onChange(of: picked?.date) { _, date in
             if let date { chosen = date }
         }
-        .onChange(of: span) { chosen = nil }
+        // Chosen here, shown on every device.
+        .onChange(of: "\(span.rawValue) \(rolling) \(on)") { Task { await WorkChoice.changed(cloud: cloud) } }
+        .onChange(of: span) {
+            chosen = nil
+            // Another stretch lets go of the picked day, so "Today" is today when it is chosen again.
+            if span != .day { on = "" }
+        }
+        .onChange(of: on) { chosen = nil }
         .onChange(of: measure) { chosen = nil }
     }
 
     private func figure(_ value: Int, _ title: String, _ detail: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text("\(value)")
-                .figure(30, value: Double(value))
+                .figure(wide ? 60 : 30, value: Double(value))
                 .foregroundStyle(Ink.head)
             Text(title)
-                .font(Face.style(.caption, .semibold))
+                .font(Face.style(wide ? .subheadline : .caption, .semibold))
                 .foregroundStyle(Ink.body)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             Text(detail)
-                .font(Face.style(.caption2))
+                .font(Face.style(wide ? .footnote : .caption2))
                 .foregroundStyle(Ink.muted)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
@@ -422,6 +428,7 @@ struct WorkLine: View {
 /// opens or closes everything at once.
 struct WorkLog: View {
     @Environment(WorkStore.self) private var work
+    @Environment(CloudSync.self) private var cloud
     /// Nil shows every day.
     let day: Date?
     /// Lines showing their bullets.
@@ -509,7 +516,7 @@ struct WorkLog: View {
             }
         }
         .sensoryFeedback(.selection, trigger: open.count)
-        .refreshStars { await work.refresh(force: true) }
+        .refreshStars { await work.refresh(force: true, cloud: cloud) }
     }
 
     /// "5 added · 2 fixed · 1 styled": the day in a line.

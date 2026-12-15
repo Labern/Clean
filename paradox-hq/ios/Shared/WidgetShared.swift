@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 
 // Shared by the app and the widget extension. The app works the figures out and
 // leaves this one small snapshot in the App Group; the widgets only draw it.
@@ -18,9 +19,26 @@ nonisolated struct WidgetSnapshot: Codable, Equatable, Sendable {
     var currency = "gbp"
     var example = true
     var updated = Date()
+    /// The next open line of each project, for the widgets with room. Absent in a snapshot from an older build.
+    var lines: [Line]? = nil
+
+    struct Line: Codable, Equatable, Sendable {
+        var title: String
+        var project: String
+        var tint: Int
+    }
 
     static let group = "group.com.labern.paradox.hq"
-    static let key = "widget-snapshot"
+    /// Not the key older builds used: what they left there was saved without a sign-in, and is never read again.
+    static let key = "widget-snapshot-2"
+    static let oldKey = "widget-snapshot"
+
+    /// Signed out: nothing is left for the widgets to draw.
+    static func clear() {
+        let shared = UserDefaults(suiteName: group)
+        shared?.removeObject(forKey: key)
+        shared?.removeObject(forKey: oldKey)
+    }
 
     static func load() -> WidgetSnapshot? {
         guard let data = UserDefaults(suiteName: group)?.data(forKey: key) else { return nil }
@@ -41,7 +59,10 @@ nonisolated struct WidgetSnapshot: Codable, Equatable, Sendable {
         today: 18_400, month: 184_200, monthChange: 0.23, needs: 3, otherNeeds: 1,
         trend: [40, 44, 52, 61, 58, 49, 43, 41, 47, 55, 62, 60, 57, 63, 70, 66, 59, 52, 50, 56,
                 64, 71, 69, 62, 58, 61, 68, 76, 80, 84],
-        currency: "gbp", example: true, updated: Date())
+        currency: "gbp", example: true, updated: Date(),
+        lines: [Line(title: "Final pass on the site", project: "Focus", tint: 0xA78BFA),
+                Line(title: "Write the film's opening", project: "Combray", tint: 0x5FD7AF),
+                Line(title: "Ship the iPad version", project: "PARADOX HQ", tint: 0xFFD27A)])
 }
 
 extension Money {
@@ -206,6 +227,64 @@ struct WidgetMedium: View {
     }
 }
 
+/// Home Screen, large: the month over its trend, then the next line of each project.
+struct WidgetLarge: View {
+    let snapshot: WidgetSnapshot
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            WidgetMedium(snapshot: snapshot)
+                .frame(maxHeight: 170)
+            WidgetLines(lines: snapshot.lines ?? [], most: 4)
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+/// iPad Home Screen, extra large: the money on the left, what's next on the right.
+struct WidgetExtraLarge: View {
+    let snapshot: WidgetSnapshot
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 28) {
+            WidgetMedium(snapshot: snapshot)
+            WidgetLines(lines: snapshot.lines ?? [], most: 7)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+    }
+}
+
+struct WidgetLines: View {
+    let lines: [WidgetSnapshot.Line]
+    let most: Int
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Text("Next")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Ink.muted)
+            if lines.isEmpty {
+                Text("All done")
+                    .font(.subheadline)
+                    .foregroundStyle(Ink.muted)
+            }
+            ForEach(Array(lines.prefix(most).enumerated()), id: \.offset) { _, line in
+                HStack(alignment: .firstTextBaseline, spacing: 9) {
+                    Circle().fill(Ink.tint(line.tint)).frame(width: 8, height: 8)
+                    Text(line.title)
+                        .font(.subheadline)
+                        .foregroundStyle(.white)
+                    Spacer(minLength: 6)
+                    Text(line.project)
+                        .font(.caption2)
+                        .foregroundStyle(Ink.muted)
+                }
+                .lineLimit(1)
+            }
+        }
+    }
+}
+
 /// Lock Screen, rectangular.
 struct WidgetLockRect: View {
     let snapshot: WidgetSnapshot
@@ -252,5 +331,24 @@ struct WidgetLockCircle: View {
                 .opacity(0.75)
         }
         .padding(4)
+    }
+}
+
+/// A widget before the sign-in: the mark, and nothing else.
+struct WidgetClosed: View {
+    let family: WidgetFamily
+
+    var body: some View {
+        switch family {
+        case .accessoryInline: Text("PARADOX")
+        case .accessoryCircular: Image(systemName: "star.fill")
+        case .accessoryRectangular: WidgetMark(width: 80)
+        default:
+            VStack(spacing: 12) {
+                WidgetMark(width: 96)
+                Text("Sign in").font(.footnote).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
     }
 }

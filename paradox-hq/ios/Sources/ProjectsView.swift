@@ -10,6 +10,11 @@ struct ProjectsView: View {
     @State private var adding = false
     @State private var path = NavigationPath()
     @AppStorage("lists-pane") private var pane: Pane = .todo
+    /// On iPad, To-do and Projects are sections of their own: this one shows only that pane, without the switch.
+    var fixed: Pane? = nil
+    @Environment(\.horizontalSizeClass) private var size
+    @Environment(Deck.self) private var deck: Deck?
+    private var showing: Pane { fixed ?? pane }
 
     enum Pane: String, CaseIterable, Identifiable {
         case todo = "To-do", projects = "Projects"
@@ -68,16 +73,29 @@ struct ProjectsView: View {
     }
 
     var body: some View {
+        if fixed == .projects, size == .regular {
+            ProjectBoard(projects: projects, adding: $adding)
+                .onAppear(perform: take)
+                .onChange(of: deck?.newProject) { take() }
+        } else if fixed == .todo, size == .regular {
+            TodoBoard(projects: projects)
+        } else {
+            stack
+        }
+    }
+
+    /// The phone's layout: one page at a time.
+    private var stack: some View {
         NavigationStack(path: $path) {
             Group {
-                if pane == .todo, let mine = projects.first(where: \.isPersonal) {
+                if showing == .todo, let mine = projects.first(where: \.isPersonal) {
                     ProjectDetail(project: mine)
                 } else {
                     projectList
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if !keyboardUp { switcher }
+                if !keyboardUp, fixed == nil { switcher }
             }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
@@ -96,6 +114,13 @@ struct ProjectsView: View {
         }
     }
 
+    /// New Project, from the menu bar.
+    private func take() {
+        guard let deck, deck.newProject else { return }
+        deck.newProject = false
+        adding = true
+    }
+
     /// A list, so a project can be held and dragged to a new place like any line.
     private var projectList: some View {
         let shown = projects.filter { !$0.isPersonal }
@@ -109,6 +134,8 @@ struct ProjectsView: View {
                     ProjectCard(project: project)
                 }
                 .buttonStyle(.plain)
+                .pointer()
+                .apart(project)
                 .bareRow()
             }
             .onMove { from, to in
@@ -162,6 +189,8 @@ private extension View {
 
 struct ProjectCard: View {
     let project: Project
+    /// On iPad there is room for the next few lines, not only the first.
+    var lines = 1
 
     var body: some View {
         let tally = project.tally
@@ -192,8 +221,26 @@ struct ProjectCard: View {
                     }
                 }
                 Meter(done: tally.done, total: tally.total, color: tint)
+                if lines > 1, project.openItems.count > 1 {
+                    VStack(alignment: .leading, spacing: 9) {
+                        ForEach(project.openItems.prefix(lines)) { item in
+                            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                Circle().fill(tint).frame(width: 6, height: 6).offset(y: -2)
+                                Text(item.title)
+                                    .font(Face.style(.subheadline))
+                                    .foregroundStyle(Ink.body)
+                                    .lineLimit(1)
+                            }
+                        }
+                    }
+                }
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    if let next = project.openItems.first {
+                    if lines > 1, project.openItems.count > 1 {
+                        let more = project.openItems.count - lines
+                        Text(more > 0 ? "\(more) more" : "")
+                            .font(Face.style(.caption))
+                            .foregroundStyle(Ink.muted)
+                    } else if let next = project.openItems.first {
                         Text("Next")
                             .font(Face.style(.caption, .semibold))
                             .foregroundStyle(Ink.muted)
@@ -223,7 +270,13 @@ struct ProjectDetail: View {
     @Environment(\.modelContext) private var context
     @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.leave) private var leave
+    @Environment(RegisterStore.self) private var register
+    @Environment(RecordStore.self) private var record
     @State private var opened: FocusItem? = nil
+    /// On iPad the page is the whole screen: its lines on one side, everything known about it on the other.
+    @Environment(\.horizontalSizeClass) private var size
+    private var wide: Bool { size == .regular }
     @State private var editingProject = false
     @State private var drafting: FocusItem? = nil
     @State private var showDone = false
@@ -234,7 +287,9 @@ struct ProjectDetail: View {
         let open = project.openItems
         let done = project.doneItems
         let tally = project.tally
+        let facts = project.isPersonal ? nil : register.facts(project, record.projects)
 
+        HStack(spacing: 0) {
         List {
             Section {
                 VStack(alignment: .leading, spacing: 12) {
@@ -258,6 +313,7 @@ struct ProjectDetail: View {
                             .buttonStyle(.plain)
                         }
                     }
+                    if let facts { FactPills(facts: facts, hidingSite: facts.site == project.link) }
                 }
                 .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 8, trailing: 4))
                 .listRowBackground(Color.clear)
@@ -270,29 +326,20 @@ struct ProjectDetail: View {
                         .foregroundStyle(Ink.muted)
                         .listRowBackground(Ink.surface)
                 }
-                OutlineSection(lines: open, tint: tint, drafting: $drafting) { opened = $0 }
+                OutlineSection(lines: open, tint: tint, drafting: $drafting) { show($0) }
             } header: {
                 Text(project.isPersonal ? "To do" : "Focus")
                     .font(Face.at(12, .semibold)).textCase(.uppercase).tracking(0.9)
                     .foregroundStyle(Ink.muted)
             }
 
-            // What has been built for it, read from GitHub, each change with its conversation.
-            if !project.isPersonal {
-                ProjectWork(project: project)
-            }
-
-            ProjectNotes(project: project) {
-                let note = Note(project: project)
-                context.insert(note)
-                freshNote = note
-            }
+            if !wide { about(facts) }
 
             if !done.isEmpty {
                 Section {
                     if showDone {
                         ForEach(done) { item in
-                            OutlineLine(item: item, tint: tint, showsFold: false) { opened = item }
+                            OutlineLine(item: item, tint: tint, showsFold: false) { show(item) }
                                 .listRowInsets(EdgeInsets(top: 0, leading: 6, bottom: 0, trailing: 10))
                                 .listRowBackground(Ink.surface)
                                 .listRowSeparatorTint(Ink.line)
@@ -327,6 +374,18 @@ struct ProjectDetail: View {
         .contentMargins(.top, 0, for: .scrollContent)
         .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom) {
+            AddBar(project: project, tint: tint)
+        }
+        if wide {
+            List { about(facts) }
+                .listStyle(.insetGrouped)
+                .contentMargins(.top, 0, for: .scrollContent)
+                .scrollContentBackground(.hidden)
+        }
+        }
+        .frame(maxWidth: Wide.full)
+        .frame(maxWidth: .infinity)
         .background(Ink.ground)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -334,14 +393,43 @@ struct ProjectDetail: View {
                 Button("Edit") { editingProject = true }
             }
         }
-        .safeAreaInset(edge: .bottom) {
-            AddBar(project: project, tint: tint)
-        }
-        .navigationDestination(item: $freshNote) { NoteEditor(note: $0) }
-        .navigationDestination(item: $opened) { ItemPage(item: $0, tint: tint) }
+        .navigationDestination(item: $freshNote) { NoteEditor(note: $0).environment(\.leave, nil) }
+        .navigationDestination(item: $opened) { ItemPage(item: $0, tint: tint).environment(\.leave, nil) }
         .sheet(isPresented: $editingProject) {
-            ProjectEditor(project: project) { dismiss() }
+            // Deleted: back to the list, or, beside the list on iPad, nothing chosen.
+            ProjectEditor(project: project) { if let leave { leave() } else { dismiss() } }
         }
+    }
+}
+
+extension ProjectDetail {
+    /// Its ideas and Claude sessions, what has been built for it, and its notes.
+    @ViewBuilder
+    private func about(_ facts: ProjectFacts?) -> some View {
+            // Its ideas and its Claude sessions, as on the site.
+            if let facts, ProjectRegister.any(facts, register, record.projects) {
+                Section {
+                    ProjectRegister(facts: facts)
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                }
+            }
+
+            // What has been built for it, read from GitHub, each change with its conversation.
+            if !project.isPersonal {
+                ProjectWork(project: project)
+            }
+
+            ProjectNotes(project: project) {
+                let note = Note(project: project)
+                context.insert(note)
+                freshNote = note
+            }
+    }
+
+    private func show(_ item: FocusItem) {
+        opened = item
     }
 }
 
@@ -352,6 +440,7 @@ struct AddBar: View {
     @State private var text = ""
     @FocusState private var focused: Bool
     @Environment(\.modelContext) private var context
+    @Environment(Deck.self) private var deck: Deck?
 
     var body: some View {
         HStack(spacing: 8) {
@@ -375,6 +464,15 @@ struct AddBar: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
         .background(Ink.ground.opacity(0.92))
+        .onAppear(perform: take)
+        .onChange(of: deck?.adding) { take() }
+    }
+
+    /// New To-do, from the menu bar: the cursor goes in My list's bar.
+    private func take() {
+        guard let deck, deck.adding, project.isPersonal else { return }
+        deck.adding = false
+        focused = true
     }
 
     private func add() {

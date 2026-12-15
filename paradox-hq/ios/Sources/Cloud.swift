@@ -59,6 +59,8 @@ nonisolated enum JSONValue: Codable, Equatable, Sendable {
 
     var string: String? { if case .string(let value) = self { value } else { nil } }
     var number: Double? { if case .number(let value) = self { value } else { nil } }
+    /// Nil for a number too big to be one, rather than a crash.
+    var int: Int? { number.flatMap { Int(exactly: $0.rounded()) } }
     var bool: Bool? { if case .bool(let value) = self { value } else { nil } }
     var isNull: Bool { self == .null }
 }
@@ -130,7 +132,9 @@ actor CloudAccount {
     /// True once Sign out has been chosen on this phone, until the next sign-in.
     nonisolated static let leftKey = "cloud-signed-out-here"
 
-    /// What the sign-in page is filled in with.
+    /// Only for while this device is signed in: it signs straight back in when the server drops the long-lived
+    /// pass. Signing out forgets the password, and the sign-in page is never filled in from here: that is for
+    /// the person's own password manager.
     nonisolated var remembered: (email: String, password: String)? {
         guard let email = Keychain.get(Self.emailKey), let password = Keychain.get(Self.passwordKey) else { return nil }
         return (email, password)
@@ -148,8 +152,18 @@ actor CloudAccount {
     private var access: String? = nil
     private var expires: Date = .distantPast
     private(set) var userID: String? = nil
+    /// Goes up with each sign-out, so an answer already on its way can't sign back in.
+    private var ended = 0
+    /// The sign-in ended because the server refused it, not because someone chose to leave.
+    private(set) var refused = false
 
-    init(config: CloudConfig) { self.config = config }
+    init(config: CloudConfig) {
+        self.config = config
+        // Signed out by an older build, which kept it.
+        if UserDefaults.standard.bool(forKey: Self.leftKey) || !hasRenewal { Self.forgetPassword() }
+    }
+
+    nonisolated static func forgetPassword() { Keychain.delete(passwordKey) }
 
     nonisolated var hasRenewal: Bool { Keychain.get(Self.renewalKey) != nil }
     nonisolated var email: String? { Keychain.get(Self.emailKey) }
@@ -168,17 +182,61 @@ actor CloudAccount {
         request.setValue(config.key, forHTTPHeaderField: "apikey")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(["email": email, "password": password])
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await URLSession.unkept.data(for: request)
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard code == 200 else { throw CloudError.read(data, code: code) }
         // An allowed address is confirmed at once, so signing in works straight away.
         try await signIn(email: email, password: password)
     }
 
-    /// Ends the sign-in on this phone. The address and password stay for the sign-in
-    /// page; `byHand` (Sign out was chosen) stops them being used without being asked.
+    /// A new password, once the server has said the one in use is right. What is kept for signing straight back
+    /// in follows it, so a later refusal doesn't try the old one and end the sign-in.
+    func changePassword(from old: String, to new: String) async throws {
+        guard let email else { throw CloudError(code: 401, message: "Not signed in to the dashboard.") }
+        let before = ended
+        do {
+            try await take(grant: "password", body: ["email": email, "password": old])
+        } catch let error as CloudError where error.code == 400 || error.code == 401 {
+            throw CloudError(code: error.code, message: "That isn't your current password.")
+        }
+        guard ended == before, let access else { throw CloudError(code: 499, message: "Signed out of the dashboard.") }
+        func ask(_ path: String, _ method: String, _ body: [String: String]) async throws {
+            var request = URLRequest(url: config.url.appending(path: path))
+            request.httpMethod = method
+            request.setValue(config.key, forHTTPHeaderField: "apikey")
+            request.setValue("Bearer \(access)", forHTTPHeaderField: "Authorization")
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONEncoder().encode(body)
+            let (data, response) = try await URLSession.unkept.data(for: request)
+            let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+            guard (200..<300).contains(code) else { throw CloudError.read(data, code: code) }
+        }
+        try await ask("auth/v1/user", "PUT", ["password": new])
+        if ended == before { Keychain.set(new, for: Self.passwordKey) }
+        // Only clears the "choose a new password" mark; the password has changed whatever this answers.
+        try? await ask("rest/v1/rpc/password_changed", "POST", [:])
+    }
+
+    /// The link in the email opens the dashboard's own page, where the new password is chosen.
+    func sendReset(_ email: String) async throws {
+        var parts = URLComponents(url: config.url.appending(path: "auth/v1/recover"), resolvingAgainstBaseURL: false)!
+        parts.queryItems = [URLQueryItem(name: "redirect_to", value: "https://paradoxica.co.uk/dash/")]
+        var request = URLRequest(url: parts.url!)
+        request.httpMethod = "POST"
+        request.setValue(config.key, forHTTPHeaderField: "apikey")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(["email": email])
+        let (data, response) = try await URLSession.unkept.data(for: request)
+        let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(code) else { throw CloudError.read(data, code: code) }
+    }
+
+    /// Ends the sign-in on this phone, and forgets the password. `byHand`: Sign out was chosen.
     func signOut(byHand: Bool = true) {
+        ended += 1
+        refused = !byHand
         Keychain.delete(Self.renewalKey)
+        Self.forgetPassword()
         if byHand { UserDefaults.standard.set(true, forKey: Self.leftKey) }
         access = nil
         userID = nil
@@ -218,13 +276,21 @@ actor CloudAccount {
         request.setValue(config.key, forHTTPHeaderField: "apikey")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(body)
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let before = ended
+        let (data, response) = try await URLSession.unkept.data(for: request)
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard code == 200 else { throw CloudError.read(data, code: code) }
         let pass = try JSONDecoder().decode(Pass.self, from: data)
+        guard ended == before else { throw CloudError(code: 499, message: "Signed out of the dashboard.") }
+        // Whose device this is comes before anything is kept: a pass that isn't theirs is never saved,
+        // not even for a moment.
+        guard Entry.claim(pass.user?.id ?? userID ?? "", email: pass.user?.email ?? "") else {
+            throw CloudError(code: 403, message: "This device belongs to another account. Only that account can open it.")
+        }
         access = pass.access_token
         expires = Date().addingTimeInterval(pass.expires_in)
         userID = pass.user?.id ?? userID
+        refused = false
         Keychain.set(pass.refresh_token, for: Self.renewalKey)
         if let email = pass.user?.email { Keychain.set(email, for: Self.emailKey) }
     }
@@ -248,7 +314,7 @@ nonisolated struct CloudAPI: Sendable {
     }
 
     private func send(_ request: URLRequest) async throws -> Data {
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await URLSession.unkept.data(for: request)
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(code) else { throw CloudError.read(data, code: code) }
         return data
@@ -270,10 +336,10 @@ nonisolated struct CloudAPI: Sendable {
         }
     }
 
-    /// Adds rows, or replaces the ones with the same id.
-    func put(_ rows: [CloudRow], in table: String) async throws {
+    /// Adds rows, or replaces the ones with the same key (`id`, or `owner,key` for settings).
+    func put(_ rows: [CloudRow], in table: String, key: String = "id") async throws {
         guard !rows.isEmpty else { return }
-        var request = try await ask("rest/v1/\(table)", query: [URLQueryItem(name: "on_conflict", value: "id")])
+        var request = try await ask("rest/v1/\(table)", query: [URLQueryItem(name: "on_conflict", value: key)])
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("resolution=merge-duplicates,return=minimal", forHTTPHeaderField: "Prefer")
@@ -325,6 +391,23 @@ nonisolated struct CloudAPI: Sendable {
     func function(_ name: String, query: [URLQueryItem] = []) async throws -> Data {
         try await send(try await ask("functions/v1/\(name)", query: query))
     }
+
+    /// One of the signed-in person's own settings, as the site keeps it (nil when never set).
+    func setting(_ key: String) async throws -> JSONValue? {
+        let request = try await ask("rest/v1/settings", query: [URLQueryItem(name: "select", value: "value"),
+                                                               URLQueryItem(name: "key", value: "eq.\(key)")])
+        let found = try JSONDecoder().decode([CloudRow].self, from: try await send(request))
+        return found.first?["value"]
+    }
+
+    /// Asks a server function to read afresh (POST, empty body), as the site and the Mac do. `hq` takes a body.
+    func call(_ name: String, _ body: CloudRow = [:]) async throws -> Data {
+        var request = try await ask("functions/v1/\(name)")
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(body)
+        return try await send(request)
+    }
 }
 
 // MARK: - Hearing about changes
@@ -335,7 +418,8 @@ nonisolated struct CloudAPI: Sendable {
 nonisolated final class CloudSocket: NSObject, URLSessionWebSocketDelegate, @unchecked Sendable {
     private let config: CloudConfig
     private let account: CloudAccount
-    private let changed: @Sendable () -> Void
+    /// True when what changed is something the server read for everyone: the project record, Claude's sessions.
+    private let changed: @Sendable (_ readings: Bool) -> Void
     private var task: URLSessionWebSocketTask? = nil
     private var session: URLSession? = nil
     private var beat: Task<Void, Never>? = nil
@@ -343,7 +427,7 @@ nonisolated final class CloudSocket: NSObject, URLSessionWebSocketDelegate, @unc
     private var wanted = false
     private let lock = NSLock()
 
-    init(config: CloudConfig, account: CloudAccount, changed: @escaping @Sendable () -> Void) {
+    init(config: CloudConfig, account: CloudAccount, changed: @escaping @Sendable (_ readings: Bool) -> Void) {
         self.config = config
         self.account = account
         self.changed = changed
@@ -373,8 +457,10 @@ nonisolated final class CloudSocket: NSObject, URLSessionWebSocketDelegate, @unc
         var parts = URLComponents(url: config.url.appending(path: "realtime/v1/websocket"), resolvingAgainstBaseURL: false)!
         parts.scheme = "wss"
         parts.queryItems = [URLQueryItem(name: "apikey", value: config.key), URLQueryItem(name: "vsn", value: "1.0.0")]
-        let session = URLSession(configuration: .default, delegate: self, delegateQueue: nil)
+        let session = URLSession(configuration: .unkept, delegate: self, delegateQueue: nil)
         let task = session.webSocketTask(with: parts.url!)
+        // A reading is large; past the usual limit the whole line would drop, over and over.
+        task.maximumMessageSize = 16 << 20
         self.session = session
         self.task = task
         task.resume()
@@ -398,9 +484,16 @@ nonisolated final class CloudSocket: NSObject, URLSessionWebSocketDelegate, @unc
 
         beat?.cancel()
         beat = Task { [weak self] in
+            var held = token
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(25))
                 guard let self, !Task.isCancelled else { return }
+                // The server stops sending once the pass it was given runs out (an hour), so it is handed each new one.
+                if let now = try? await self.account.token(), now != held, !Task.isCancelled {
+                    held = now
+                    self.send(.object(["topic": .string("realtime:phone"), "event": .string("access_token"),
+                                       "payload": .object(["access_token": .string(now)]), "ref": .string(self.next())]))
+                }
                 self.send(.object(["topic": .string("phoenix"), "event": .string("heartbeat"),
                                    "payload": .object([:]), "ref": .string(self.next())]))
             }
@@ -417,7 +510,7 @@ nonisolated final class CloudSocket: NSObject, URLSessionWebSocketDelegate, @unc
             guard let self, self.task === task else { return }
             switch result {
             case .success(let message):
-                if case .string(let text) = message, text.contains("\"postgres_changes\"") { self.changed() }
+                if case .string(let text) = message, text.contains("\"postgres_changes\"") { self.changed(text.contains("\"readings\"")) }
                 self.listen(task)
             case .failure:
                 self.dropped()
@@ -436,7 +529,7 @@ nonisolated final class CloudSocket: NSObject, URLSessionWebSocketDelegate, @unc
             try? await Task.sleep(for: .seconds(4))
             await self?.connect()
             // Anything that changed while the line was down is caught by a read.
-            self?.changed()
+            self?.changed(true)
         }
     }
 

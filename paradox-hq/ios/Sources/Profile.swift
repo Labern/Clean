@@ -179,6 +179,11 @@ nonisolated struct Framing: Codable, Equatable, Sendable {
     /// Called whenever anything here changes, so it is sent on.
     @ObservationIgnored var onChange: (() -> Void)? = nil
 
+    /// There is a photo file here, or having none was chosen. When neither, what is worn says nothing about what was wanted.
+    var photoSettled: Bool {
+        FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) || UserDefaults.standard.bool(forKey: "profile-no-photo")
+    }
+
     /// The photo being worn, as bytes: the one chosen on the phone, or the one this build carries.
     var photoBytes: Data? {
         if let chosen = try? Data(contentsOf: file) { return chosen }
@@ -199,6 +204,50 @@ nonisolated struct Framing: Codable, Equatable, Sendable {
         if self.added != added { self.added = added }
         if self.worn != worn { self.worn = worn }
         if self.framing != framing { self.framing = framing }
+    }
+
+    /// All of it, for the locked file (see `Departure`).
+    nonisolated struct Kept: Codable, Equatable, Sendable {
+        var name: String
+        var worn: [String]
+        var added: [String]
+        var framing: Framing
+        /// The photo chosen here, if any, and whether having none was chosen.
+        var photo: Data?
+        var noPhoto: Bool
+    }
+
+    var kept: Kept {
+        Kept(name: name, worn: worn, added: added, framing: framing, photo: try? Data(contentsOf: file),
+             noPhoto: UserDefaults.standard.bool(forKey: "profile-no-photo"))
+    }
+
+    func putBack(_ kept: Kept) {
+        let tell = onChange
+        onChange = nil
+        if let data = kept.photo { takePhoto(data) } else if kept.noPhoto { takePhoto(nil) }
+        name = kept.name
+        worn = kept.worn
+        added = kept.added
+        framing = kept.framing
+        onChange = tell
+    }
+
+    /// Signed out: the name, the roles and the photo go. They come back from the server.
+    func clear() {
+        guard !Launch.unlocked else { return }
+        let tell = onChange
+        onChange = nil
+        try? FileManager.default.removeItem(at: file)
+        photo = nil
+        name = "Labern"
+        worn = [Self.roles[0]]
+        added = []
+        framing = Framing()
+        for key in ["profile-name", "profile-worn", "profile-role", "profile-roles", "profile-framing-2", "profile-no-photo"] {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
+        onChange = tell
     }
 
     /// Takes the photo chosen on another device, exactly as it is (its framing comes with it), or none.
@@ -316,6 +365,8 @@ struct Avatar: View {
 /// Top right of the Work tab: the photo, the name, and under it every role
 /// being worn, stacked. The photo opens the editor; the roles open the list.
 struct ProfileBadge: View {
+    /// Only the photo, where there is no room for the words: the roles are then in its menu.
+    var compact = false
     @Environment(Profile.self) private var profile
     @Environment(CloudSync.self) private var cloud
     @State private var signingIn = false
@@ -331,6 +382,18 @@ struct ProfileBadge: View {
             // The photo is the account: its picture, and the way out.
             Menu {
                 Button("Photo and position", systemImage: "person.crop.circle") { editing = true }
+                if compact {
+                    Menu("Roles", systemImage: "person.text.rectangle") {
+                        ForEach(profile.allRoles, id: \.self) { role in
+                            Toggle(role, isOn: Binding(get: { profile.wears(role) }, set: { _ in profile.toggle(role) }))
+                        }
+                        Divider()
+                        Button("New role", systemImage: "plus") {
+                            draft = ""
+                            adding = true
+                        }
+                    }
+                }
                 if cloud.available {
                     if cloud.signedIn {
                         Section(cloud.email ?? "Signed in") {
@@ -349,6 +412,7 @@ struct ProfileBadge: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Your account")
+            if !compact {
             VStack(alignment: .leading, spacing: 1) {
                 Text(profile.name)
                     .font(Face.style(.body))
@@ -396,6 +460,7 @@ struct ProfileBadge: View {
             }
             // The name sits level with the middle of the photo's top half, like the account row it is modelled on.
             .padding(.top, 2)
+            }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: profile.worn)
         .onChange(of: profile.worn) {
@@ -403,16 +468,15 @@ struct ProfileBadge: View {
         }
         .sheet(isPresented: $editing) { ProfileEditor() }
         .sheet(isPresented: $signingIn) { CloudSignIn() }
-        .confirmationDialog("Sign out of the dashboard on this phone?", isPresented: $leaving, titleVisibility: .visible) {
+        .confirmationDialog("Sign out of the dashboard on this \(Device.name)?", isPresented: $leaving, titleVisibility: .visible) {
             Button("Sign out", role: .destructive) {
                 Task {
+                    // The sign-in page takes the window the moment this is done.
                     await cloud.signOut()
-                    // Straight to the way back in.
-                    signingIn = true
                 }
             }
         } message: {
-            Text("Everything stays on this phone. It stops syncing until you sign in again.")
+            Text(CloudSync.leavingWords)
         }
         .alert("New role", isPresented: $adding) {
             TextField("Role", text: $draft)

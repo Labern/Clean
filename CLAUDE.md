@@ -140,6 +140,12 @@ For `ClaudeUsageMonitor/`, see that subsection.
   bordered cards. Match this look across both the webpage and the menu bar app.
 
 ## ClaudeUsageMonitor (macOS menu bar app)
+> **New vision (2026-12-02):** Labern updated Usage with a new ★★★★★ × PARADOX
+> design: black, white and one grey, Graphik and Canela, the real mark, hairlines,
+> no green on black. The full spec is `ClaudeUsageMonitor/DESIGN.md`; read it before
+> touching the UI. The older terminal/teal notes below describe the Legacy look only.
+> See also: Focus (the same brand rules, `~/.claude/DESIGN-PRINCIPLES.md`).
+
 A SwiftUI `MenuBarExtra` app that estimates "% of your Claude plan used" as a
 gradient gauge, instead of showing raw tokens/dollars (explicitly what the
 user did *not* want as the headline metric).
@@ -204,6 +210,23 @@ user did *not* want as the headline metric).
   structure not changing. If auto-sync starts failing, the UI surfaces
   "Reconnect" so the user re-picks the element — there's no way to make this
   more robust without an official API.
+- **Limit resets and Credits (2026-12-03):** both come from
+  `/api/organizations/{org}/usage?cedar_ember=1`. Without `cedar_ember=1`, the
+  `cedar_ember` block is null. Resets are in `cedar_ember.grants`, parsed by
+  `UsageCore/ResetsCredits.swift`. The popover shows "Resets N" with details on
+  hover. When you're out of usage, the white bar adds a line, "N resets available ·
+  Use one on claude.ai ↗", that opens claude.ai/settings/usage. Every reset clears
+  `five_hour`. Credits come from `spend` and are hidden by default (`showCredits`,
+  Settings › Developer). Labern called the current line crude; it gets a redesign
+  before shipping.
+- **Ship gate:** `ClaudeUsageMonitor/SHIP_BLOCKERS.md`. `./build_app.sh
+  --production` refuses to build while it has an unticked `- [ ]` item. Add
+  anything Labern says must be fixed "before we ship" there.
+- **Presets** in Settings › Menu bar are a two-column grid (`PresetPicker`), never
+  right-aligned lines.
+- **`/api/debug-sniff`** (personal build, loopback only) loads claude.ai/settings/usage
+  in a hidden web view and returns every /api/ call it makes. Use it to find where
+  claude.ai gets a figure, rather than guessing.
 
 ## Gotchas
 - This is now a git repository (`main` is the primary branch; work has happened

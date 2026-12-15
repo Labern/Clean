@@ -91,7 +91,9 @@ nonisolated struct WorkEntry: Codable, Identifiable, Hashable, Sendable {
     /// and plain sentences ("Add the icon designer"); bullets come from "- " lines.
     static func read(id: String, date: Date, repo: String, branches: [String], message: String) -> WorkEntry {
         let lines = message.components(separatedBy: .newlines)
-        let head = lines.first?.trimmingCharacters(in: .whitespaces) ?? ""
+        // "[skip ci]" is for the build, not for the reader.
+        let head = (lines.first ?? "").replacingOccurrences(of: #"\s*\[(?:skip ci|ci skip)\]"#, with: "", options: [.regularExpression, .caseInsensitive])
+            .trimmingCharacters(in: .whitespaces)
         let trailers = lines.filter { $0.contains("Co-Authored-By: Claude") || $0.hasPrefix("Claude-Session:") || $0.contains("Generated with [Claude Code]") }
 
         var kind = WorkKind.changed
@@ -551,6 +553,43 @@ nonisolated enum GitHubWork {
     }
 }
 
+/// The server's `work` reading: `{ entries, fetched, claude: { sessions, counted } }`.
+nonisolated struct ServerWork: Sendable {
+    var entries: [WorkEntry]
+    var sessions: [ClaudeSession]
+    var counted: Date?
+    var fetched: Date?
+
+    /// Nil when there is no reading, or it holds no work at all (the server was refused before it ever read any).
+    init?(_ value: JSONValue?) {
+        guard case .object(let all)? = value, case .array(let list)? = all["entries"] else { return nil }
+        entries = list.compactMap { item in
+            guard case .object(let row) = item, let id = row["id"]?.string, let repo = row["repo"]?.string,
+                  let date = row["date"]?.string.flatMap(CloudDate.read), let raw = row["raw"]?.string else { return nil }
+            var branches: [String] = []
+            if case .array(let names)? = row["branches"] { branches = names.compactMap(\.string) }
+            var entry = WorkEntry.read(id: id, date: date, repo: repo, branches: branches, message: raw)
+            entry.published = entry.published || row["published"]?.bool ?? false
+            entry.shipped = (entry.shipped ?? false) || row["shipped"]?.bool ?? false
+            return entry
+        }
+        guard !entries.isEmpty else { return nil }
+        fetched = all["fetched"]?.string.flatMap(CloudDate.read)
+        var found: [ClaudeSession] = []
+        if case .object(let claude)? = all["claude"] {
+            counted = claude["counted"]?.string.flatMap(CloudDate.read)
+            if case .array(let rows)? = claude["sessions"] {
+                for case .object(let row) in rows {
+                    guard let id = row["id"]?.string, let started = row["started"]?.string.flatMap(CloudDate.read),
+                          let last = row["last"]?.string.flatMap(CloudDate.read), case .object(let hours)? = row["hours"] else { continue }
+                    found.append(ClaudeSession(id: id, started: started, last: last, hours: hours.compactMapValues(\.int), link: row["link"]?.string))
+                }
+            }
+        }
+        sessions = found
+    }
+}
+
 /// Fetches the work and keeps the last answer on the phone.
 ///
 /// Nothing here is made up: versions come from GitHub's own API, message
@@ -565,6 +604,8 @@ nonisolated enum GitHubWork {
     nonisolated static let claudeFeeds = [
         URL(string: "https://raw.githubusercontent.com/Labern/Clean/stats/claude/claude.json")!,
         URL(string: "https://raw.githubusercontent.com/Labern/Clean/claude/dazzling-cerf-y7p4jg/paradox-hq/stats/cloud.json")!,
+        // The branch TestFlight builds from: cloud sessions working on the app commit their counts there too.
+        URL(string: "https://raw.githubusercontent.com/Labern/Clean/paradox-hq/remember-sign-in/paradox-hq/stats/cloud.json")!,
     ]
     nonisolated static let days = 30
 
@@ -655,10 +696,29 @@ nonisolated enum GitHubWork {
     /// question when nothing has), so a refresh always goes through: without a
     /// token GitHub allows 60 questions an hour, and reading everything every
     /// time used them up and left the app showing old work (2026-11-18).
-    func refresh(force: Bool = false, now: Date = .now) async {
+    ///
+    /// Signed in, the server is asked first: it reads GitHub with its own key and gives every device the same
+    /// answer, so the phone, the iPad and the site never disagree and none uses up the network's allowance.
+    func refresh(force: Bool = false, cloud: CloudSync? = nil, now: Date = .now) async {
         guard !loading, !Launch.unlocked else { return }
         loading = true
+        shut = false
         defer { loading = false }
+
+        if let cloud, owner == "Labern" || owner.isEmpty, let answer = ServerWork(await cloud.read("work")) {
+            guard cloud.inside else { return }
+            let oldest = now.addingTimeInterval(-Double(Self.days + 5) * 86_400)
+            entries = WorkLedger.merged(answer.entries + entries).filter { $0.date >= oldest }
+            repos = Array(Set(entries.map(\.repo))).sorted()
+            fetched = answer.fetched ?? now
+            problem = ""
+            if !answer.sessions.isEmpty {
+                sessions = WorkLedger.unique(answer.sessions)
+                claudeCounted = answer.counted
+            }
+            keep()
+            return
+        }
 
         await readClaude()
 
@@ -685,6 +745,32 @@ nonisolated enum GitHubWork {
                 refused = now
             }
         }
+        keep()
+    }
+
+    /// Signed out: nothing stays, and an answer already on its way isn't kept. The next refresh opens it again.
+    @ObservationIgnored private var shut = false
+
+    func clear() {
+        guard !Launch.unlocked else { return }
+        shut = true
+        empty()
+        try? FileManager.default.removeItem(at: file)
+    }
+
+    private func empty() {
+        entries = []
+        sessions = []
+        claudeCounted = nil
+        repos = []
+        fetched = nil
+        problem = ""
+        progress = Progress()
+        refused = nil
+    }
+
+    private func keep() {
+        guard !shut else { return empty() }
         let saved = Saved(version: Self.version, entries: entries, sessions: sessions, fetched: fetched, repos: repos,
                           claudeCounted: claudeCounted, progress: progress)
         try? JSONEncoder().encode(saved).write(to: file, options: .atomic)
@@ -698,7 +784,7 @@ nonisolated enum GitHubWork {
         for feed in Self.claudeFeeds {
             var request = URLRequest(url: feed)
             request.cachePolicy = .reloadIgnoringLocalCacheData
-            guard let (data, response) = try? await URLSession.shared.data(for: request),
+            guard let (data, response) = try? await URLSession.unkept.data(for: request),
                   (response as? HTTPURLResponse)?.statusCode == 200,
                   let file = try? GitHubWork.decoder().decode(ClaudeFeed.self, from: data) else { continue }
             answered = true
@@ -725,8 +811,8 @@ nonisolated enum GitHubWork {
             switch code {
             case 401: "GitHub didn't accept the token."
             case 403, 429:
-                until.map { "GitHub is limiting how often this phone can ask, until \($0.formatted(date: .omitted, time: .shortened))." }
-                    ?? "GitHub is limiting how often this phone can ask. It reads again shortly."
+                until.map { "GitHub is limiting how often this device can ask, until \($0.formatted(date: .omitted, time: .shortened))." }
+                    ?? "GitHub is limiting how often this device can ask. It reads again shortly."
             case 404: "GitHub has no account by that name."
             default: "GitHub answered \(code)."
             }
@@ -815,7 +901,7 @@ nonisolated enum GitHubWork {
         request.setValue("2022-11-28", forHTTPHeaderField: "X-GitHub-Api-Version")
         request.cachePolicy = .reloadIgnoringLocalCacheData
         if let token, !token.isEmpty { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await URLSession.unkept.data(for: request)
         let answer = response as? HTTPURLResponse
         let code = answer?.statusCode ?? 0
         guard code == 200 else {

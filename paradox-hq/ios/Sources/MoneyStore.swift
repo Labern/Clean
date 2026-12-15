@@ -168,7 +168,8 @@ nonisolated enum Ledger {
 
 // MARK: - Example figures
 
-/// Shown until a Stripe key is connected, and always labelled as an example.
+/// For tests and screenshots only. An installed app never shows invented figures: it says there are none yet
+/// (2026-12-15: the Work page was warning about a dispute that didn't exist).
 /// The prices are Focus Pro's: £5 a month, £50 a year, £99 once.
 nonisolated enum Example {
     nonisolated private struct Dice {
@@ -258,7 +259,7 @@ nonisolated enum Example {
 @Observable final class MoneyStore {
     static let keyName = "stripe-key"
 
-    /// False while the figures on screen are the example ones.
+    /// True once the figures are the company's own.
     var live = false
     var payments: [Payment] = []
     var payouts: [Payout] = []
@@ -272,9 +273,25 @@ nonisolated enum Example {
     var problem: String? = nil
     var updated: Date? = nil
 
-    init() {
-        show(Example.snapshot(now: .now))
+    /// True only in tests and the Simulator's screenshots.
+    private let demo: Bool
+    /// Whether there are figures to show at all.
+    var hasFigures: Bool { live || demo }
+
+    init(demo: Bool = Launch.unlocked) {
+        self.demo = demo
+        blank()
     }
+
+    /// Signed out: the figures are only ever in memory, and they go too. A key given to this device stays in the Keychain.
+    func clear() {
+        live = false
+        problem = nil
+        updated = nil
+        blank()
+    }
+
+    private func blank() { show(demo ? Example.snapshot(now: .now) : Snapshot()) }
 
     var hasKey: Bool { Keychain.get(Self.keyName) != nil }
 
@@ -315,12 +332,26 @@ nonisolated enum Example {
         return calendar.date(byAdding: .year, value: -1, to: year) ?? year
     }
 
-    func refresh() async {
+    /// This device's own key if it was given one; else the server's figures, read with its key, the same as the site's.
+    func refresh(cloud: CloudSync? = nil) async {
         guard !loading else { return }
         guard let key = Keychain.get(Self.keyName) else {
+            loading = true
+            defer { loading = false }
+            if let cloud, let answer = Snapshot(server: await cloud.read("money")) {
+                guard cloud.inside else { return }
+                show(answer)
+                Herald.absorb(answer)
+                live = true
+                problem = nil
+                updated = .now
+                return
+            }
+            // The server couldn't be reached: its last figures stay.
+            if live, cloud?.inside == true { return }
             live = false
             problem = nil
-            show(Example.snapshot(now: .now))
+            blank()
             return
         }
         loading = true
@@ -368,6 +399,6 @@ nonisolated enum Example {
         live = false
         problem = nil
         updated = nil
-        show(Example.snapshot(now: .now))
+        blank()
     }
 }

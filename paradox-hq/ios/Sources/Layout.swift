@@ -4,7 +4,7 @@ import SwiftUI
 /// and drag it onto another and it takes that card's place. The order is kept.
 nonisolated enum Layout {
     /// The tabs whose cards can be arranged, with the order they ship in.
-    static let work = (key: "layout-work", cards: ["work", "mylist", "focus", "needs", "balance"])
+    static let work = (key: "layout-work", cards: ["work", "mylist", "focus", "needs", "claude", "applications", "ideas", "balance"])
     static let money = (key: "layout-money", cards: ["takings", "revenue", "subscribers", "payouts", "customers", "payments", "charge"])
     static let company = (key: "layout-company", cards: ["links", "deadlines", "connections", "notifications", "settings", "lock", "backup"])
     static let all = [work.key, money.key, company.key]

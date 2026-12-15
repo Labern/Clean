@@ -4,9 +4,14 @@ import Charts
 /// Stripe in full: revenue over any period, subscribers, payouts, every payment.
 struct MoneyView: View {
     @Environment(MoneyStore.self) private var money
+    @Environment(CloudSync.self) private var cloud
     @State private var period: Period = .month
     @State private var connecting = false
     @AppStorage(Layout.money.key) private var layout = ""
+    @Environment(\.horizontalSizeClass) private var size
+    /// On iPad, the payment or customer open beside the cards.
+    @State private var pane = MoneyPane()
+    private var wide: Bool { size == .regular }
 
     static let names = ["takings": "Today", "revenue": "Revenue", "subscribers": "Subscribers", "payouts": "Payouts",
                         "customers": "Customers", "payments": "Payments", "charge": "Charge"]
@@ -16,9 +21,6 @@ struct MoneyView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     Heading(title: "Money", detail: updatedLine)
-                    if !money.live {
-                        ExampleBanner { connecting = true }
-                    }
                     if let problem = money.problem {
                         Text(problem)
                             .font(Face.style(.footnote))
@@ -26,39 +28,76 @@ struct MoneyView: View {
                     }
                     // The cards, in the order chosen: hold one and drop it on another to move it.
                     // By default today's takings over the 30-day trend comes first.
-                    ForEach(Layout.order(layout, Layout.money.cards), id: \.self) { card in
-                        Arranged(card: card, name: Self.names[card] ?? card, tab: Layout.money) {
-                            switch card {
-                            case "takings":
-                                TakingsCard()
-                            case "revenue":
-                                VStack(alignment: .leading, spacing: 22) {
-                                    Picker("Period", selection: $period) {
-                                        ForEach(Period.allCases) { Text($0.title).tag($0) }
-                                    }
-                                    .pickerStyle(.segmented)
-                                    RevenueCard(period: period)
-                                }
-                            case "subscribers": SubscriberTiles()
-                            case "payouts": PayoutsCard()
-                            case "customers": CustomersCard()
-                            case "payments": PaymentsCard()
-                            default: ChargeCard()
-                            }
-                        }
+                    if !money.hasFigures {
+                        NoFigures { connecting = true }
+                            .frame(maxWidth: Wide.column)
+                    } else if wide {
+                        CardColumns { cards }
+                    } else {
+                        cards
                     }
                 }
-                .page()
+                .page(width: wide ? Wide.full : Wide.column)
+                .environment(wide ? pane : nil)
             }
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)
             .statusBarFade()
             .background(Ink.ground)
             .toolbar(.hidden, for: .navigationBar)
-            .refreshStars { await money.refresh() }
-            .navigationDestination(for: Payment.self) { PaymentDetail(payment: $0) }
-            .navigationDestination(for: Customer.self) { CustomerDetail(customer: $0) }
+            .refreshStars { await money.refresh(cloud: cloud) }
+            .navigationDestination(for: MoneyPane.Pick.self) { MoneyPage(pick: $0) }
             .sheet(isPresented: $connecting) { ConnectStripe() }
+        }
+        .inspector(isPresented: Binding(get: { wide && pane.pick != nil }, set: { if !$0 { pane.pick = nil } })) {
+            beside
+        }
+        .onChange(of: wide) { _, wide in
+            if !wide { pane.pick = nil }
+        }
+    }
+
+    /// iPad: what was tapped, with the cards still on show.
+    private var beside: some View {
+        NavigationStack {
+            Group {
+                if let pick = pane.pick { MoneyPage(pick: pick).id(pick) }
+            }
+            .navigationDestination(for: MoneyPane.Pick.self) { MoneyPage(pick: $0) }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close", systemImage: "xmark") { pane.pick = nil }
+                        .keyboardShortcut(.cancelAction)
+                }
+            }
+        }
+        // In here a row opens as a page, as on the phone.
+        .environment(nil as MoneyPane?)
+        .inspectorColumnWidth(min: 340, ideal: 400, max: 520)
+    }
+
+    private var cards: some View {
+        ForEach(Layout.order(layout, Layout.money.cards), id: \.self) { card in
+            Arranged(card: card, name: Self.names[card] ?? card, tab: Layout.money) {
+                switch card {
+                case "takings":
+                    TakingsCard()
+                case "revenue":
+                    VStack(alignment: .leading, spacing: 22) {
+                        Picker("Period", selection: $period) {
+                            ForEach(Period.allCases) { Text($0.title).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        RevenueCard(period: period)
+                    }
+                case "subscribers": SubscriberTiles()
+                case "payouts": PayoutsCard()
+                case "customers": CustomersCard()
+                case "payments": PaymentsCard()
+                default: ChargeCard()
+                }
+            }
+            .span(card == "takings" || card == "revenue" ? 2 : 1)
         }
     }
 
@@ -71,6 +110,7 @@ struct MoneyView: View {
 struct RevenueCard: View {
     @Environment(MoneyStore.self) private var money
     let period: Period
+    @Environment(\.horizontalSizeClass) private var size
     /// Where the finger is on the chart, while it's down.
     @State private var touched: Date? = nil
 
@@ -121,7 +161,7 @@ struct RevenueCard: View {
                     BarMark(x: .value("Date", bar.date, unit: period.bucket),
                             y: .value("Revenue", Double(bar.amount) / 100))
                         .cornerRadius(3)
-                        .foregroundStyle(bar.date == lit ? Ink.head : Ink.violet.opacity(0.6))
+                        .foregroundStyle(bar.date == lit ? Ink.head : Ink.bar)
                 }
                 .chartXSelection(value: $touched)
                 .sensoryFeedback(.selection, trigger: picked?.date)
@@ -133,7 +173,7 @@ struct RevenueCard: View {
                             .foregroundStyle(Ink.muted)
                     }
                 }
-                .frame(height: 130)
+                .frame(height: size == .regular ? 220 : 130)
                 .accessibilityLabel("Revenue this \(period.title.lowercased())")
 
                 HStack(spacing: 0) {
@@ -251,10 +291,9 @@ struct PaymentsCard: View {
                     VStack(spacing: 0) {
                         ForEach(Array(payments.enumerated()), id: \.element.id) { index, payment in
                             if index > 0 { Hairline(inset: 58) }
-                            NavigationLink(value: payment) {
+                            MoneyLink(pick: .payment(payment)) {
                                 PaymentRow(payment: payment)
                             }
-                            .buttonStyle(.plain)
                         }
                     }
                 }
@@ -394,7 +433,7 @@ struct PaymentDetail: View {
 }
 
 /// Where the Stripe key goes in. It is checked against Stripe, then kept in
-/// the Keychain on this phone. It never leaves the device except to Stripe.
+/// the Keychain on this \(Device.name). It never leaves the device except to Stripe.
 struct ConnectStripe: View {
     @Environment(MoneyStore.self) private var money
     @Environment(\.dismiss) private var dismiss
@@ -460,7 +499,7 @@ struct ConnectStripe: View {
                         .buttonStyle(WhiteButtonStyle())
                         .disabled(working || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
 
-                        Text("A read-only key can't move money or change anything. It's stored in the Keychain on this phone.")
+                        Text("A read-only key can't move money or change anything. It's stored in the Keychain on this \(Device.name).")
                             .font(Face.style(.footnote))
                             .foregroundStyle(Ink.muted)
                     }
@@ -504,23 +543,19 @@ struct CustomersCard: View {
                     VStack(spacing: 0) {
                         ForEach(Array(customers.prefix(5).enumerated()), id: \.element.id) { index, customer in
                             if index > 0 { Hairline(inset: 58) }
-                            NavigationLink(value: customer) {
+                            MoneyLink(pick: .customer(customer)) {
                                 CustomerRow(customer: customer)
                             }
-                            .buttonStyle(.plain)
                         }
                         if customers.count > 5 {
                             Hairline(inset: 58)
-                            NavigationLink {
-                                CustomerList(customers: customers)
-                            } label: {
+                            MoneyLink(pick: .customers(customers)) {
                                 InfoRow(symbol: "person.2", title: "All customers") {
                                     Image(systemName: "chevron.right")
                                         .font(Face.style(.footnote, .semibold))
                                         .foregroundStyle(Ink.idle)
                                 }
                             }
-                            .buttonStyle(.plain)
                         }
                     }
                 }
@@ -554,10 +589,9 @@ struct CustomerList: View {
                     LazyVStack(spacing: 0) {
                         ForEach(Array(customers.enumerated()), id: \.element.id) { index, customer in
                             if index > 0 { Hairline(inset: 58) }
-                            NavigationLink(value: customer) {
+                            MoneyLink(pick: .customer(customer)) {
                                 CustomerRow(customer: customer)
                             }
-                            .buttonStyle(.plain)
                         }
                     }
                 }
@@ -610,10 +644,9 @@ struct CustomerDetail: View {
                         VStack(spacing: 0) {
                             ForEach(Array(payments.enumerated()), id: \.element.id) { index, payment in
                                 if index > 0 { Hairline(inset: 58) }
-                                NavigationLink(value: payment) {
+                                MoneyLink(pick: .payment(payment)) {
                                     PaymentRow(payment: payment)
                                 }
-                                .buttonStyle(.plain)
                             }
                         }
                     }

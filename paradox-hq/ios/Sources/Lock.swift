@@ -82,6 +82,13 @@ import Observation
         if passed { Self.lastSeen = .now }
     }
 
+    /// Just signed in with the password: not asked for Face ID on top of it.
+    func arrived() {
+        locked = false
+        refused = false
+        Self.lastSeen = .now
+    }
+
     func changed(to phase: ScenePhase) {
         switch phase {
         case .background:
@@ -128,12 +135,63 @@ struct LockView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Unlock")
+                    .keyboardShortcut(.defaultAction)
                     .opacity(lock.asking ? 0.35 : 1)
                 }
             }
         }
         .onAppear {
             withAnimation(.easeOut(duration: 0.9)) { arrived = true }
+        }
+    }
+}
+
+/// The lock, or the plain mark, in a window above everything else in this scene: a sheet that was
+/// left open is behind it too, and so is what the app switcher photographs.
+struct Shield: UIViewRepresentable {
+    enum Face: Equatable { case locked, cover }
+    let face: Face?
+    let lock: AppLock
+
+    func makeUIView(context: Context) -> Holder { Holder() }
+    func updateUIView(_ view: Holder, context: Context) { view.show(face, lock: lock) }
+    static func dismantleUIView(_ view: Holder, coordinator: ()) { view.drop() }
+
+    final class Holder: UIView {
+        private var shield: UIWindow? = nil
+        private var face: Face? = nil
+        private var lock: AppLock? = nil
+
+        func show(_ face: Face?, lock: AppLock) {
+            self.lock = lock
+            guard face != self.face || (face != nil && shield == nil) else { return }
+            self.face = face
+            put()
+        }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if window != nil { put() }
+        }
+
+        private func put() {
+            guard let face, let lock else { return drop() }
+            guard let scene = window?.windowScene else { return }
+            let shield = self.shield ?? UIWindow(windowScene: scene)
+            shield.windowLevel = .alert + 1
+            shield.overrideUserInterfaceStyle = window?.traitCollection.userInterfaceStyle ?? .unspecified
+            shield.rootViewController = UIHostingController(rootView: LockView(cover: face == .cover).environment(lock))
+            self.shield = shield
+            // Locked, it takes the keyboard as well, so nothing can be typed into what is behind it.
+            if face == .locked { shield.makeKeyAndVisible() } else { shield.isHidden = false }
+        }
+
+        func drop() {
+            guard let shield else { return }
+            let wasKey = shield.isKeyWindow
+            shield.isHidden = true
+            self.shield = nil
+            if wasKey { window?.makeKey() }
         }
     }
 }

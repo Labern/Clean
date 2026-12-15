@@ -161,12 +161,17 @@ enum Background {
     }
 
     static func run() async {
+        // Signed out: nothing is read, said or drawn.
+        guard Entry.open else { return }
         schedule()
         guard let key = Keychain.get(MoneyStore.keyName),
               let snapshot = try? await StripeClient(key: key).snapshot(since: MoneyStore.horizon(now: .now)) else { return }
+        // Asked again after every wait: someone may have signed out meanwhile.
+        guard Entry.open else { return Bridge.clear() }
         let result = Herald.digest(snapshot, seen: Herald.load())
         for announcement in result.announcements where Notifier.wants(announcement.kind) {
             await Notifier.post(announcement)
+            guard Entry.open else { return Bridge.clear() }
         }
         Herald.save(result.seen)
 
@@ -246,8 +251,20 @@ enum Bridge {
         return list
     }
 
+    /// Signed out: the widgets go blank, and no notification of the company's is left waiting or on show.
+    static func clear() {
+        WidgetSnapshot.clear()
+        WidgetCenter.shared.reloadAllTimelines()
+        BGTaskScheduler.shared.cancelAllTaskRequests()
+        let center = UNUserNotificationCenter.current()
+        center.removeAllPendingNotificationRequests()
+        center.removeAllDeliveredNotifications()
+        center.setBadgeCount(0)
+    }
+
     /// Hands the widgets the latest figures and resets the deadline reminders.
     static func publish(money: MoneyStore, site: SiteMonitor, context: ModelContext) async {
+        guard Entry.open else { return }
         let deadlines = (try? context.fetch(FetchDescriptor<Deadline>(sortBy: [SortDescriptor(\Deadline.date)]))) ?? []
         let snapshot = money.snapshot
         let now = Date.now
@@ -257,10 +274,15 @@ enum Bridge {
         let fromMoney = moneyNeeds(snapshot, now: now)
         widget.needs = all
         widget.otherNeeds = max(0, all - fromMoney)
+        let projects = (try? context.fetch(FetchDescriptor<Project>(sortBy: [SortDescriptor(\Project.order)]))) ?? []
+        widget.lines = projects.filter { !$0.isPersonal }.compactMap { project in
+            project.openItems.first.map { WidgetSnapshot.Line(title: $0.title, project: project.name, tint: project.tint) }
+        }
         if WidgetSnapshot.load() != widget {
             widget.save()
             WidgetCenter.shared.reloadAllTimelines()
         }
         await Notifier.remind(of: deadlines, now: now)
+        if !Entry.open { clear() }
     }
 }

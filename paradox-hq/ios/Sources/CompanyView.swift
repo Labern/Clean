@@ -22,6 +22,12 @@ struct CompanyView: View {
     @AppStorage("appearance") private var appearance: Appearance = .dark
     @AppStorage("typeface") private var typeface: Typeface = .system
     @AppStorage(Layout.company.key) private var layout = ""
+    @Environment(RecordStore.self) private var record
+    @Environment(\.horizontalSizeClass) private var size
+    /// The command centre, pushed (on iPad it is a section of its own).
+    @State private var centre = false
+    /// What Claude and ChatGPT are doing, pushed.
+    @State private var agents = false
 
     static let names = ["links": "Links", "deadlines": "Deadlines", "connections": "Connected to", "notifications": "Notifications",
                         "settings": "Settings", "lock": "Lock", "backup": "Backup"]
@@ -60,32 +66,85 @@ struct CompanyView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     Heading(title: "Company")
-                    // The sections, in the order chosen: hold one and drop it on another to move it.
-                    ForEach(Layout.order(layout, Layout.company.cards), id: \.self) { card in
-                        Arranged(card: card, name: Self.names[card] ?? card, tab: Layout.company) {
-                            switch card {
-                            case "links": linkSection
-                            case "deadlines": deadlineSection
-                            case "connections": connectionSection
-                            case "notifications": notifySection
-                            case "settings": settingsSection
-                            case "lock": lockSection
-                            default: backupSection
+                    if size != .regular {
+                        // Every project the company has, the same record as the iPad, the Mac and the site.
+                        Button { centre = true } label: {
+                            Card {
+                                HStack(spacing: 12) {
+                                    Image(systemName: "square.grid.2x2.fill")
+                                        .font(Face.at(17, .semibold))
+                                        .foregroundStyle(Ink.violet)
+                                        .frame(width: 40, height: 40)
+                                        .background(Ink.surface2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("Command centre")
+                                            .font(Face.style(.headline))
+                                            .foregroundStyle(Ink.head)
+                                        Text(record.projects.isEmpty ? "Every project" : "\(record.projects.count { !$0.isLife }) projects")
+                                            .font(Face.style(.caption))
+                                            .foregroundStyle(Ink.muted)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                        .font(Face.style(.footnote, .bold))
+                                        .foregroundStyle(Ink.muted)
+                                }
                             }
                         }
+                        .buttonStyle(.plain)
+                        Button { agents = true } label: {
+                            Card {
+                                HStack(spacing: 12) {
+                                    Image(systemName: "bubble.left.and.bubble.right.fill")
+                                        .font(Face.at(17, .semibold))
+                                        .foregroundStyle(Ink.violet)
+                                        .frame(width: 40, height: 40)
+                                        .background(Ink.surface2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("Agents")
+                                            .font(Face.style(.headline))
+                                            .foregroundStyle(Ink.head)
+                                        Text("What Claude and ChatGPT are doing")
+                                            .font(Face.style(.caption))
+                                            .foregroundStyle(Ink.muted)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                        .font(Face.style(.footnote, .bold))
+                                        .foregroundStyle(Ink.muted)
+                                }
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    // The sections, in the order chosen: hold one and drop it on another to move it.
+                    if size == .regular {
+                        CardColumns { cards }
+                    } else {
+                        cards
                     }
                     Text("PARADOX \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")")
                         .font(Face.style(.footnote))
                         .foregroundStyle(Ink.idle)
                         .frame(maxWidth: .infinity)
                 }
-                .page()
+                .page(width: size == .regular ? Wide.full : Wide.column)
             }
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)
             .statusBarFade()
             .background(Ink.ground)
             .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(isPresented: $centre) { CommandCentre() }
+            .navigationDestination(isPresented: $agents) {
+                AgentsView().navigationTitle("Agents").navigationBarTitleDisplayMode(.inline)
+            }
+            .onAppear {
+                // The cloud build opens the phone's command centre to photograph it.
+                if ["centre", "centre-line", "centre-projects", "centre-project"].contains(Launch.screen), size != .regular { centre = true }
+                if Launch.screen.hasPrefix("agents"), size != .regular { agents = true }
+                if Launch.screen == "account" { sheet = .cloud }
+            }
             .sheet(item: $draft) { DeadlineEditor(draft: $0) }
             .fileImporter(isPresented: Binding(get: { picking != nil }, set: { if !$0 { picking = nil } }),
                           allowedContentTypes: picking == .folder ? [.folder] : [.json]) { result in
@@ -113,7 +172,7 @@ struct CompanyView: View {
                     pending = nil
                 }
             } message: {
-                Text("What's on the phone now is saved to the folder first, so this can be undone.")
+                Text("What's on this \(Device.name) now is saved to the folder first, so this can be undone.")
             }
             .sensoryFeedback(.success, trigger: restored) { _, new in new }
             .sheet(item: $sheet) { which in
@@ -123,6 +182,22 @@ struct CompanyView: View {
                 case .site: SiteSettings()
                 case .github: GitHubSettings()
                 case .cloud: CloudSignIn()
+                }
+            }
+        }
+    }
+
+    private var cards: some View {
+        ForEach(Layout.order(layout, Layout.company.cards), id: \.self) { card in
+            Arranged(card: card, name: Self.names[card] ?? card, tab: Layout.company) {
+                switch card {
+                case "links": LinksCard()
+                case "deadlines": deadlineSection
+                case "connections": connectionSection
+                case "notifications": notifySection
+                case "settings": settingsSection
+                case "lock": lockSection
+                default: backupSection
                 }
             }
         }
@@ -185,7 +260,7 @@ struct CompanyView: View {
                 VStack(spacing: 0) {
                     Button { sheet = .stripe } label: {
                         InfoRow(logo: "Logo-Stripe", title: "Stripe", detail: "Sales, payouts, disputes") {
-                            Pill(text: money.live ? "Connected" : "Example", color: money.live ? Ink.ok : Ink.amber)
+                            Pill(text: money.live ? "Connected" : "Not set", color: money.live ? Ink.ok : Ink.muted)
                         }
                     }
                     .buttonStyle(.plain)
@@ -288,20 +363,6 @@ struct CompanyView: View {
             }
     }
 
-    private var linkSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(title: "Links")
-            Card(padding: 0) {
-                VStack(spacing: 0) {
-                    ForEach(Array(QuickLink.all.enumerated()), id: \.element.id) { index, link in
-                        if index > 0 { Hairline(inset: 58) }
-                        QuickLinkRow(link: link)
-                    }
-                }
-            }
-        }
-    }
-
     private var settingsSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             SectionHeader(title: "Settings")
@@ -395,7 +456,7 @@ struct CompanyView: View {
             SectionHeader(title: "Backup")
             Card(padding: 0) {
                 VStack(spacing: 0) {
-                    InfoRow(symbol: "lock.shield", title: "On this phone", detail: vaultDetail) {
+                    InfoRow(symbol: "lock.shield", title: "On this \(Device.name)", detail: vaultDetail) {
                         Pill(text: vault.problem.isEmpty ? "On" : "Failed",
                              color: vault.problem.isEmpty ? Ink.ok : Ink.hazard)
                     }
@@ -675,7 +736,7 @@ struct GitHubSettings: View {
                 } header: {
                     Text("Token")
                 } footer: {
-                    Text("Kept in the Keychain on this phone. Read-only access to contents is enough.")
+                    Text("Kept in the Keychain on this \(Device.name). Read-only access to contents is enough.")
                 }
                 Section {
                     Button {
@@ -771,7 +832,7 @@ struct FeedSettings: View {
                 } header: {
                     Text("Token")
                 } footer: {
-                    Text("Kept in the Keychain on this phone.")
+                    Text("Kept in the Keychain on this \(Device.name).")
                 }
                 Section {
                     Button {

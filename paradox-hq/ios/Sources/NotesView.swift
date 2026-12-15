@@ -58,8 +58,158 @@ struct NotesView: View {
     @AppStorage("notes-show-done") private var showDone = true
     /// The section being made or changed.
     @State private var section: SectionDraft? = nil
+    @Environment(\.horizontalSizeClass) private var size
+    @Namespace private var space
+    @Environment(Deck.self) private var deck: Deck?
+    private var wide: Bool { size == .regular }
 
     var body: some View {
+        NavigationStack(path: $path) {
+            Group {
+                if wide { wall } else { list }
+            }
+            .navigationDestination(for: Note.self) { note in
+                if wide {
+                    NoteEditor(note: note).navigationTransition(.zoom(sourceID: note.persistentModelID, in: space))
+                } else {
+                    NoteEditor(note: note)
+                }
+            }
+            .onAppear {
+                // The cloud build opens straight into a note to photograph the editor.
+                if Launch.screen == "note", path.isEmpty, let first = notes.first {
+                    path = [first]
+                }
+                take()
+            }
+            .onChange(of: deck?.note) { take() }
+        }
+    }
+
+    /// iPad: every note on one wall, as much of each as fits. A tap opens it to the whole screen.
+    private var wall: some View {
+        let shown = notes.filter { NoteText.matches($0.text, search) && (only == nil || $0.project === only) }
+        let pinned = shown.filter { $0.pinned && !$0.done }
+        let rest = shown.filter { !$0.pinned && !$0.done }
+        let done = Note.doneOrder(shown)
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                Heading(title: "Notes", detail: notes.isEmpty ? "" : "\(notes.count)")
+                HStack(alignment: .bottom, spacing: 18) {
+                    if !notes.isEmpty {
+                        NotesChart(dates: notes.map(\.created))
+                        SearchField(text: $search, place: .notes)
+                            .frame(maxWidth: 360)
+                    } else {
+                        Spacer(minLength: 0)
+                    }
+                    Button(action: write) {
+                        Label("New note", systemImage: "square.and.pencil")
+                            .font(Face.style(.subheadline, .semibold))
+                            .foregroundStyle(Ink.buttonInk)
+                            .padding(.horizontal, 18)
+                            .frame(minHeight: 40)
+                            .background(Ink.button, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+                ProjectChips(projects: projects, only: $only,
+                             add: { section = SectionDraft(project: nil) },
+                             edit: { section = SectionDraft(project: $0) })
+                if shown.isEmpty {
+                    Text(notes.isEmpty ? "Nothing written yet." : only != nil && search.isEmpty ? "Nothing here yet." : "Nothing matches.")
+                        .foregroundStyle(Ink.muted)
+                }
+                if !pinned.isEmpty { tiles(pinned) }
+                if !rest.isEmpty { tiles(rest) }
+                if !done.isEmpty {
+                    Button {
+                        withAnimation(.snappy) { showDone.toggle() }
+                    } label: {
+                        HStack(spacing: 6) {
+                            label("Done  \(done.count)")
+                            Image(systemName: showDone ? "chevron.down" : "chevron.right")
+                                .font(Face.style(.caption2, .bold))
+                                .foregroundStyle(Ink.muted)
+                        }
+                        .frame(minHeight: 30)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(showDone ? "Hide done notes" : "Show done notes")
+                    if showDone { tiles(done) }
+                }
+            }
+            .page(width: Wide.full)
+        }
+        .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        .sensoryFeedback(.selection, trigger: showDone)
+        .statusBarFade()
+        .background(Ink.ground)
+        .toolbar(.hidden, for: .navigationBar)
+        .onChange(of: projects.map(\.persistentModelID)) { _, ids in
+            if let chosen = only, !ids.contains(chosen.persistentModelID) { only = nil }
+        }
+        .sheet(item: $section) { draft in
+            SectionEditor(project: draft.project) { made in withAnimation(.snappy) { only = made } }
+        }
+    }
+
+    private func tiles(_ notes: [Note]) -> some View {
+        CardColumns(rowSpacing: 18, narrowest: 290) {
+            ForEach(notes) { note in
+                NoteTile(note: note) { path = [note] }
+                    .matchedTransitionSource(id: note.persistentModelID, in: space)
+            }
+        }
+    }
+
+    /// Opens the note the menu bar has just made.
+    private func take() {
+        guard let made = deck?.note else { return }
+        deck?.note = nil
+        search = ""
+        path = [made]
+    }
+
+    /// Every note: the chart, search, sections, then pinned, the rest and the Done list.
+    private var list: some View {
+        List { rows }
+            .sensoryFeedback(.selection, trigger: showDone)
+            .listStyle(.insetGrouped)
+            .contentMargins(.top, 0, for: .scrollContent)
+            .scrollContentBackground(.hidden)
+            .scrollDismissesKeyboard(.interactively)
+            .statusBarFade()
+            .background(Ink.ground)
+            .toolbar(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .bottom, alignment: .trailing) {
+                Button(action: write) {
+                    Image(systemName: "square.and.pencil")
+                        .font(Face.at(20, .semibold))
+                        .foregroundStyle(Ink.buttonInk)
+                        .frame(width: 58, height: 58)
+                        .background(Ink.button, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("New note")
+                .padding(.trailing, 18)
+                .padding(.bottom, 10)
+            }
+            .onChange(of: projects.map(\.persistentModelID)) { _, ids in
+                // A chosen section that has been deleted lets go.
+                if let chosen = only, !ids.contains(chosen.persistentModelID) { only = nil }
+            }
+            .sheet(item: $section) { draft in
+                SectionEditor(project: draft.project) { made in
+                    withAnimation(.snappy) { only = made }
+                }
+            }
+    }
+
+    @ViewBuilder
+    private var rows: some View {
         let shown = notes.filter { note in
             NoteText.matches(note.text, search) && (only == nil || note.project === only)
         }
@@ -67,14 +217,12 @@ struct NotesView: View {
         let rest = shown.filter { !$0.pinned && !$0.done }
         let done = Note.doneOrder(shown)
 
-        NavigationStack(path: $path) {
-            List {
                 Section {
                     VStack(alignment: .leading, spacing: 14) {
                         Heading(title: "Notes", detail: notes.isEmpty ? "" : "\(notes.count)")
                         if !notes.isEmpty {
                             NotesChart(dates: notes.map(\.created))
-                            SearchField(text: $search)
+                            SearchField(text: $search, place: .notes)
                         }
                         // Every section, with or without notes, so a new one can be written into.
                         ProjectChips(projects: projects, only: $only,
@@ -141,45 +289,6 @@ struct NotesView: View {
                         .accessibilityLabel(showDone ? "Hide done notes" : "Show done notes")
                     }
                 }
-            }
-            .sensoryFeedback(.selection, trigger: showDone)
-            .listStyle(.insetGrouped)
-            .contentMargins(.top, 0, for: .scrollContent)
-            .scrollContentBackground(.hidden)
-            .scrollDismissesKeyboard(.interactively)
-            .statusBarFade()
-            .background(Ink.ground)
-            .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(for: Note.self) { NoteEditor(note: $0) }
-            .safeAreaInset(edge: .bottom, alignment: .trailing) {
-                Button(action: write) {
-                    Image(systemName: "square.and.pencil")
-                        .font(Face.at(20, .semibold))
-                        .foregroundStyle(Ink.buttonInk)
-                        .frame(width: 58, height: 58)
-                        .background(Ink.button, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("New note")
-                .padding(.trailing, 18)
-                .padding(.bottom, 10)
-            }
-            .onChange(of: projects.map(\.persistentModelID)) { _, ids in
-                // A chosen section that has been deleted lets go.
-                if let chosen = only, !ids.contains(chosen.persistentModelID) { only = nil }
-            }
-            .sheet(item: $section) { draft in
-                SectionEditor(project: draft.project) { made in
-                    withAnimation(.snappy) { only = made }
-                }
-            }
-            .onAppear {
-                // The cloud build opens straight into a note to photograph the editor.
-                if Launch.screen == "note", path.isEmpty, let first = notes.first {
-                    path = [first]
-                }
-            }
-        }
     }
 
     private func label(_ text: String) -> some View {
@@ -198,6 +307,10 @@ struct NotesView: View {
 
 struct SearchField: View {
     @Binding var text: String
+    /// The page it is on, so Find in the menu bar puts the cursor in the right one.
+    var place: Screen? = nil
+    @Environment(Deck.self) private var deck: Deck?
+    @FocusState private var focused: Bool
 
     var body: some View {
         HStack(spacing: 8) {
@@ -207,6 +320,9 @@ struct SearchField: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.search)
+                .focused($focused)
+                .onAppear(perform: find)
+                .onChange(of: deck?.finding) { find() }
             if !text.isEmpty {
                 Button {
                     text = ""
@@ -221,6 +337,12 @@ struct SearchField: View {
         .padding(.horizontal, 12)
         .frame(minHeight: 40)
         .background(Ink.surface2, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    private func find() {
+        guard let deck, deck.finding, deck.screen == place else { return }
+        deck.finding = false
+        focused = true
     }
 }
 
@@ -468,6 +590,7 @@ struct NoteRow: View {
                 .padding(.vertical, 3)
             }
         }
+        .apart(note)
         .listRowBackground(Ink.surface)
         .listRowSeparatorTint(Ink.line)
         .swipeActions(edge: .trailing) {
@@ -551,7 +674,7 @@ struct NotesChart: View {
                 BarMark(x: .value("Day", bar.date, unit: .day),
                         y: .value("Notes", max(Double(bar.amount), 0.12)))
                     .cornerRadius(2)
-                    .foregroundStyle(bar.date == lit ? Ink.head : Ink.violet.opacity(bar.amount == 0 ? 0.25 : 0.7))
+                    .foregroundStyle(bar.date == lit ? Ink.head : (bar.amount == 0 ? Ink.violet.opacity(0.25) : Ink.bar))
             }
             .chartXAxis(.hidden)
             .chartYAxis(.hidden)
@@ -575,6 +698,8 @@ struct NoteEditor: View {
     @Query(sort: \Project.order) private var projects: [Project]
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.leave) private var leave
+    @Environment(\.horizontalSizeClass) private var size
     @State private var typing = false
     @State private var deleting = false
     @State private var madeToDo: String? = nil
@@ -600,9 +725,13 @@ struct NoteEditor: View {
     var body: some View {
         MarkupEditor(text: $note.text, typing: $typing)
             .padding(.horizontal, 12)
+            // On iPad a line of writing keeps a length that reads well, in the middle of its pane.
+            .frame(maxWidth: Wide.words)
+            .frame(maxWidth: .infinity)
             .background(Ink.ground)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar(.hidden, for: .tabBar)
+            // On the phone the page is the whole screen; on iPad it sits beside the list, with the sidebar.
+            .toolbar(size == .regular ? .automatic : .hidden, for: .tabBar)
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     VStack(spacing: 0) {
@@ -675,7 +804,7 @@ struct NoteEditor: View {
                 Button("Delete", role: .destructive) {
                     // Leave the note first, so the editor never draws one that's gone.
                     let doomed = note
-                    dismiss()
+                    if let leave { leave() } else { dismiss() }
                     Task { @MainActor in
                         try? await Task.sleep(for: .milliseconds(450))
                         context.delete(doomed)

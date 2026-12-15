@@ -272,6 +272,7 @@ struct Card<Content: View>: View {
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Ink.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Ink.edge, lineWidth: 1) }
     }
 }
 
@@ -485,45 +486,44 @@ struct Meter: View {
     }
 }
 
-/// Says plainly that the figures on screen aren't the company's yet.
-struct ExampleBanner: View {
+/// No figures yet: says so, and how they come. Nothing is ever made up to fill the space.
+struct NoFigures: View {
     let connect: () -> Void
+    @Environment(MoneyStore.self) private var money
 
     var body: some View {
-        Button(action: connect) {
-            HStack(spacing: 10) {
-                Image(systemName: "eye")
-                    .foregroundStyle(Ink.amber)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Example figures")
-                        .font(Face.style(.subheadline, .semibold))
-                        .foregroundStyle(Ink.body)
-                    Text("Connect Stripe to see your own.")
-                        .font(Face.style(.caption))
+        Card {
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(money.loading ? "Reading Stripe" : "No figures yet")
+                        .font(Face.style(.headline))
+                        .foregroundStyle(Ink.head)
+                    Text(money.loading ? "Asking the dashboard's server." : "Stripe isn't connected to the dashboard's server. Once it is, they arrive here by themselves.")
+                        .font(Face.style(.subheadline))
                         .foregroundStyle(Ink.muted)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer(minLength: 8)
-                Text("Connect")
-                    .font(Face.style(.subheadline, .semibold))
-                    .foregroundStyle(Ink.buttonInk)
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: 34)
-                    .background(Ink.button, in: Capsule())
+                if !money.loading {
+                    Button("Connect on this \(Device.name) only", action: connect)
+                        .buttonStyle(QuietButtonStyle())
+                        .frame(maxWidth: 320)
+                }
             }
-            .padding(12)
-            .background(Ink.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .buttonStyle(.plain)
     }
 }
 
 extension View {
     /// Every screen sits on black with the same gutters.
-    func page() -> some View {
+    /// A page's gutters. On iPad the page keeps a readable width, centred; on iPhone the cap is never reached.
+    func page(width: CGFloat = Wide.column) -> some View {
         self
             .padding(.horizontal, 16)
             .padding(.top, 8)
             .padding(.bottom, 28)
+            .frame(maxWidth: width, alignment: .leading)
+            .frame(maxWidth: .infinity)
     }
 }
 
