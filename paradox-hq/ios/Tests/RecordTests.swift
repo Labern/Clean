@@ -177,4 +177,29 @@ struct RecordTests {
         #expect(ChronologyLine.date("2026-12-11") == "11 Dec 26")
         #expect(FrameBar.month("2026-06-18") == "Jun 2026")
     }
+
+    @Test func thingsInsideAProjectAreTuckedIntoIt() {
+        let all = [
+            RecordProject(id: "home", name: "Homepages", status: "live"),
+            RecordProject(id: "h10", name: "Homepage 10", status: "archived", parent: "home", tags: ["inside"]),
+            RecordProject(id: "h2", name: "Homepage 2", status: "live", parent: "home", tags: ["found", "inside"]),
+            RecordProject(id: "app", name: "App", status: "building", parent: "home", tags: ["ios"]),
+            // Its parent isn't in the record: it has to stay where it can be seen.
+            RecordProject(id: "lost", name: "Lost", status: "live", parent: "gone", tags: ["inside"]),
+            RecordProject(id: "loose", name: "Loose", status: "live", tags: ["inside"]),
+        ]
+        #expect(Records.listed(all).map(\.id) == ["home", "app", "lost", "loose"])
+        #expect(Records.within(all[0], in: all).map(\.id) == ["h2", "h10"])
+        #expect(Records.children(of: all[0], in: all).map(\.id) == ["app"])
+        #expect(Records.tally(Records.within(all[0], in: all)) == "1 live · 1 removed")
+        // Every project is either in the list or inside one that is.
+        let reached = Set(Records.listed(all).flatMap { [$0.id] + Records.within($0, in: all).map(\.id) })
+        #expect(reached == Set(all.map(\.id)))
+        let file = RecordFile(version: 1, updated: "2026-12-15", projects: all, chronology: [
+            .init(date: "2026-12-15", id: "h2", name: "Homepage 2", type: "started", text: "Built"),
+            .init(date: "2026-12-15", id: "app", name: "App", type: "started", text: "Began"),
+        ])
+        #expect(Records.moments(file, listedOnly: true).map(\.id) == ["app"])
+        #expect(Records.moments(file).count == 2)
+    }
 }

@@ -222,10 +222,47 @@ nonisolated enum Records {
         return words.allSatisfy { text.contains($0) }
     }
 
-    /// What came out of this project.
+    /// What came out of this project. The things inside it are listed apart (`within`).
     static func children(of project: RecordProject, in all: [RecordProject]) -> [RecordProject] {
-        all.filter { $0.parent == project.id }
+        all.filter { $0.parent == project.id && !$0.isInside }
     }
+
+    // A thing found on the site (a page, a game, one of many homepages) lives inside the project it
+    // belongs to: counted on that project's row and listed when it is opened, as on the site
+    // (`inside`, `insideOf` and `tallyOf` in dash/site/js/projects.js).
+
+    /// The projects that stand on their own. One whose parent isn't in the record stays in the list,
+    /// so nothing can disappear.
+    static func listed(_ all: [RecordProject]) -> [RecordProject] {
+        let ids = Set(all.map(\.id))
+        return all.filter { !$0.isInside || !ids.contains($0.parent ?? "") }
+    }
+
+    /// What sits inside this project, by name, with 2 before 10.
+    static func within(_ project: RecordProject, in all: [RecordProject]) -> [RecordProject] {
+        all.filter { $0.isInside && $0.parent == project.id }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    /// "5 live · 2 paused · 1 removed"
+    static func tally(_ projects: [RecordProject]) -> String {
+        RecordStatus.allCases.compactMap { status in
+            let count = projects.filter { ($0.status ?? "paused") == status.rawValue }.count
+            return count == 0 ? nil : "\(count) \(status == .archived ? "removed" : status.title.lowercased())"
+        }.joined(separator: " · ")
+    }
+
+    /// The line without the events of things inside a project, which would bury the rest.
+    static func moments(_ file: RecordFile?, listedOnly: Bool) -> [RecordMoment] {
+        guard listedOnly, let all = file?.projects else { return moments(file) }
+        let tucked = Set(all.map(\.id)).subtracting(listed(all).map(\.id))
+        return moments(file).filter { !tucked.contains($0.id ?? "") }
+    }
+}
+
+extension RecordProject {
+    /// Part of its parent project rather than a project of its own.
+    nonisolated var isInside: Bool { !(parent ?? "").isEmpty && (tags ?? []).contains("inside") }
 }
 
 // MARK: - Reading it
@@ -370,6 +407,12 @@ extension RecordFile {
                       progress: 100, summary: "Where it all began.", next: "Windows version",
                       payment: .init(model: "paid", state: "Test mode", price: "£5"), started: "2026-06-18",
                       touched: "2026-12-10", history: [.init(date: "2026-06-18", event: "First release")]),
+        RecordProject(id: "page-10", name: "Example page 10", kind: "site", status: "live", stage: "On the site, unlisted",
+                      links: [.init(label: "Open", url: "https://example.com/10")], parent: "first",
+                      started: "2026-12-09", touched: "2026-12-10", tags: ["inside"]),
+        RecordProject(id: "page-2", name: "Example page 2", kind: "site", status: "archived", stage: "Taken down",
+                      links: [.init(label: "Open", url: "https://example.com/2")], parent: "first",
+                      started: "2026-12-09", touched: "2026-12-10", tags: ["inside"]),
         RecordProject(id: "idea", name: "Example idea", kind: "idea", status: "idea", stage: "Written down",
                       summary: "An idea not touched for a while.", next: "Decide whether to start",
                       started: "2026-10-01", touched: "2026-10-02"),
@@ -491,7 +534,8 @@ struct CommandCentre: View {
 
     @ViewBuilder
     private var rows: some View {
-        let shown = record.projects.filter { Records.matches($0, search) }
+        // A search looks inside projects too; the plain list doesn't.
+        let shown = search.isEmpty ? Records.listed(record.projects) : record.projects.filter { Records.matches($0, search) }
         let quiet = search.isEmpty ? Records.quiet(shown) : []
             Section {
                 VStack(alignment: .leading, spacing: 14) {
@@ -583,6 +627,13 @@ struct CommandCentre: View {
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
+                let within = Records.within(project, in: record.projects)
+                if !within.isEmpty {
+                    Text("\(Text("\(within.count) inside").foregroundStyle(Ink.violet))  \(Records.tally(within))")
+                        .font(Face.style(.caption))
+                        .foregroundStyle(Ink.muted)
+                        .lineLimit(1)
+                }
                 if let words = project.live?.frames?[record.frame].words, !words.isEmpty {
                     Text("● \(words)")
                         .font(Face.style(.caption))
@@ -624,7 +675,7 @@ struct CommandCentre: View {
     }
 
     /// The server's chronology, or, before it sends one, every project's own history.
-    private var moments: [RecordMoment] { Records.moments(record.file) }
+    private var moments: [RecordMoment] { Records.moments(record.file, listedOnly: true) }
 }
 
 /// With nothing chosen (iPad): the counts, the line, what is being built right now and what has gone quiet.
@@ -637,10 +688,11 @@ struct CommandOverview: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                Heading(title: "Everything", detail: projects.isEmpty ? "" : "\(projects.count) projects")
+                let listed = Records.listed(projects)
+                Heading(title: "Everything", detail: projects.isEmpty ? "" : "\(projects.count) things made")
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 104, maximum: 400), spacing: 12)], spacing: 12) {
                     ForEach(RecordStatus.allCases) { status in
-                        let count = Records.group(projects, status).count
+                        let count = Records.group(listed, status).count
                         Card {
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(status.title)
@@ -653,7 +705,7 @@ struct CommandOverview: View {
                         }
                     }
                 }
-                let building = Records.group(projects, .building)
+                let building = Records.group(listed, .building)
                 if !building.isEmpty {
                     SectionHeader(title: "Building now")
                     CardColumns(rowSpacing: 18) {
@@ -664,7 +716,7 @@ struct CommandOverview: View {
                     SectionHeader(title: "Chronology", trailing: frame.title)
                     Card { ChronologyLine(moments: moments, frame: frame, open: open) }
                 }
-                let quiet = Records.quiet(projects)
+                let quiet = Records.quiet(listed)
                 if !quiet.isEmpty {
                     SectionHeader(title: "Gone quiet", trailing: "\(quiet.count)")
                     CardColumns(rowSpacing: 18) {
@@ -725,7 +777,7 @@ struct CommandDetail: View {
                                  color: idle >= Records.quietAfter ? Ink.hazard : Ink.muted)
                         }
                         ForEach(project.links ?? [], id: \.self) { link in
-                            if let url = URL(string: link.url) {
+                            if let url = SafeLink.web(link.url) {
                                 Button { openURL(url) } label: { Pill(text: "\(link.label) ↗", color: Ink.body) }
                                     .buttonStyle(.plain)
                             }
@@ -777,6 +829,19 @@ struct CommandDetail: View {
                                 lineage("Came out of", parent)
                             }
                             ForEach(children) { lineage("Led to", $0) }
+                        }
+                    }
+                }
+
+                let within = Records.within(project, in: all)
+                if !within.isEmpty {
+                    SectionHeader(title: "Inside", trailing: "\(within.count)")
+                    Card {
+                        VStack(alignment: .leading, spacing: 14) {
+                            Text(Records.tally(within))
+                                .font(Face.style(.caption))
+                                .foregroundStyle(Ink.muted)
+                            ForEach(within) { insideRow($0) }
                         }
                     }
                 }
@@ -955,6 +1020,42 @@ struct CommandDetail: View {
                 if let state = pay?.state, !state.isEmpty {
                     Text(state).font(Face.style(.footnote)).foregroundStyle(Ink.muted)
                 }
+            }
+        }
+    }
+
+    /// One thing inside this project: its name opens its own page, the button opens the thing itself.
+    private func insideRow(_ other: RecordProject) -> some View {
+        let status = RecordStatus(rawValue: other.status ?? "") ?? .paused
+        let label = VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 8) {
+                Circle().fill(status.colour).frame(width: 8, height: 8)
+                    .accessibilityLabel(status == .archived ? "Removed" : status.title)
+                Text(other.name)
+                    .font(Face.style(.subheadline, .semibold))
+                    .foregroundStyle(Ink.head)
+                    .multilineTextAlignment(.leading)
+            }
+            if let stage = other.stage, !stage.isEmpty {
+                Text(stage)
+                    .font(Face.style(.caption))
+                    .foregroundStyle(Ink.muted)
+                    .lineLimit(1)
+                    .padding(.leading, 16)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        return HStack(spacing: 10) {
+            if let open {
+                Button { open(other.id) } label: { label }.buttonStyle(.plain)
+            } else {
+                NavigationLink { CommandDetail(project: other, all: all, open: nil) } label: { label }.buttonStyle(.plain)
+            }
+            if status != .archived, let url = (other.links ?? []).first.flatMap({ SafeLink.web($0.url) }) {
+                Button { openURL(url) } label: { Pill(text: "Open ↗", color: Ink.body) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Open \(other.name)")
             }
         }
     }
