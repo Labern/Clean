@@ -248,8 +248,8 @@ final class DesktopModel: ObservableObject {
     // — updates —
     /// A newer build than this one, if the release page has one: its version and where to get it.
     @Published var update: (version: String, url: URL)?
-    static let releaseAPI = URL(string: "https://api.github.com/repos/Labern/Clean/releases/tags/focus-latest")!
-    static let releasePage = URL(string: "https://github.com/Labern/Clean/releases/tag/focus-latest")!
+    static let releaseAPI = URL(string: "https://api.github.com/repos/Labern/labern.github.io/releases/tags/focus-latest")!
+    static let releasePage = URL(string: "https://github.com/Labern/labern.github.io/releases/tag/focus-latest")!
     static func newer(_ a: String, than b: String) -> Bool {
         let x = a.split(separator: ".").map { Int($0) ?? 0 }, y = b.split(separator: ".").map { Int($0) ?? 0 }
         for i in 0..<max(x.count, y.count) { let p = i < x.count ? x[i] : 0, q = i < y.count ? y[i] : 0; if p != q { return p > q } }

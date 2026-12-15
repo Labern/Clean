@@ -4,6 +4,10 @@ Semantic versioning: MAJOR.MINOR.PATCH. New features bump MINOR, fixes bump PATC
 The version lives in `focus/VERSION`; `build.sh` stamps it into the app. Releases are tagged `focus-vX.Y.Z`.
 New features are built on `focus/feat-<name>` branches, cut from `focus/main`.
 
+## Update address — 2026-12-15
+- Focus looks for updates in the public repo `Labern/labern.github.io`, because the code's own repo is going private.
+  Builds are published there from the Mac with `focus/publish.sh`; GitHub no longer builds on every push.
+
 ## 0.31.0 — 2026-12-15
 - **Mode shortcuts are ⌘⇧ + number by default, not ⌘ + number.** ⌘1–9 belong to almost every app (browser tabs,
   editors, Finder views), and while Focus held them those apps never got them. Everyone moves to ⌘⇧ once (new storage
