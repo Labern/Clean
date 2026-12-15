@@ -169,14 +169,15 @@ nonisolated struct CloudState: Codable, Sendable {
     @ObservationIgnored private var again = false
     @ObservationIgnored private let file: URL
 
-    init(config: CloudConfig? = .current, file: URL = URL.applicationSupportDirectory.appending(path: "cloud-state.json")) {
+    init(config: CloudConfig? = .current, file: URL = URL.applicationSupportDirectory.appending(path: "cloud-state.json"),
+         signedIn: Bool? = nil) {
         self.config = config
         self.file = file
         if let config {
             let account = CloudAccount(config: config)
             self.account = account
             self.api = CloudAPI(config: config, account: account)
-            self.signedIn = account.hasRenewal
+            self.signedIn = signedIn ?? account.hasRenewal     // Tests say; the app never does.
             self.email = account.hasRenewal ? account.email : nil
         } else {
             self.account = nil
@@ -185,6 +186,10 @@ nonisolated struct CloudState: Codable, Sendable {
     }
 
     var available: Bool { config != nil && !Launch.unlocked }
+
+    /// Whether anything at all may be shown. Nothing is, before the sign-in (Londaro, 2026-12-15: "NOTHING is to be
+    /// shown before the login screen. EVER."). A build with no cloud address can't sign in, so it stays shut.
+    var inside: Bool { Launch.unlocked || (config != nil && signedIn) }
 
     /// The company's project record exactly as the site and the Mac see it, with when it was read. Afresh
     /// (`fresh`), it does what the site does: the commits (`work`), then the count of every version ever
@@ -224,6 +229,7 @@ nonisolated struct CloudState: Codable, Sendable {
 
     /// The address and password last signed in with on this phone, for the sign-in page.
     var remembered: (email: String, password: String)? { account?.remembered }
+    var hasRemembered: Bool { account?.remembered != nil }
 
     // MARK: Signing in, once
 
@@ -238,6 +244,15 @@ nonisolated struct CloudState: Codable, Sendable {
             } else {
                 try await account.signIn(email: address, password: password)
             }
+            // What is kept on this device belongs to whoever signed in first. Anyone else is turned away,
+            // or they would be shown it.
+            let user = await account.userID?.lowercased() ?? ""
+            guard Entry.admits(user, owner: UserDefaults.standard.string(forKey: Entry.ownerKey)) else {
+                await account.signOut(forgetting: true)
+                refusal = "This \(Device.name) holds another account's work. To change account, delete the app and install it again."
+                return false
+            }
+            UserDefaults.standard.set(user, forKey: Entry.ownerKey)
             signedIn = true
             self.email = account.email ?? address
             refusal = ""
@@ -332,6 +347,9 @@ nonisolated struct CloudState: Codable, Sendable {
             let user = await account.userID ?? ""
             var state = load()
             if state.account != user { state = CloudState(account: user) }
+            if !user.isEmpty, UserDefaults.standard.string(forKey: Entry.ownerKey) == nil {
+                UserDefaults.standard.set(user.lowercased(), forKey: Entry.ownerKey)
+            }
 
             // Everything on the server.
             var remote: [CloudTable: [CloudRow]] = [:]
@@ -703,4 +721,27 @@ nonisolated struct CloudState: Codable, Sendable {
             context.delete(project)
         }
     }
+}
+
+/// Who may come in.
+nonisolated enum Entry {
+    static let ownerKey = "cloud-owner"
+    static let installedKey = "installed"
+
+    static func admits(_ user: String, owner: String?) -> Bool {
+        !user.isEmpty && (owner == nil || owner == user)
+    }
+
+    /// iOS keeps Keychain items when an app is deleted, the sign-in among them. A new install must ask again,
+    /// so the pass left behind is dropped; the copies of the work (`Vault`) are left alone. An update of an
+    /// app already here is not a new install: it has settings of its own.
+    static func arrive(_ defaults: UserDefaults = .standard, drop: () -> Void = { Keychain.delete(CloudAccount.renewalKey) }) {
+        guard !defaults.bool(forKey: installedKey) else { return }
+        let before = ["cloud-asked", "starter-1", "lock-last-seen", "vault-restored"].contains { defaults.object(forKey: $0) != nil }
+        if !before { drop() }
+        defaults.set(true, forKey: installedKey)
+    }
+
+    /// The same question as `CloudSync.inside`, for work done with no window open.
+    static var open: Bool { Launch.unlocked || (CloudConfig.current != nil && Keychain.get(CloudAccount.renewalKey) != nil) }
 }

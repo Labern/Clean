@@ -36,8 +36,8 @@ struct ParadoxHQApp: App {
         } catch {
             fatalError("The store couldn't be opened: \(error)")
         }
-        // A fresh install with a copy in the Keychain: everything comes back before anything else runs.
-        Vault.recoverIfFresh(container.mainContext)
+        // A new install signs in again, whatever the Keychain still holds.
+        Entry.arrive()
         self.container = container
         _money = State(initialValue: MoneyStore())
         _lock = State(initialValue: AppLock())
@@ -51,9 +51,10 @@ struct ParadoxHQApp: App {
         _cloud = State(initialValue: CloudSync())
         _record = State(initialValue: RecordStore())
         _register = State(initialValue: RegisterStore())
-        Seed.run(container.mainContext)
-        if !Launch.unlocked { Starter.run(container.mainContext) }
-        Seed.sampleNotes(container.mainContext)
+        if Launch.unlocked {
+            Seed.run(container.mainContext)
+            Seed.sampleNotes(container.mainContext)
+        }
     }
 
     var body: some Scene {
@@ -68,7 +69,7 @@ struct ParadoxHQApp: App {
 
         // iPad: a note or a project in a window of its own, behind the same lock.
         WindowGroup(for: Loose.self) { $loose in
-            dressed(Gate(main: false) {
+            dressed(Gate {
                 if let loose { LooseWindow(loose: loose) }
             })
         }
@@ -100,10 +101,9 @@ struct ParadoxHQApp: App {
     }
 }
 
-/// Holds the app behind the lock, and refreshes everything on the way in.
+/// Holds the app behind the sign-in and the lock, and refreshes everything on the way in.
+/// Signed out, the content isn't covered: it isn't built at all.
 struct Gate<Content: View>: View {
-    /// Off for a note or a project in its own window: the sign-in is asked for in the main one.
-    var main = true
     @ViewBuilder var content: () -> Content
     @Environment(AppLock.self) private var lock
     @Environment(MoneyStore.self) private var money
@@ -119,57 +119,59 @@ struct Gate<Content: View>: View {
     @Environment(Profile.self) private var profile
     @Environment(\.scenePhase) private var phase
     @Environment(\.modelContext) private var context
-    /// The dashboard's sign-in, shown by itself once, the first time a build that can sync is opened.
-    @State private var signingIn = false
-    @AppStorage("cloud-asked") private var askedToSignIn = false
+
+    /// What stands in front of the app, if anything.
+    private var guardedBy: Shield.Face? {
+        if Launch.screen == "lock" { return .locked }
+        // The sign-in page itself is covered only once the app is left, for the app switcher's picture.
+        guard cloud.inside else { return phase == .background ? .cover : nil }
+        if lock.locked { return .locked }
+        return phase == .active ? nil : .cover
+    }
 
     var body: some View {
         ZStack {
-            if Launch.screen == "widgets" {
+            if !cloud.inside {
+                CloudSignIn(page: true)
+                    .transition(.opacity)
+            } else if Launch.screen == "widgets" {
                 WidgetGallery()
             } else if Launch.screen == "designer" {
                 IconDesigner()
             } else {
                 content()
-            }
-            if lock.locked || Launch.screen == "lock" {
-                LockView()
-                    .transition(.opacity)
-            } else if phase != .active {
-                LockView(cover: true)
+                    .accessibilityHidden(guardedBy != nil)
+                // Here too, so not one frame of the app is drawn before the window above is up.
+                if guardedBy != nil { LockView(cover: true) }
             }
         }
-        .animation(.easeOut(duration: 0.25), value: lock.locked)
-        .sheet(isPresented: $signingIn) { CloudSignIn() }
+        .animation(.easeOut(duration: 0.25), value: cloud.inside)
+        // In a window above this one, so an open sheet is covered too.
+        .background(Shield(face: guardedBy, lock: lock))
         // Anything saved on the phone is sent on a moment later.
         .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in cloud.kick() }
-        .onChange(of: lock.locked) { _, locked in
-            // Once in, and only the first time: sign in to the dashboard. After that it stays signed in.
-            if main, !locked, cloud.available, !cloud.signedIn, !askedToSignIn {
-                askedToSignIn = true
-                signingIn = true
-            }
+        .onChange(of: cloud.inside) { _, inside in
+            guard inside else { return Bridge.clear() }
+            Task { await enter() }
         }
         .task {
             // Face ID can only be asked for while the app is in front; before that
             // it fails and would show "Try again" instead of the prompt.
-            if phase == .active { await lock.unlock() }
+            if phase == .active, cloud.inside { await lock.unlock() }
         }
         .task {
             // An icon made in the designer goes on the first time a build carrying it opens.
             // iOS refuses an icon change until the app is active; if it isn't yet, the
             // change below puts it on the moment it is.
             if phase == .active { shelf.adopt() }
-            cloud.start(context, profile: profile)
-            if main, !lock.locked, cloud.available, !cloud.signedIn, !askedToSignIn {
-                askedToSignIn = true
-                signingIn = true
-            }
-            await refresh()
+            // An older build may have left figures and reminders behind without a sign-in.
+            guard cloud.inside else { return Bridge.clear() }
+            await enter()
         }
         .onChange(of: phase) { _, new in
             // Closing one of several windows isn't leaving the app.
             if new == .background, Windows.anyInFront { return }
+            guard cloud.inside else { return }
             lock.changed(to: new)
             if new == .background {
                 cloud.pause()
@@ -195,7 +197,19 @@ struct Gate<Content: View>: View {
         }
     }
 
+    /// Signed in: the store is made ready, and everything is read.
+    private func enter() async {
+        if !Launch.unlocked {
+            Vault.recoverIfFresh(context)
+            vault.reread()
+            Seed.ready(context)
+        }
+        cloud.start(context, profile: profile)
+        await refresh()
+    }
+
     private func refresh() async {
+        guard cloud.inside else { return }
         await money.refresh()
         await feed.pull(into: context)
         await site.check()

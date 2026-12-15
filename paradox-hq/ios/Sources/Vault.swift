@@ -37,7 +37,7 @@ nonisolated enum SavedSettings {
         // Launch arguments, this phone's folder bookmark, and clocks that tick on
         // every launch (they would make every copy look new).
         let skipped = ["unlocked", "screen", "sampleNotes", "backup-folder", "vault-restored",
-                       "lock-last-seen", "backup-last", "backup-summary"]
+                       "lock-last-seen", "backup-last", "backup-summary", Entry.ownerKey, Entry.installedKey]
         return !skipped.contains(key) && !key.hasPrefix("Apple") && !key.hasPrefix("NS") && !key.hasPrefix("com.apple")
             && !key.hasPrefix("AK") && !key.hasPrefix("PK") && !key.hasPrefix("WebKit") && !key.hasPrefix("INNext")
     }
@@ -97,6 +97,12 @@ nonisolated enum SavedSettings {
     nonisolated static var home: URL { URL.applicationSupportDirectory.appending(path: "Backups") }
 
     var latest: Date? { copies.first?.made }
+
+    /// Looks at the folder again, after copies have been put there.
+    func reread() {
+        copies = Self.list(folder)
+        recovered = UserDefaults.standard.object(forKey: "vault-restored") as? Date
+    }
 
     // MARK: Saving
 
@@ -165,8 +171,9 @@ nonisolated enum SavedSettings {
 
     // MARK: Surviving a deleted app
 
-    /// On a fresh install with nothing in the store, puts everything back from
-    /// the Keychain. Runs before anything is seeded. True when it did.
+    /// On a fresh install, once signed in: the settings and the photo come back from the Keychain, and its
+    /// copies of the work go into the list of copies, a tap away. The work itself comes down from the server,
+    /// so a line deleted since the copy was made isn't brought back. True when there was a copy.
     @discardableResult
     static func recoverIfFresh(_ context: ModelContext) -> Bool {
         guard !Launch.unlocked else { return false }
@@ -176,16 +183,11 @@ nonisolated enum SavedSettings {
                      (try? context.fetchCount(FetchDescriptor<Deadline>())) ?? 0].allSatisfy { $0 == 0 }
         guard empty, let file = kept(), !file.isEmpty else { return false }
         do {
-            // Settings first: the starter list's "already done" mark is among them.
-            try file.restore(into: context, settings: true)
-            try context.save()
-            UserDefaults.standard.set(true, forKey: Starter.key)
+            SavedSettings.apply(file.settings)
             UserDefaults.standard.set(Date.now, forKey: "vault-restored")
             restorePhoto()
-            // The older Keychain copies go onto the phone as files, so if the newest
-            // turns out to be missing something, the fuller one is a tap away.
-            try? FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
-            for older in keptAll().dropFirst() where !older.isEmpty && !older.same(as: file) {
+            try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+            for older in keptAll() where !older.isEmpty {
                 let target = home.appending(path: name(for: older.made))
                 guard let data = try? older.data(), (try? data.write(to: target, options: .atomic)) != nil else { continue }
                 try? FileManager.default.setAttributes([.modificationDate: older.made], ofItemAtPath: target.path(percentEncoded: false))
