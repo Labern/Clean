@@ -4,7 +4,10 @@ import SwiftUI
 /// phone then stays signed in, and after Sign out the fields come already filled in.
 /// The same sheet, once signed in, shows the account.
 struct CloudSignIn: View {
+    /// The whole window, with no way past it: what is shown until someone signs in.
+    var page = false
     @Environment(CloudSync.self) private var cloud
+    @Environment(AppLock.self) private var lock
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var email = ""
@@ -15,6 +18,9 @@ struct CloudSignIn: View {
     @State private var stars = 0
     @State private var hits = 0
     @State private var landed = 0
+    /// Face ID has been asked for once already; a refusal isn't followed by another prompt.
+    @State private var asked = false
+    @Environment(\.scenePhase) private var phase
     @FocusState private var field: Field?
 
     enum Field { case email, password, again }
@@ -40,7 +46,15 @@ struct CloudSignIn: View {
                 }
                 .padding(.top, 44)
 
-                if cloud.signedIn { account } else { form }
+                if cloud.signedIn {
+                    if !page { account }
+                } else if cloud.available {
+                    form
+                } else {
+                    Text("This build has no dashboard to sign in to.")
+                        .font(Face.style(.footnote))
+                        .foregroundStyle(Ink.muted)
+                }
             }
             .padding(.horizontal, 28)
             .frame(maxWidth: 460)
@@ -49,31 +63,40 @@ struct CloudSignIn: View {
         .scrollDismissesKeyboard(.interactively)
         .background(Ink.ground.ignoresSafeArea())
         .overlay(alignment: .topTrailing) {
-            Button {
-                dismiss()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(Face.at(13, .bold))
-                    .foregroundStyle(Ink.muted)
-                    .frame(width: 32, height: 32)
-                    .background(Ink.surface2, in: Circle())
+            if !page {
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(Face.at(13, .bold))
+                        .foregroundStyle(Ink.muted)
+                        .frame(width: 32, height: 32)
+                        .background(Ink.surface2, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close")
+                .padding(16)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Close")
-            .padding(16)
         }
         .sensoryFeedback(.success, trigger: landed)
         .sensoryFeedback(.error, trigger: cloud.refusal) { _, new in !new.isEmpty }
         .onAppear {
-            email = cloud.email ?? email
-            // Filled in from the last sign-in on this phone: one tap is all it takes.
-            if !cloud.signedIn, password.isEmpty, let kept = cloud.remembered {
-                email = kept.email
-                password = kept.password
-            }
             if !reduceMotion { stars += 1 }
-            if !cloud.signedIn, password.isEmpty { field = email.isEmpty ? .email : .password }
+            if !cloud.signedIn, !cloud.hasRemembered { field = .email }
         }
+        // Filled in from the last sign-in on this device, once Face ID or the passcode says whose hands it is in.
+        .task(id: phase) { if phase == .active, !asked { await fill() } }
+    }
+
+    private func fill() async {
+        guard !cloud.signedIn, password.isEmpty, cloud.hasRemembered else { return }
+        asked = true
+        guard await AppLock.confirm("Fill in your sign-in"), let kept = cloud.remembered else {
+            field = .email
+            return
+        }
+        email = kept.email
+        password = kept.password
     }
 
     private var form: some View {
@@ -209,6 +232,11 @@ struct CloudSignIn: View {
                 password = ""
                 again = ""
                 landed += 1
+                if page {
+                    lock.arrived()
+                    Thud.success()
+                    return
+                }
                 if !reduceMotion { stars += 1 }
                 try? await Task.sleep(for: .seconds(1.1))
                 dismiss()

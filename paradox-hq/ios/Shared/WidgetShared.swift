@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 
 // Shared by the app and the widget extension. The app works the figures out and
 // leaves this one small snapshot in the App Group; the widgets only draw it.
@@ -28,7 +29,16 @@ nonisolated struct WidgetSnapshot: Codable, Equatable, Sendable {
     }
 
     static let group = "group.com.labern.paradox.hq"
-    static let key = "widget-snapshot"
+    /// Not the key older builds used: what they left there was saved without a sign-in, and is never read again.
+    static let key = "widget-snapshot-2"
+    static let oldKey = "widget-snapshot"
+
+    /// Signed out: nothing is left for the widgets to draw.
+    static func clear() {
+        let shared = UserDefaults(suiteName: group)
+        shared?.removeObject(forKey: key)
+        shared?.removeObject(forKey: oldKey)
+    }
 
     static func load() -> WidgetSnapshot? {
         guard let data = UserDefaults(suiteName: group)?.data(forKey: key) else { return nil }
@@ -321,5 +331,24 @@ struct WidgetLockCircle: View {
                 .opacity(0.75)
         }
         .padding(4)
+    }
+}
+
+/// A widget before the sign-in: the mark, and nothing else.
+struct WidgetClosed: View {
+    let family: WidgetFamily
+
+    var body: some View {
+        switch family {
+        case .accessoryInline: Text("PARADOX")
+        case .accessoryCircular: Image(systemName: "star.fill")
+        case .accessoryRectangular: WidgetMark(width: 80)
+        default:
+            VStack(spacing: 12) {
+                WidgetMark(width: 96)
+                Text("Sign in").font(.footnote).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
     }
 }

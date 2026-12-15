@@ -181,7 +181,13 @@ extension Feed {
 }
 
 enum Seed {
-    /// First launch: the bundled feed becomes the starting projects.
+    /// After the sign-in: My list exists, and old addresses are mended.
+    static func ready(_ context: ModelContext) {
+        personal(context)
+        mendAddresses(context)
+    }
+
+    /// Made-up projects for the screenshots and the tests. Never run on a real device.
     static func run(_ context: ModelContext) {
         let existing = (try? context.fetchCount(FetchDescriptor<Project>())) ?? 0
         if existing == 0, let feed = Feed.bundled() {
@@ -224,11 +230,11 @@ enum Seed {
         guard UserDefaults.standard.bool(forKey: "sampleNotes"),
               ((try? context.fetchCount(FetchDescriptor<Note>())) ?? 0) == 0 else { return }
         let texts = [
-            "Focus pricing\nAnnual at £45 reads better next to £5 a month. Keep £99 as the anchor.",
-            "Launch film\nOpen on the menu bar going quiet. No voiceover.",
-            "Ideas for HQ\nRelease count per week as a graph.\nNotes from the Mac.",
-            "Call with the accountant\nVAT threshold, year end, what to keep.",
-            "Things to read",
+            "Example note\nWords in an example note, long enough to wrap onto a second line.",
+            "Second example\nA few more example words.",
+            "Third example\nOne line.\nAnother line.",
+            "Finished example\nThis one is done.",
+            "Example with a title only",
         ]
         let focus = ((try? context.fetch(FetchDescriptor<Project>())) ?? []).first { $0.remoteID == "focus" }
         for (index, text) in texts.enumerated() {

@@ -177,8 +177,13 @@ actor CloudAccount {
 
     /// Ends the sign-in on this phone. The address and password stay for the sign-in
     /// page; `byHand` (Sign out was chosen) stops them being used without being asked.
-    func signOut(byHand: Bool = true) {
+    /// `forgetting` drops the address and password as well (an account this device doesn't belong to).
+    func signOut(byHand: Bool = true, forgetting: Bool = false) {
         Keychain.delete(Self.renewalKey)
+        if forgetting {
+            Keychain.delete(Self.emailKey)
+            Keychain.delete(Self.passwordKey)
+        }
         if byHand { UserDefaults.standard.set(true, forKey: Self.leftKey) }
         access = nil
         userID = nil

@@ -412,15 +412,24 @@ account is Labern's login address; "Founder & Director" is that account's alone.
   the user you need to be able to sign out… click pic and have it there as an option").
   On the phone the photo is a menu: Photo and position, the account's address, Sign out
   (asked once more before it does; the data stays on the phone and stops syncing), or
-  Sign in when signed out. Signing out leads straight to the sign-in sheet.
+  Sign in when signed out. Signing out leads straight to the sign-in page.
 - **The sign-in is typed once per phone** (Labern, 2026-11-27: "it should clearly save login details so I don't
   have to"). The address and password of the last sign-in are kept in the Keychain (`cloud-email`,
-  `cloud-password`; this phone only). They fill in `CloudSignIn` after Sign out, and `CloudAccount.token` uses
+  `cloud-password`; this phone only). They fill in `CloudSignIn` after Sign out, once Face ID or the passcode has been given, and `CloudAccount.token` uses
   them to sign straight back in when the server refuses the long-lived pass (ended elsewhere), unless Sign out
   was chosen here (`cloud-signed-out-here`). Only a refusal (400/401/403) ends a sign-in, never a failed
   connection. Same three rules as the Mac and the site: `Labern/paradoxica-hub` `dash/CONTRACT.md` §7.
-- Sign-in is asked once, by itself, the first time a build that can sync is opened
-  (`CloudSignIn`: the mark, Dashboard, two fields); after that Company › Connected to ›
+- **NOTHING is shown before the sign-in, ever, on any platform** (Londaro, 2026-12-15: "NOTHING is to be shown before
+  the login screen. EVER." "On ANY of the platforms."). `Gate` asks `CloudSync.inside`: signed out, the content isn't
+  built at all, in any window; `CloudSignIn(page: true)` is the whole window and can't be closed. A build with no
+  `cloud.json` fails shut. Signed out, nothing is read, the store isn't filled, the widgets are only the mark
+  (`WidgetClosed`, never example figures), and reminders and notifications are cleared (`Bridge.clear`).
+  No words, lists or notes of the company's are ever written into the source: the app starts empty and fills from the
+  server; `feed.json` is made-up examples for the Simulator. `-unlocked` works in the Simulator only.
+  A new install signs in again though the Keychain outlives the app (`Entry.arrive`); an update does not.
+  The store belongs to the first account that signed in (`Entry.admits`). The lock is a window above everything
+  (`Shield`), so an open sheet is behind it too. `Tests/EntryTests.swift` holds all of this: never weaken it.
+- The sign-in page (`CloudSignIn`: the mark, Dashboard, two fields) comes first; after that Company › Connected to ›
   Dashboard shows the account, "Sync now" and Sign out.
 - **A pass is never cancelled by the next ask.** `kick` only debounces; the pass runs in
   a task of its own. When the pass ran inside the debounce task, the save it made itself
@@ -457,8 +466,8 @@ ticks through `set(done:)` so the tree cascades.
 - `Theme.swift`, `Components.swift` — the look.
 
 ## The Claude feed
-`ios/Resources/feed.json` is the list of projects and their Focus lines. It seeds
-the first launch, and it is the file a Claude session edits to put work on the
+The hosted feed (its address is set in Company) is a list of projects and their Focus lines.
+`ios/Resources/feed.json` shows its shape with made-up examples and is never shown on a real device. The hosted file is the one a Claude session edits to put work on the
 phone: add a project, add a line, set `"done": true`. The app pulls the hosted copy
 (address set in Company ▸ Claude; a token there reads it from a private repo through
 GitHub's contents API) on every open and on pull-to-refresh.

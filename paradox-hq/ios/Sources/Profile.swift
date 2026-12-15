@@ -406,13 +406,12 @@ struct ProfileBadge: View {
         .confirmationDialog("Sign out of the dashboard on this \(Device.name)?", isPresented: $leaving, titleVisibility: .visible) {
             Button("Sign out", role: .destructive) {
                 Task {
+                    // The sign-in page takes the window the moment this is done.
                     await cloud.signOut()
-                    // Straight to the way back in.
-                    signingIn = true
                 }
             }
         } message: {
-            Text("Everything stays on this \(Device.name). It stops syncing until you sign in again.")
+            Text("Everything stays on this \(Device.name). Nothing is shown, and nothing syncs, until you sign in again.")
         }
         .alert("New role", isPresented: $adding) {
             TextField("Role", text: $draft)

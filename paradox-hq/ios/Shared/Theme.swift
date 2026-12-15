@@ -180,6 +180,12 @@ nonisolated enum Days {
 /// Launch arguments, used by the cloud build to open a given screen unlocked:
 /// `-unlocked YES -screen money`.
 nonisolated enum Launch {
+    // In the Simulator only (the screenshots). On a real device nothing gets round the sign-in.
+    #if targetEnvironment(simulator)
     static var unlocked: Bool { UserDefaults.standard.bool(forKey: "unlocked") }
     static var screen: String { UserDefaults.standard.string(forKey: "screen") ?? "" }
+    #else
+    static var unlocked: Bool { false }
+    static var screen: String { "" }
+    #endif
 }
