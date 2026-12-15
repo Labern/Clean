@@ -478,7 +478,7 @@ keeping its id; a new id is a new line.
 
 ## The look
 The Focus site's tokens (black, `#1A1A1A` surfaces, white and greys, one hazard red
-`#ED4E3B`), with the Focus icon's violet `#A78BFA` and green `#5FD7AF`. Headings are
+`#ED4E3B`), with violet `#A78BFA` and green `#5FD7AF`. The Focus logo is black and white everywhere (`design/brand/focus-bw.svg`, `.png`). Headings are
 large and white with a white line under. Solid white is the one primary button on a
 screen. SF Pro throughout. Dark only: the brand is the black box.
 
