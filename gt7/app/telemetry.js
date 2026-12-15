@@ -84,9 +84,9 @@ export function telemetryView() {
       <h3>In a browser: set up the bridge (once)</h3>
       <ol style="margin:12px 0 0;padding-left:22px;display:grid;gap:8px;max-width:80ch">
         <li>On the Mac: install Node.js (nodejs.org, LTS). Open Terminal.</li>
-        <li>Get the app: <code>git clone https://github.com/Labern/Clean</code> (or download the repo zip).</li>
+        <li>Get the app: <code>git clone --depth 1 https://github.com/Labern/labern.github.io</code> (or download the repo zip).</li>
         <li>Find your PS5's IP: PS5 Settings → Network → Connection Status → View Connection Status.</li>
-        <li>Run <code>node Clean/gt7/bridge/gt7-bridge.mjs --ps5 192.168.x.x</code>. Use <code>--ps5 auto</code> to try broadcast, or <code>--demo</code> to test without the PS5.</li>
+        <li>Run <code>node labern.github.io/Clean/gt7/bridge/gt7-bridge.mjs --ps5 192.168.x.x</code>. Use <code>--ps5 auto</code> to try broadcast, or <code>--demo</code> to test without the PS5.</li>
         <li>Open <b>http://localhost:8787</b> on the Mac, or the phone address it prints, while you drive. Laps also save as files in <code>~/GT7Laps</code>, and the app keeps them, synced to your account.</li>
       </ol>
       <p class="muted small" style="margin-top:12px">Why a bridge: GT7 sends telemetry as encrypted UDP on your home network. Browsers can't receive UDP, so a small script on the Mac decodes it (no installs beyond Node). Your Mac and PS5 must be on the same network.</p>

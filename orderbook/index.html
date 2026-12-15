@@ -144,7 +144,7 @@ footer{margin-top:110px;padding-top:18px;border-top:1px solid var(--line);font-s
       <p>Twenty short programs, one idea each, with a page that checks every key as you type them.</p>
       <span class="go">Open the drills <i>→</i></span>
     </a>
-    <a class="card" href="https://github.com/Labern/Clean/tree/claude/exciting-archimedes-et5npr/orderbook" target="_blank" rel="noopener">
+    <a class="card" href="https://github.com/Labern/labern.github.io/tree/orderbook/orderbook" target="_blank" rel="noopener">
       <span class="n">ON GITHUB</span><h3>The code</h3>
       <p>The finished engine in <code>reference/</code>, the checker, the drills, the attacks and the web platform. This is version 2.</p>
       <span class="go">Browse the code <i>→</i></span>
@@ -179,22 +179,18 @@ footer{margin-top:110px;padding-top:18px;border-top:1px solid var(--line);font-s
 <section id="start">
   <h2><span>04</span>Start</h2>
   <ol class="steps">
-    <li><h4>Get the code onto your Mac</h4><p>If you already have your <code>Clean</code> folder, switch it to this branch. If not, clone it into your home folder.</p>
-<div class="term"><button class="copy">Copy</button><span class="c"># already have Clean? (find it with:  find ~ -maxdepth 3 -type d -name Clean)</span>
-<span class="k">cd</span> ~/Clean <span class="o">&amp;&amp;</span> <span class="k">git</span> fetch origin <span class="o">&amp;&amp;</span> <span class="k">git</span> checkout claude/exciting-archimedes-et5npr
-
-<span class="c"># or, fresh:</span>
-<span class="k">git</span> clone <span class="f">--branch</span> claude/exciting-archimedes-et5npr https://github.com/Labern/Clean.git ~/Clean</div></li>
+    <li><h4>Get the code onto your Mac</h4><p>Clone it into your home folder. It is about 16 MB.</p>
+<div class="term"><button class="copy">Copy</button><span class="k">git</span> clone <span class="f">--single-branch --branch</span> orderbook https://github.com/Labern/labern.github.io.git ~/OrderBook</div></li>
     <li><h4>Install the tools, once</h4><p>Apple's compiler, plus four tools from Homebrew.</p>
 <div class="term"><button class="copy">Copy</button><span class="k">xcode-select</span> <span class="f">--install</span>
 <span class="k">brew</span> install cmake ninja catch2 clang-format
 
 <span class="c"># optional: prove your machine. Copy the finished code and check the copy: 24 of 24.</span>
-<span class="k">cd</span> ~/Clean/orderbook
+<span class="k">cd</span> ~/OrderBook/orderbook
 <span class="k">cp</span> <span class="f">-R</span> reference sanitycheck <span class="o">&amp;&amp;</span> <span class="k">python3</span> check.py sanitycheck <span class="o">&amp;&amp;</span> <span class="k">rm</span> <span class="f">-rf</span> sanitycheck</div></li>
     <li><h4>Read the guide's first sections, and do Session 0</h4><p>The market, the plan, then Session 0 at the keyboard: build the finished engine by hand with <code>clang++</code>, write a Makefile, drive CMake, start your own build file, use the debugger. Then the design.</p></li>
     <li><h4>Open two VS Code windows</h4><p>The finished code on the left, your empty folder on the right.</p>
-<div class="term"><button class="copy">Copy</button><span class="k">cd</span> ~/Clean/orderbook
+<div class="term"><button class="copy">Copy</button><span class="k">cd</span> ~/OrderBook/orderbook
 <span class="k">code</span> reference                                 <span class="c"># window one: finished</span>
 <span class="k">mkdir</span> <span class="f">-p</span> mine/include/orderbook mine/src
 <span class="k">cp</span> <span class="f">-R</span> reference/tests reference/bench mine/    <span class="c"># the tests and the benchmark</span>
@@ -215,7 +211,7 @@ footer{margin-top:110px;padding-top:18px;border-top:1px solid var(--line);font-s
       <p class="address"><span class="dot"></span>127.0.0.1:8000</p>
       <p style="color:var(--muted);font-size:14px">Today it runs the finished engine. When your 24 files pass, point it at yours and the same page runs your C++. You trade as Lemon or Sol.</p>
     </div>
-<div class="term"><button class="copy">Copy</button><span class="k">cd</span> ~/Clean/orderbook
+<div class="term"><button class="copy">Copy</button><span class="k">cd</span> ~/OrderBook/orderbook
 <span class="k">cmake</span> <span class="f">-S</span> reference <span class="f">-B</span> reference/build <span class="f">-G</span> Ninja
 <span class="k">cmake</span> <span class="f">--build</span> reference/build
 <span class="k">pip3</span> install <span class="f">-r</span> platform/requirements.txt
@@ -231,9 +227,9 @@ footer{margin-top:110px;padding-top:18px;border-top:1px solid var(--line);font-s
   <h2><span>06</span>Good to know</h2>
   <div class="two">
     <div class="note"><h4>Where it lives</h4><ul>
-      <li><code>~/Clean/orderbook/reference/</code>: the finished code. Read it; never edit it.</li>
-      <li><code>~/Clean/orderbook/mine/</code>: yours. You make it; git ignores it, so nothing of yours is ever overwritten by a pull.</li>
-      <li>Build and run everything from <code>~/Clean/orderbook</code>.</li>
+      <li><code>~/OrderBook/orderbook/reference/</code>: the finished code. Read it; never edit it.</li>
+      <li><code>~/OrderBook/orderbook/mine/</code>: yours. You make it; git ignores it, so nothing of yours is ever overwritten by a pull.</li>
+      <li>Build and run everything from <code>~/OrderBook/orderbook</code>.</li>
     </ul></div>
     <div class="note"><h4>Money</h4><p>Everything is in pounds: <code>BUY 7 1 PEN 100 10.05</code>. Inside, the engine counts whole pence, so every sum is exact. One <code>Currency</code> in <code>types.h</code> names GBP; another currency starts there.</p></div>
     <div class="note"><h4>Not verified on a Mac yet</h4><p>Everything is built and tested on Linux with GCC, and with Clang and the Mac's own standard library. The first real Mac build is yours, in Session 0. If anything differs, tell me and it gets fixed everywhere.</p></div>
