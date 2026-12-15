@@ -270,6 +270,7 @@ nonisolated enum Records {
         defer { loading = false }
         var why = ""
         do {
+            if cloud.available, cloud.signedIn { why = "The dashboard's server doesn't send projects yet. A GitHub token in Company › Connected to › GitHub reads them now." }
             if let got = try await cloud.record(fresh: fresh) {
                 let (data, when) = (got.data, got.read)
                 let read = try JSONDecoder().decode(RecordFile.self, from: data)

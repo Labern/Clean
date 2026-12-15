@@ -181,7 +181,8 @@ struct Gate: View {
         await site.check()
         await Bridge.publish(money: money, site: site, context: context)
         await work.refresh()
-        await record.refresh(cloud: cloud)
+        // Nothing kept yet: ask the server to read it now, rather than wait for the command centre to be opened.
+        if record.projects.isEmpty { await record.open(cloud: cloud) } else { await record.refresh(cloud: cloud) }
         await register.refresh(cloud: cloud)
     }
 }
