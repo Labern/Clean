@@ -21,9 +21,6 @@ struct MoneyView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     Heading(title: "Money", detail: updatedLine)
-                    if !money.live {
-                        ExampleBanner { connecting = true }
-                    }
                     if let problem = money.problem {
                         Text(problem)
                             .font(Face.style(.footnote))
@@ -31,7 +28,10 @@ struct MoneyView: View {
                     }
                     // The cards, in the order chosen: hold one and drop it on another to move it.
                     // By default today's takings over the 30-day trend comes first.
-                    if wide {
+                    if !money.hasFigures {
+                        NoFigures { connecting = true }
+                            .frame(maxWidth: Wide.column)
+                    } else if wide {
                         CardColumns { cards }
                     } else {
                         cards

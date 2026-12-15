@@ -167,12 +167,7 @@ struct TodayView: View {
                 IdeasCard()
             default:
                 // The takings graph lives at the top of Money; the month and the balance stay here.
-                VStack(alignment: .leading, spacing: 22) {
-                    if !money.live {
-                        ExampleBanner { connecting = true }
-                    }
-                    BalanceTiles()
-                }
+                if money.hasFigures { BalanceTiles() } else { NoFigures { connecting = true } }
             }
         }
         .rise(index)

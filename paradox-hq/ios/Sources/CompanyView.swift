@@ -229,7 +229,7 @@ struct CompanyView: View {
                 VStack(spacing: 0) {
                     Button { sheet = .stripe } label: {
                         InfoRow(logo: "Logo-Stripe", title: "Stripe", detail: "Sales, payouts, disputes") {
-                            Pill(text: money.live ? "Connected" : "Example", color: money.live ? Ink.ok : Ink.amber)
+                            Pill(text: money.live ? "Connected" : "Not set", color: money.live ? Ink.ok : Ink.muted)
                         }
                     }
                     .buttonStyle(.plain)

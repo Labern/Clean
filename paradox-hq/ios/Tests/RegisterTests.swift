@@ -63,6 +63,12 @@ struct RegisterTests {
         #expect(ServerWork(.object(["entries": .array([])])) == nil && ServerWork(nil) == nil)
     }
 
+    @Test @MainActor func anInstalledAppNeverInventsMoney() async {
+        let money = MoneyStore(demo: false)
+        #expect(!money.hasFigures && money.payments.isEmpty && money.disputes.isEmpty && money.payouts.isEmpty && money.available == 0)
+        #expect(Bridge.needs(money: money, site: SiteMonitor(), deadlines: []).allSatisfy { !$0.title.contains("Dispute") })
+    }
+
     @Test func moneyFromTheServerIsNeverTheExampleFigures() throws {
         func money(_ live: Bool) throws -> Snapshot? {
             Snapshot(server: try JSONDecoder().decode(JSONValue.self, from: Data("""
