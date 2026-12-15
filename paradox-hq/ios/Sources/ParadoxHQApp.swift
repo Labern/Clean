@@ -273,8 +273,8 @@ struct Gate<Content: View>: View {
 
 enum Screen: String, Hashable {
     case today, projects, notes, money, company
-    /// iPad only: the Projects pane as a section of its own, and the command centre.
-    case board, centre
+    /// iPad only: the Projects pane, the command centre and Agents as sections of their own.
+    case board, centre, agents
 }
 
 struct RootView: View {
@@ -357,10 +357,10 @@ struct RootView: View {
 }
 
 extension RootView {
-    /// A phone's width has no section for these: the command centre is in Company, Projects in To-do.
+    /// A phone's width has no section for these: the command centre and Agents are in Company, Projects in To-do.
     private func fit() {
         guard !wide else { return }
-        if deck.screen == .centre { deck.screen = .company }
+        if deck.screen == .centre || deck.screen == .agents { deck.screen = .company }
         if deck.screen == .board { deck.screen = .projects }
     }
 
@@ -372,7 +372,7 @@ extension RootView {
         case "board", "board-project": .board
         case "centre", "centre-project", "centre-line", "centre-projects": .centre
         case "account": .company
-        case let name where name.hasPrefix("agents"): .company
+        case let name where name.hasPrefix("agents"): .agents
         default: Screen(rawValue: Launch.screen) ?? .today
         }
     }

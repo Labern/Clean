@@ -82,52 +82,54 @@ struct SummaryView: View {
     var body: some View {
         let summary = RecordSummary(projects)
         VStack(alignment: .leading, spacing: 22) {
-            ForEach(summary.top) { project in
-                Button { open(project.id) } label: {
-                    Card {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("What matters most")
-                                .font(Face.style(.footnote, .semibold))
-                                .foregroundStyle(Ink.violet)
-                            Text(project.name)
-                                .font(Face.style(.title2, .semibold))
-                                .foregroundStyle(Ink.head)
-                            if let next = project.next, !next.isEmpty {
-                                Text(next).foregroundStyle(Ink.body)
-                            }
-                        }
-                        .multilineTextAlignment(.leading)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .pointer()
-            }
-            lines("Active now", summary.active, \.stage, idle: true)
-            lines("Built, waiting on one thing", summary.waiting, \.next)
-            if !summary.buried.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    SectionHeader(title: "Buried", trailing: "\(summary.buried.reduce(0) { $0 + $1.projects.count })")
-                    Card(padding: 0) {
-                        VStack(alignment: .leading, spacing: 0) {
-                            ForEach(Array(summary.buried.enumerated()), id: \.element.month) { index, month in
-                                if index > 0 { Hairline() }
-                                VStack(alignment: .leading, spacing: 0) {
-                                    Text(RecordSummary.title(month.month))
-                                        .font(Face.style(.caption))
-                                        .foregroundStyle(Ink.muted)
-                                        .padding(.top, 10)
-                                    names(month.projects)
+            CardFlow {
+                ForEach(summary.top) { project in
+                    Button { open(project.id) } label: {
+                        Card {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("What matters most")
+                                    .font(Face.style(.footnote, .semibold))
+                                    .foregroundStyle(Ink.violet)
+                                Text(project.name)
+                                    .font(Face.style(.title2, .semibold))
+                                    .foregroundStyle(Ink.head)
+                                if let next = project.next, !next.isEmpty {
+                                    Text(next).foregroundStyle(Ink.body)
                                 }
-                                .padding(.horizontal, 14)
+                            }
+                            .multilineTextAlignment(.leading)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .pointer()
+                }
+                lines("Active now", summary.active, \.stage, idle: true)
+                lines("Built, waiting on one thing", summary.waiting, \.next)
+                if !summary.buried.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        SectionHeader(title: "Buried", trailing: "\(summary.buried.reduce(0) { $0 + $1.projects.count })")
+                        Card(padding: 0) {
+                            VStack(alignment: .leading, spacing: 0) {
+                                ForEach(Array(summary.buried.enumerated()), id: \.element.month) { index, month in
+                                    if index > 0 { Hairline() }
+                                    VStack(alignment: .leading, spacing: 0) {
+                                        Text(RecordSummary.title(month.month))
+                                            .font(Face.style(.caption))
+                                            .foregroundStyle(Ink.muted)
+                                            .padding(.top, 10)
+                                        names(month.projects)
+                                    }
+                                    .padding(.horizontal, 14)
+                                }
                             }
                         }
                     }
                 }
+                lines("Live, left alone", summary.resting) { _ in nil }
+                lines("Never started", summary.ideas) { _ in nil }
+                lines("Away from the screen", summary.life, \.stage)
             }
-            lines("Live, left alone", summary.resting) { _ in nil }
-            lines("Never started", summary.ideas) { _ in nil }
-            lines("Away from the screen", summary.life, \.stage)
             if !projects.isEmpty {
                 Button {
                     UIPasteboard.general.string = summary.text

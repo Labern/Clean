@@ -113,6 +113,21 @@ struct CardColumns: SwiftUI.Layout {
     }
 }
 
+/// Cards in columns where the window has room, one under another on a phone.
+struct CardFlow<Content: View>: View {
+    var spacing: CGFloat = 22
+    @ViewBuilder var content: () -> Content
+    @Environment(\.horizontalSizeClass) private var size
+
+    var body: some View {
+        if size == .regular {
+            CardColumns { content() }
+        } else {
+            VStack(alignment: .leading, spacing: spacing, content: content)
+        }
+    }
+}
+
 extension View {
     /// A card this many columns wide.
     func span(_ columns: Int) -> some View { layoutValue(key: CardSpan.self, value: columns) }
@@ -177,6 +192,7 @@ struct DeckCommands: Commands {
         ("Projects", "square.stack.3d.up.fill", .board, "3"), ("Notes", "note.text", .notes, "4"),
         ("Money", "chart.bar.fill", .money, "5"), ("Company", "building.columns.fill", .company, "6"),
         ("Command centre", "square.grid.2x2.fill", .centre, "7"),
+        ("Agents", "bubble.left.and.bubble.right.fill", .agents, "8"),
     ]
 
     var body: some Commands {

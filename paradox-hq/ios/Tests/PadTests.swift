@@ -65,7 +65,7 @@ struct DeckTests {
 
     @Test func everySectionHasItsOwnKey() {
         #expect(Set(DeckCommands.places.map { String($0.key.character) }).count == DeckCommands.places.count)
-        #expect(Set(DeckCommands.places.map(\.screen)).count == 7)
+        #expect(Set(DeckCommands.places.map(\.screen)).count == 8)
     }
 
     @Test func anOlderWidgetSnapshotStillOpens() throws {
@@ -113,7 +113,7 @@ struct PadRenders {
         let only = ProcessInfo.processInfo.environment["RENDER_ONLY"]
         for shape in Self.sizes {
             // "centre-project" is the command centre with a project open.
-            for screen in [Screen.today, .projects, .board, .notes, .money, .company, .centre].map(\.rawValue) + ["centre-project", "board-project", "note"] {
+            for screen in [Screen.today, .projects, .board, .notes, .money, .company, .centre].map(\.rawValue) + ["centre-project", "centre-projects", "board-project", "note", "agents-now", "agents-activity", "agents-messages", "agents-handovers", "agents-access"] {
                 if !shape.wide, screen.hasPrefix("board") || screen.hasPrefix("centre") { continue }
                 let name = "\(shape.name)-\(screen)"
                 if let only, !name.contains(only) { continue }

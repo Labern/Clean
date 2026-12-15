@@ -11,6 +11,7 @@ struct AgentsView: View {
     var heading = false
     @State private var page: Page = Page(rawValue: Launch.screen.replacingOccurrences(of: "agents-", with: "").capitalized) ?? .now
     @State private var again = 0
+    @Environment(Deck.self) private var deck: Deck?
 
     var body: some View {
         ScrollView {
@@ -25,12 +26,13 @@ struct AgentsView: View {
                 case .access: AgentsAccess()
                 }
             }
-            .page(width: Wide.column)
+            .page(width: heading ? Wide.full : Wide.column)
             .id(again)
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .background(Ink.ground)
+        .onChange(of: deck?.refreshes) { again += 1 }
         .refreshStars { again += 1; try? await Task.sleep(for: .seconds(0.6)) }
     }
 }
@@ -66,7 +68,8 @@ struct ChipBar<Option: Hashable>: View {
     }
 }
 
-/// Reads one call, and again every half minute while it is on screen, as the site does.
+/// Reads one call, and again every half minute while it is on screen, as the site does. The iPad keeps
+/// a section it has left in memory, so there it stops until the section is back.
 private struct AgentRead<Answer: Decodable & Sendable, Content: View>: View {
     let call: String
     var args: CloudRow = [:]
@@ -74,10 +77,13 @@ private struct AgentRead<Answer: Decodable & Sendable, Content: View>: View {
     var turn = 0
     @ViewBuilder var content: (Answer) -> Content
     @Environment(CloudSync.self) private var cloud
+    @Environment(Deck.self) private var deck: Deck?
+    @Environment(\.horizontalSizeClass) private var size
     @State private var answer: Answer? = nil
     @State private var problem = ""
 
-    private struct Key: Equatable { var args: CloudRow; var turn: Int }
+    private struct Key: Equatable { var args: CloudRow; var turn: Int; var on: Bool }
+    private var on: Bool { size != .regular || deck == nil || deck?.screen == .agents }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -90,8 +96,8 @@ private struct AgentRead<Answer: Decodable & Sendable, Content: View>: View {
                 StarSpinner(size: 26).frame(maxWidth: .infinity, minHeight: 80)
             }
         }
-        .task(id: Key(args: args, turn: turn)) {
-            while !Task.isCancelled {
+        .task(id: Key(args: args, turn: turn, on: on)) {
+            while on, !Task.isCancelled {
                 do {
                     let read: Answer = try await cloud.agents(call, args)
                     if Task.isCancelled { return }
@@ -175,7 +181,7 @@ private struct AgentsNow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
             AgentRead(call: "get_briefing", args: ["since": .string("week")], turn: turn) { (brief: AgentBriefing) in
-                VStack(alignment: .leading, spacing: 22) {
+                CardFlow {
                     VStack(alignment: .leading, spacing: 8) {
                         SectionHeader(title: "What you are trying to achieve")
                         Button { editing = FocusDraft(text: brief.focus?.value ?? "") } label: {
@@ -314,6 +320,7 @@ private struct AgentsFeed: View {
                 Text("Today").tag("today"); Text("Week").tag("week"); Text("Month").tag("month")
             }
             .pickerStyle(.segmented)
+            .frame(maxWidth: 420)
             .sensoryFeedback(.selection, trigger: since)
             ChipBar(options: [("all", "Everyone"), ("claude", "Claude"), ("chatgpt", "ChatGPT"), ("github", "GitHub"), ("owner", "You")], choice: $agent)
             AgentRead(call: "get_recent_activity", args: args) { (feed: FeedAnswer) in
@@ -367,6 +374,7 @@ private struct AgentsMail: View {
             HStack(spacing: 10) {
                 Picker("Show", selection: $status) { Text("Open").tag("open"); Text("All").tag("any") }
                     .pickerStyle(.segmented)
+                    .frame(maxWidth: 420)
                     .sensoryFeedback(.selection, trigger: status)
                 Button { writing = true } label: {
                     Label("Write", systemImage: "square.and.pencil")
@@ -564,18 +572,20 @@ private struct AgentsHandovers: View {
         AgentRead(call: "get_handover") { (answer: HandoverAnswer) in
             let all = (answer.handovers ?? []).sorted { ($0.at.flatMap(CloudDate.read) ?? .distantPast) > ($1.at.flatMap(CloudDate.read) ?? .distantPast) }
             if all.isEmpty { Card { Text("No handovers yet.").foregroundStyle(Ink.muted) } }
-            ForEach(Array(all.enumerated()), id: \.offset) { _, handover in
-                Card {
-                    VStack(alignment: .leading, spacing: 8) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            strong((handover.project ?? "").isEmpty ? "Company" : handover.project ?? "")
-                            small(Agents.joined(Agents.who(handover.fromAgent) + (handover.toAgent.map { " to \(Agents.who($0))" } ?? ""),
-                                                handover.repo, handover.branch, Agents.stamp(handover.at)))
+            CardFlow(spacing: 10) {
+                ForEach(Array(all.enumerated()), id: \.offset) { _, handover in
+                    Card {
+                        VStack(alignment: .leading, spacing: 8) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                strong((handover.project ?? "").isEmpty ? "Company" : handover.project ?? "")
+                                small(Agents.joined(Agents.who(handover.fromAgent) + (handover.toAgent.map { " to \(Agents.who($0))" } ?? ""),
+                                                    handover.repo, handover.branch, Agents.stamp(handover.at)))
+                            }
+                            Text(handover.state ?? "").foregroundStyle(Ink.body).textSelection(.enabled)
+                            if let left = handover.uncommitted, !left.isEmpty { small("Uncommitted: \(left)", Ink.amber) }
+                            points("Next", handover.nextActions ?? [], Ink.violet)
+                            points("Open questions", handover.openQuestions ?? [], Ink.amber)
                         }
-                        Text(handover.state ?? "").foregroundStyle(Ink.body).textSelection(.enabled)
-                        if let left = handover.uncommitted, !left.isEmpty { small("Uncommitted: \(left)", Ink.amber) }
-                        points("Next", handover.nextActions ?? [], Ink.violet)
-                        points("Open questions", handover.openQuestions ?? [], Ink.amber)
                     }
                 }
             }
@@ -610,7 +620,7 @@ private struct AgentsAccess: View {
     @State private var copied = 0
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 22) {
+        CardFlow {
             VStack(alignment: .leading, spacing: 8) {
                 SectionHeader(title: "Addresses")
                 Card {

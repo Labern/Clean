@@ -1,7 +1,7 @@
 import SwiftUI
 import SwiftData
 
-// The iPad's whole screen: the mark, the seven sections and the account in one slim bar along the top,
+// The iPad's whole screen: the mark, the sections and the account in one slim bar along the top,
 // and beneath it the section, edge to edge. What is tapped grows out of its card to fill the screen.
 
 /// The sections of a window with room. Each keeps its place while another is on show.
@@ -42,6 +42,7 @@ struct Stage: View {
         case .money: MoneyView()
         case .company: CompanyView()
         case .centre: CommandCentre()
+        case .agents: AgentsView(heading: true)
         }
     }
 }
