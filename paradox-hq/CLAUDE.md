@@ -32,10 +32,24 @@ laid out like the phone (`Sources/Wide.swift` holds the widths).
 - `RootView` uses `.tabViewStyle(.sidebarAdaptable)`: a sidebar on iPad, the same five tabs on iPhone. On iPad
   To-do and Projects are sections of their own (`ProjectsView(fixed:)`; his wish, 2026-11-18), and there is a
   seventh, **Command centre**. Narrowing to phone width moves off the iPad-only sections.
-- Projects and Notes are a `NavigationSplitView`: the list, and the chosen project or note beside it. A page shown
-  beside a list can't "go back", so deleting it calls the `leave` environment value (clears the choice) instead of
-  `dismiss()`; a note pushed from a project page gets `leave` set to nil so it still goes back.
-- Work sets its cards in two columns, left then right in the chosen order; every `.page()` keeps a readable width.
+- To-do, Projects and Notes are a `NavigationSplitView`: the list, and the chosen line, project or note beside it
+  (the first one opens by itself, so the pane is never empty). A page shown beside a list can't "go back", so deleting
+  it calls the `leave` environment value (clears the choice) instead of `dismiss()`; a page pushed from there gets
+  `leave` set to nil so it still goes back. `flushTop()` takes back the space the system leaves twice above the list
+  when the sections are a bar along the top (iPad upright).
+- **It uses all of the screen** (his ask, 2026-12-15: "It should use all of its size and features"). `Sources/Pad.swift`:
+  Work, Money and Company lay their cards out with `CardColumns`, one to four columns by the width there is
+  (340pt at the narrowest), each card in order to the shortest column. Cards stay in their column as they grow and fold,
+  and are dealt again only when the page would be over 30% too tall. Only pages of words keep a readable width.
+- A payment or customer opens in an inspector beside Money (`MoneyLink`, `MoneyPane`); on the phone it is a page.
+- **Menu bar and shortcuts** (`DeckCommands`): ⌘1 to ⌘7 sections, ⌘N note, ⌘T to-do, ⇧⌘P project, ⌘F find, ⌘R refresh.
+  Each window has a `Deck` (its section and what the menu bar asked for); while locked the menu bar acts on nothing.
+- **Several windows**: hold a note or project for Open in New Window (`Loose`, `LooseWindow`), behind the same lock.
+  Backgrounding one window is ignored while another is in front (`Windows.anyInFront`), or the lock would count from it.
+- Widgets: large, and extra large on iPad, with the next line of each project (`WidgetSnapshot.lines`, optional).
+- **Look at it without a Simulator window**: `TEST_RUNNER_RENDER_DIR=/folder xcodebuild test
+  -only-testing:ParadoxHQTests/PadRenders …` draws every section at four iPad sizes (`RENDER_ONLY`, `RENDER_LIGHT`).
+- **Builds and checks run on the Mac, never GitHub Actions**: end every commit's subject with `[skip ci]`.
 - **Command centre** (`CommandCentre.swift`, `Chronology.swift`): the company's record of every project,
   `dash/ledger/projects.json` in `Labern/paradoxica-hub`, read **the way the site reads it**: signed in, it asks the
   server what the site asks (`work`, then `tally` until `complete`, at most 8 rounds, then `ledger`) when the last

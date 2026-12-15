@@ -91,7 +91,23 @@ struct CardColumns: SwiftUI.Layout {
     }
 }
 
+/// When the sections are a bar along the top (an iPad held upright), the system moves a split view's
+/// list below that bar and then leaves the same space again inside it. This takes the second one back.
+private struct FlushTop: ViewModifier {
+    @State private var extra: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.top, -extra)
+            .onGeometryChange(for: CGFloat.self) { proxy in
+                proxy.frame(in: .global).minY > 60 ? proxy.safeAreaInsets.top : 0
+            } action: { extra = $0 }
+    }
+}
+
 extension View {
+    func flushTop() -> some View { modifier(FlushTop()) }
+
     /// The pointer lifts what it is over, as it does in Apple's own apps.
     func pointer(_ radius: CGFloat = 16) -> some View {
         contentShape(.hoverEffect, RoundedRectangle(cornerRadius: radius, style: .continuous))

@@ -101,8 +101,8 @@ struct ProjectsView: View {
                 .navigationDestination(for: Note.self) { NoteEditor(note: $0) }
             }
             .environment(beside)
+            .flushTop()
             .navigationSplitViewColumnWidth(min: Wide.listMin, ideal: 460, max: 620)
-            .toolbar(removing: .sidebarToggle)
         } detail: {
             NavigationStack {
                 if let item = beside.item, !item.isGone {
@@ -160,8 +160,8 @@ struct ProjectsView: View {
     private var board: some View {
         NavigationSplitView {
             projectList
+                .flushTop()
                 .navigationSplitViewColumnWidth(min: Wide.listMin, ideal: Wide.listIdeal, max: Wide.listMax)
-                .toolbar(removing: .sidebarToggle)
                 .toolbar(.hidden, for: .navigationBar)
                 .sheet(isPresented: $adding) { ProjectEditor(project: nil) }
         } detail: {

@@ -69,8 +69,8 @@ struct NotesView: View {
             // iPad: the notes on the left, the one being written beside them.
             NavigationSplitView {
                 list
-                    .navigationSplitViewColumnWidth(min: Wide.listMin, ideal: Wide.listIdeal, max: Wide.listMax)
-                    .toolbar(removing: .sidebarToggle)
+                    .flushTop()
+                .navigationSplitViewColumnWidth(min: Wide.listMin, ideal: Wide.listIdeal, max: Wide.listMax)
             } detail: {
                 NavigationStack {
                     if let chosen, !chosen.isGone {

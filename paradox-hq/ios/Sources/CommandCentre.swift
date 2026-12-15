@@ -405,9 +405,9 @@ struct CommandCentre: View {
             if wide {
                 NavigationSplitView {
                     list
-                        .navigationSplitViewColumnWidth(min: Wide.listMin, ideal: Wide.listIdeal, max: Wide.listMax)
+                        .flushTop()
+                .navigationSplitViewColumnWidth(min: Wide.listMin, ideal: Wide.listIdeal, max: Wide.listMax)
                         .toolbar(.hidden, for: .navigationBar)
-                        .toolbar(removing: .sidebarToggle)
                 } detail: {
                     NavigationStack {
                         if let id = selected?.id, let project = record.projects.first(where: { $0.id == id }) {
@@ -608,7 +608,7 @@ struct CommandOverview: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 Heading(title: "Everything", detail: projects.isEmpty ? "" : "\(projects.count) projects")
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 108), spacing: 12)], spacing: 12) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 112, maximum: 400), spacing: 12)], spacing: 12) {
                     ForEach(RecordStatus.allCases) { status in
                         let count = Records.group(projects, status).count
                         Card {
