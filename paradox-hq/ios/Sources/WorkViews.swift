@@ -38,6 +38,8 @@ struct WorkCard: View {
     /// Settings: also show what reached a product's main branch.
     @AppStorage("work-products") private var products = false
     @State private var measure: WorkMeasure = .pushed
+    @Environment(\.horizontalSizeClass) private var size
+    private var wide: Bool { size == .regular }
     @State private var touched: Date? = nil
     /// The bar last read off the graph. It stays chosen when the finger lifts.
     @State private var chosen: Date? = nil
@@ -125,6 +127,7 @@ struct WorkCard: View {
                             ForEach(WorkMeasure.allCases) { Text($0.rawValue).tag($0) }
                         }
                         .pickerStyle(.segmented)
+                        .frame(maxWidth: wide ? 460 : .infinity)
                         .sensoryFeedback(.selection, trigger: measure)
 
                         VStack(alignment: .leading, spacing: 6) {
@@ -144,9 +147,9 @@ struct WorkCard: View {
                             Chart(bars) { item in
                                 BarMark(x: .value("When", item.date, unit: cut.unit),
                                         y: .value(measure.rawValue, max(Double(item.amount), 0.12)))
-                                    .cornerRadius(2)
+                                    .cornerRadius(wide ? 5 : 2)
                                     .foregroundStyle(item.date == bar?.date
-                                                     ? Ink.head : Ink.violet.opacity(item.amount == 0 ? 0.25 : 0.7))
+                                                     ? Ink.head : (item.amount == 0 ? Ink.violet.opacity(0.25) : Ink.bar))
                             }
                             .chartXAxis(.hidden)
                             .chartYAxis(.hidden)
@@ -154,7 +157,7 @@ struct WorkCard: View {
                             .chartYScale(domain: 0...Double(max(1, bars.map(\.amount).max() ?? 1)))
                             .chartXSelection(value: $touched)
                             .sensoryFeedback(.selection, trigger: picked?.date)
-                            .frame(height: 64)
+                            .frame(height: wide ? 220 : 64)
                             .accessibilityLabel("\(measure.rawValue), \(cut.unit == .hour ? "hour by hour" : "day by day")")
                         }
 
@@ -193,6 +196,7 @@ struct WorkCard: View {
                             ForEach(WorkSpan.allCases) { Text($0 == .day && day != nil ? "Day" : $0.title(rolling: rolling)).tag($0) }
                         }
                         .pickerStyle(.segmented)
+                        .frame(maxWidth: wide ? 460 : .infinity)
                         .sensoryFeedback(.selection, trigger: span)
                         HStack {
                             DayPicker(span: $span, rolling: $rolling, on: $on)
@@ -251,15 +255,15 @@ struct WorkCard: View {
     private func figure(_ value: Int, _ title: String, _ detail: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text("\(value)")
-                .figure(30, value: Double(value))
+                .figure(wide ? 60 : 30, value: Double(value))
                 .foregroundStyle(Ink.head)
             Text(title)
-                .font(Face.style(.caption, .semibold))
+                .font(Face.style(wide ? .subheadline : .caption, .semibold))
                 .foregroundStyle(Ink.body)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             Text(detail)
-                .font(Face.style(.caption2))
+                .font(Face.style(wide ? .footnote : .caption2))
                 .foregroundStyle(Ink.muted)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)

@@ -316,6 +316,8 @@ struct Avatar: View {
 /// Top right of the Work tab: the photo, the name, and under it every role
 /// being worn, stacked. The photo opens the editor; the roles open the list.
 struct ProfileBadge: View {
+    /// Only the photo, where there is no room for the words: the roles are then in its menu.
+    var compact = false
     @Environment(Profile.self) private var profile
     @Environment(CloudSync.self) private var cloud
     @State private var signingIn = false
@@ -331,6 +333,18 @@ struct ProfileBadge: View {
             // The photo is the account: its picture, and the way out.
             Menu {
                 Button("Photo and position", systemImage: "person.crop.circle") { editing = true }
+                if compact {
+                    Menu("Roles", systemImage: "person.text.rectangle") {
+                        ForEach(profile.allRoles, id: \.self) { role in
+                            Toggle(role, isOn: Binding(get: { profile.wears(role) }, set: { _ in profile.toggle(role) }))
+                        }
+                        Divider()
+                        Button("New role", systemImage: "plus") {
+                            draft = ""
+                            adding = true
+                        }
+                    }
+                }
                 if cloud.available {
                     if cloud.signedIn {
                         Section(cloud.email ?? "Signed in") {
@@ -349,6 +363,7 @@ struct ProfileBadge: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Your account")
+            if !compact {
             VStack(alignment: .leading, spacing: 1) {
                 Text(profile.name)
                     .font(Face.style(.body))
@@ -396,6 +411,7 @@ struct ProfileBadge: View {
             }
             // The name sits level with the middle of the photo's top half, like the account row it is modelled on.
             .padding(.top, 2)
+            }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: profile.worn)
         .onChange(of: profile.worn) {

@@ -512,6 +512,9 @@ struct ChildLine: View {
 /// Your own list on the front page: type to add, tick, fold, open.
 struct MyListCard: View {
     static let fieldID = "my-list-field"
+    static func field(_ project: Project) -> String {
+        project.isPersonal ? fieldID : "field-\(project.persistentModelID.hashValue)"
+    }
 
     let project: Project
     let open: (FocusItem) -> Void
@@ -522,6 +525,14 @@ struct MyListCard: View {
     @State private var target: String? = nil
     @FocusState private var focused: Bool
     @Environment(\.modelContext) private var context
+    @Environment(Deck.self) private var deck: Deck?
+
+    /// New To-do, from the iPad's menu bar: the cursor goes here.
+    private func take() {
+        guard let deck, deck.adding, project.isPersonal, deck.screen == .projects else { return }
+        deck.adding = false
+        focused = true
+    }
 
     var body: some View {
         let lines = project.openItems
@@ -532,8 +543,14 @@ struct MyListCard: View {
         VStack(alignment: .leading, spacing: 8) {
             Button(action: openAll) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("My list")
+                    if !project.isPersonal {
+                        Image(systemName: project.symbol)
+                            .font(Face.at(12, .semibold))
+                            .foregroundStyle(tint)
+                    }
+                    Text(project.isPersonal ? "My list" : project.name)
                         .font(Face.at(12, .semibold))
+                        .lineLimit(1)
                         .textCase(.uppercase)
                         .tracking(0.9)
                     Spacer()
@@ -604,7 +621,7 @@ struct MyListCard: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Add")
-                        TextField("Add to my list", text: $text)
+                        TextField(project.isPersonal ? "Add to my list" : "Add to \(project.name)", text: $text)
                             .focused($focused)
                             .submitLabel(.next)
                             .onSubmit(add)
@@ -612,7 +629,9 @@ struct MyListCard: View {
                     }
                     .padding(.leading, 6)
                     .padding(.trailing, 14)
-                    .id(Self.fieldID)
+                    .id(Self.field(project))
+                    .onAppear(perform: take)
+                    .onChange(of: deck?.adding) { take() }
                     .onChange(of: focused) { _, now in
                         guard now else { return }
                         Task {

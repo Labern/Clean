@@ -245,24 +245,14 @@ struct RootView: View {
     /// is laid out exactly like the phone.
     private var wide: Bool { size == .regular }
 
-    var body: some View {
+    private var tabs: some View {
         TabView(selection: $deck.screen) {
             // The front page. It was "Today"; the tab's value keeps that name for launch arguments.
             Tab("Work", systemImage: "star.fill", value: Screen.today) {
                 TodayView()
             }
-            if wide {
-                // On iPad there's room for To-do and Projects to be things of their own.
-                Tab("To-do", systemImage: "checklist", value: Screen.projects) {
-                    ProjectsView(fixed: .todo)
-                }
-                Tab("Projects", systemImage: "square.stack.3d.up", value: Screen.board) {
-                    ProjectsView(fixed: .projects)
-                }
-            } else {
-                Tab("To-do", systemImage: "checklist", value: Screen.projects) {
-                    ProjectsView()
-                }
+            Tab("To-do", systemImage: "checklist", value: Screen.projects) {
+                ProjectsView()
             }
             Tab("Notes", systemImage: "note.text", value: Screen.notes) {
                 NotesView()
@@ -273,14 +263,13 @@ struct RootView: View {
             Tab("Company", systemImage: "building.columns.fill", value: Screen.company) {
                 CompanyView()
             }
-            if wide {
-                Tab("Command centre", systemImage: "square.grid.2x2.fill", value: Screen.centre) {
-                    CommandCentre()
-                }
-            }
         }
-        // A sidebar on iPad (the tab bar turns into it), the tab bar on iPhone.
-        .tabViewStyle(.sidebarAdaptable)
+    }
+
+    var body: some View {
+        Group {
+            if wide { Stage(deck: deck) } else { tabs }
+        }
         .scrollDismissesKeyboard(.interactively)
         .environment(deck)
         // The menu bar acts on the window in front, and on nothing while the app is locked.
@@ -295,12 +284,15 @@ struct RootView: View {
             fit()
         }
         .onChange(of: deck.refreshes) {
+            deck.working = true
             Task {
                 await money.refresh()
                 await feed.pull(into: context)
                 await site.check()
                 await work.refresh(force: true)
                 await record.refresh(cloud: cloud, fresh: true)
+                deck.working = false
+                deck.refreshed += 1
                 Thud.success()
             }
         }

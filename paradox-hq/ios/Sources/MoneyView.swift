@@ -96,6 +96,7 @@ struct MoneyView: View {
                 default: ChargeCard()
                 }
             }
+            .span(card == "takings" || card == "revenue" ? 2 : 1)
         }
     }
 
@@ -159,7 +160,7 @@ struct RevenueCard: View {
                     BarMark(x: .value("Date", bar.date, unit: period.bucket),
                             y: .value("Revenue", Double(bar.amount) / 100))
                         .cornerRadius(3)
-                        .foregroundStyle(bar.date == lit ? Ink.head : Ink.violet.opacity(0.6))
+                        .foregroundStyle(bar.date == lit ? Ink.head : Ink.bar)
                 }
                 .chartXSelection(value: $touched)
                 .sensoryFeedback(.selection, trigger: picked?.date)

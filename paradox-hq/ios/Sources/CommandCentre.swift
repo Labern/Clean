@@ -452,7 +452,9 @@ struct CommandCentre: View {
     @Environment(RegisterStore.self) private var register
     @Environment(CloudSync.self) private var cloud
     @Environment(\.horizontalSizeClass) private var size
-    @State private var selected: RecordRoute? = nil
+    /// On iPad, the projects opened over the canvas.
+    @State private var path: [RecordRoute] = []
+    @Namespace private var space
     @State private var search = ""
     /// Chronology: every event on one line, in place of the groups (the site's Chronology filter).
     @State private var line = Launch.screen == "centre-line"
@@ -464,34 +466,15 @@ struct CommandCentre: View {
     var body: some View {
         Group {
             if wide {
-                NavigationSplitView {
-                    list
-                        .flushTop()
-                .navigationSplitViewColumnWidth(min: Wide.listMin, ideal: Wide.listIdeal, max: Wide.listMax)
-                        .toolbar(.hidden, for: .navigationBar)
-                } detail: {
-                    NavigationStack {
-                        if let id = selected?.id, let project = record.projects.first(where: { $0.id == id }) {
-                            CommandDetail(project: project, all: record.projects) { selected = RecordRoute(id: $0) }
-                                .id(project.id)
-                        } else if line {
-                            ScrollView {
-                                VStack(alignment: .leading, spacing: 16) {
-                                    Heading(title: "Chronology", detail: record.frame.title)
-                                    ChronologyLine(moments: moments, frame: record.frame) { selected = RecordRoute(id: $0) }
-                                }
-                                .padding(.horizontal, 20)
-                                .padding(.vertical, 12)
+                NavigationStack(path: $path) {
+                    canvas
+                        .navigationDestination(for: RecordRoute.self) { route in
+                            if let project = record.projects.first(where: { $0.id == route.id }) {
+                                CommandDetail(project: project, all: record.projects) { path.append(RecordRoute(id: $0)) }
+                                    .navigationTransition(.zoom(sourceID: route.id, in: space))
                             }
-                            .scrollIndicators(.hidden)
-                            .background(Ink.ground)
-                            .toolbar(.hidden, for: .navigationBar)
-                        } else {
-                            CommandOverview(projects: record.projects, moments: moments, frame: record.frame) { selected = RecordRoute(id: $0) }
                         }
-                    }
                 }
-                .navigationSplitViewStyle(.balanced)
             } else {
                 // Pushed from Company: each project opens as a page of its own.
                 list
@@ -508,23 +491,88 @@ struct CommandCentre: View {
             await record.pullFrame(cloud: cloud)
             await record.open(cloud: cloud)
         }
-        .onChange(of: line) { selected = nil }
         .onAppear {
-            if Launch.screen == "centre-project", selected == nil {
-                selected = record.projects.first.map { RecordRoute(id: $0.id) }
+            if Launch.screen == "centre-project", path.isEmpty, let first = record.projects.first {
+                path = [RecordRoute(id: first.id)]
             }
         }
     }
 
-    /// On iPad the list carries the choice shown beside it; on iPhone a tap pushes the page.
-    private var list: some View {
-        Group {
-            if wide {
-                List(selection: $selected) { rows }
-            } else {
-                List { rows }
+    /// iPad: the whole record on one page. Every group in as many columns as fit; a tap opens the project to the whole screen.
+    private var canvas: some View {
+        // A search looks inside projects too; the plain page doesn't.
+        let shown = search.isEmpty ? Records.listed(record.projects) : record.projects.filter { Records.matches($0, search) }
+        let quiet = search.isEmpty ? Records.quiet(shown) : []
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                Heading(title: "Command centre", detail: record.projects.isEmpty ? "" : "\(record.projects.count) things made")
+                HStack(alignment: .top, spacing: 18) {
+                    FrameBar()
+                    VStack(spacing: 10) {
+                        Picker("Show", selection: $line) {
+                            Text("Projects").tag(false)
+                            Text("Chronology").tag(true)
+                        }
+                        .pickerStyle(.segmented)
+                        .sensoryFeedback(.selection, trigger: line)
+                        if !line { SearchField(text: $search, place: .centre) }
+                    }
+                    .frame(maxWidth: 420)
+                }
+                if !record.problem.isEmpty {
+                    Text(record.problem).font(Face.style(.footnote)).foregroundStyle(Ink.muted)
+                }
+                if line {
+                    Card { ChronologyLine(moments: moments, frame: record.frame, open: open) }
+                } else {
+                    if search.isEmpty { CommandCounts(projects: shown) }
+                    if !quiet.isEmpty { group("Gone quiet", quiet, quiet: true) }
+                    ForEach(RecordStatus.allCases) { status in
+                        let some = Records.group(shown, status, by: record.frame)
+                        if !some.isEmpty { group(status.title, some, quiet: false) }
+                        if status == .building, search.isEmpty, !moments.isEmpty {
+                            VStack(alignment: .leading, spacing: 8) {
+                                SectionHeader(title: "Chronology", trailing: record.frame.title)
+                                Card { ChronologyLine(moments: moments, frame: record.frame, open: open) }
+                            }
+                        }
+                    }
+                }
+                if let fetched = record.fetched, !record.via.isEmpty {
+                    Text("\(record.via) · read \(fetched.formatted(.relative(presentation: .named)))")
+                        .font(Face.style(.caption))
+                        .foregroundStyle(Ink.idle)
+                }
+            }
+            .page(width: Wide.full)
+        }
+        .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        .statusBarFade()
+        .background(Ink.ground)
+        .toolbar(.hidden, for: .navigationBar)
+        .refreshStars { await record.refresh(cloud: cloud, fresh: true) }
+    }
+
+    private func open(_ id: String) { path.append(RecordRoute(id: id)) }
+
+    private func group(_ title: String, _ projects: [RecordProject], quiet: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionHeader(title: title, trailing: "\(projects.count)")
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 14, alignment: .top)], spacing: 14) {
+                ForEach(projects) { project in
+                    Button { open(project.id) } label: { Card { words(project, quiet: quiet) } }
+                        .buttonStyle(.plain)
+                        .pointer()
+                        // One gone quiet is on the page twice; the page grows from its place in its own group.
+                        .matchedTransitionSource(id: quiet ? "quiet-\(project.id)" : project.id, in: space)
+                }
             }
         }
+    }
+
+    private var list: some View {
+        List { rows }
         .listStyle(.insetGrouped)
         .contentMargins(.top, 0, for: .scrollContent)
         .scrollContentBackground(.hidden)
@@ -539,9 +587,6 @@ struct CommandCentre: View {
         let quiet = search.isEmpty ? Records.quiet(shown) : []
             Section {
                 VStack(alignment: .leading, spacing: 14) {
-                    if wide {
-                        Heading(title: "Command centre", detail: record.projects.isEmpty ? "" : "\(record.projects.count)")
-                    }
                     FrameBar()
                     Picker("Show", selection: $line) {
                         Text("Projects").tag(false)
@@ -560,15 +605,12 @@ struct CommandCentre: View {
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
             }
-            if line && !wide {
+            if line {
                 Section {
                     ChronologyLine(moments: moments, frame: record.frame) { pushed = MomentRoute(id: $0) }
                         .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
                         .listRowBackground(Ink.surface)
                 }
-            } else if line {
-                // On iPad the line is drawn beside the list, at full width.
-                EmptyView()
             } else {
             if !quiet.isEmpty {
                 Section {
@@ -598,8 +640,17 @@ struct CommandCentre: View {
     }
 
     private func row(_ project: RecordProject, quiet: Bool) -> some View {
+        // The page itself, not a route: this list is pushed by Company, and a link carrying a value
+        // from there opened nothing (seen in the Simulator, 2026-12-15).
+        NavigationLink { CommandDetail(project: project, all: record.projects, open: nil) } label: { words(project, quiet: quiet) }
+            .listRowBackground(Ink.surface)
+            .listRowSeparatorTint(Ink.line)
+    }
+
+    /// What a project says for itself in a list.
+    private func words(_ project: RecordProject, quiet: Bool) -> some View {
         let status = RecordStatus(rawValue: project.status ?? "") ?? .paused
-        let label = HStack(spacing: 10) {
+        return HStack(spacing: 10) {
             Circle().fill(status.colour).frame(width: 8, height: 8)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
@@ -655,17 +706,6 @@ struct CommandCentre: View {
             }
         }
         .padding(.vertical, 2)
-        return Group {
-            if wide {
-                NavigationLink(value: RecordRoute(id: project.id)) { label }
-            } else {
-                // The page itself, not a route: this list is pushed by Company, and a link carrying a value
-                // from there opened nothing (seen in the Simulator, 2026-12-15).
-                NavigationLink { CommandDetail(project: project, all: record.projects, open: nil) } label: { label }
-            }
-        }
-        .listRowBackground(Ink.surface)
-        .listRowSeparatorTint(Ink.line)
     }
 
     private func label(_ text: String) -> some View {
@@ -678,82 +718,37 @@ struct CommandCentre: View {
     private var moments: [RecordMoment] { Records.moments(record.file, listedOnly: true) }
 }
 
-/// With nothing chosen (iPad): the counts, the line, what is being built right now and what has gone quiet.
-struct CommandOverview: View {
+/// iPad: how many projects stand where, in large figures across the page.
+struct CommandCounts: View {
     let projects: [RecordProject]
-    var moments: [RecordMoment] = []
-    var frame: RecordFrame = .week
-    let open: (String) -> Void
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                let listed = Records.listed(projects)
-                Heading(title: "Everything", detail: projects.isEmpty ? "" : "\(projects.count) things made")
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 104, maximum: 400), spacing: 12)], spacing: 12) {
-                    ForEach(RecordStatus.allCases) { status in
-                        let count = Records.group(listed, status).count
-                        Card {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(status.title)
-                                    .font(Face.at(12, .semibold)).textCase(.uppercase).tracking(0.9)
-                                    .foregroundStyle(status.colour)
-                                Text("\(count)")
-                                    .figure(34, value: Double(count))
-                                    .foregroundStyle(Ink.head)
-                            }
-                        }
-                    }
-                }
-                let building = Records.group(listed, .building)
-                if !building.isEmpty {
-                    SectionHeader(title: "Building now")
-                    CardColumns(rowSpacing: 18) {
-                        ForEach(building) { tile($0, line: $0.next.map { $0.isEmpty ? "" : "Next: \($0)" } ?? "") }
-                    }
-                }
-                if !moments.isEmpty {
-                    SectionHeader(title: "Chronology", trailing: frame.title)
-                    Card { ChronologyLine(moments: moments, frame: frame, open: open) }
-                }
-                let quiet = Records.quiet(listed)
-                if !quiet.isEmpty {
-                    SectionHeader(title: "Gone quiet", trailing: "\(quiet.count)")
-                    CardColumns(rowSpacing: 18) {
-                        ForEach(quiet) { tile($0, line: $0.idle().map { "Not touched for \($0) days" } ?? "") }
-                    }
-                }
-            }
-            .page(width: Wide.full)
-        }
-        .scrollIndicators(.hidden)
-        .background(Ink.ground)
-        .toolbar(.hidden, for: .navigationBar)
-    }
-
-    private func tile(_ project: RecordProject, line: String) -> some View {
-        Button { open(project.id) } label: {
-            Card {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(project.name)
-                        .font(Face.style(.headline))
-                        .foregroundStyle(Ink.head)
-                    if !line.isEmpty {
-                        Text(line)
-                            .font(Face.style(.subheadline))
+        HStack(alignment: .top, spacing: 14) {
+            ForEach(RecordStatus.allCases) { status in
+                let count = Records.group(projects, status).count
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(count)")
+                        .figure(52, value: Double(count))
+                        .foregroundStyle(count == 0 ? Ink.idle : Ink.head)
+                    HStack(spacing: 6) {
+                        Circle().fill(status.colour).frame(width: 8, height: 8)
+                        Text(status.title)
+                            .font(Face.style(.subheadline, .semibold))
                             .foregroundStyle(Ink.body)
-                            .multilineTextAlignment(.leading)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
             }
         }
-        .buttonStyle(.plain)
-        .pointer()
+        .padding(.horizontal, 4)
     }
 }
 
 /// One project: where it stands, what's next, payment, what GitHub and Claude say is happening, where it
-/// came from, what came of it, its history. `open` picks another project beside the list (iPad); without
+/// came from, what came of it, its history. `open` opens another project over this one (iPad); without
 /// it, lineage pushes the other project's page (iPhone).
 struct CommandDetail: View {
     let project: RecordProject
@@ -761,6 +756,8 @@ struct CommandDetail: View {
     let open: ((String) -> Void)?
     @Environment(RegisterStore.self) private var register
     @Environment(\.openURL) private var openURL
+    @Environment(\.horizontalSizeClass) private var size
+    private var wide: Bool { size == .regular }
 
     var body: some View {
         let status = RecordStatus(rawValue: project.status ?? "") ?? .paused
@@ -794,23 +791,45 @@ struct CommandDetail: View {
                         .foregroundStyle(Ink.body)
                 }
 
-                // Side by side where there's room (iPad); stacked on the phone.
+                // In columns across the screen on iPad; one under another on the phone.
+                if wide {
+                    CardColumns { sections(facts, parent: parent, children: children) }
+                } else {
+                    sections(facts, parent: parent, children: children)
+                }
+            }
+            .page(width: wide ? Wide.full : Wide.column)
+        }
+        .scrollIndicators(.hidden)
+        .background(Ink.ground)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// A heading and its card, which stay together when the page is in columns.
+    private func block(@ViewBuilder _ content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: wide ? 8 : 18, content: content)
+    }
+
+    @ViewBuilder
+    private func sections(_ facts: ProjectFacts, parent: RecordProject?, children: [RecordProject]) -> some View {
+                // Side by side where there's room; stacked where there isn't.
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .top, spacing: 12) { standing.frame(minWidth: 260); payment.frame(minWidth: 200) }
                     VStack(alignment: .leading, spacing: 12) { standing; payment }
                 }
 
                 if let frames = project.live?.frames {
-                    versions(frames)
+                    block { versions(frames) }
                 }
 
-                ProjectRegister(facts: facts)
+                VStack(alignment: .leading, spacing: 18) { ProjectRegister(facts: facts) }
 
                 if let live = project.live {
-                    activity(live)
+                    block { activity(live) }
                 }
 
                 if let milestones = project.live?.milestones, !milestones.isEmpty {
+                    block {
                     SectionHeader(title: "Milestones")
                     Card {
                         VStack(alignment: .leading, spacing: 12) {
@@ -819,9 +838,11 @@ struct CommandDetail: View {
                             }
                         }
                     }
+                    }
                 }
 
                 if parent != nil || !children.isEmpty {
+                    block {
                     SectionHeader(title: "Lineage")
                     Card {
                         VStack(alignment: .leading, spacing: 10) {
@@ -831,10 +852,12 @@ struct CommandDetail: View {
                             ForEach(children) { lineage("Led to", $0) }
                         }
                     }
+                    }
                 }
 
                 let within = Records.within(project, in: all)
                 if !within.isEmpty {
+                    block {
                     SectionHeader(title: "Inside", trailing: "\(within.count)")
                     Card {
                         VStack(alignment: .leading, spacing: 14) {
@@ -844,9 +867,11 @@ struct CommandDetail: View {
                             ForEach(within) { insideRow($0) }
                         }
                     }
+                    }
                 }
 
                 if let history = project.history, !history.isEmpty {
+                    block {
                     SectionHeader(title: "History")
                     Card {
                         VStack(alignment: .leading, spacing: 12) {
@@ -855,20 +880,17 @@ struct CommandDetail: View {
                             }
                         }
                     }
+                    }
                 }
 
                 if let repos = project.repos, !repos.isEmpty {
+                    block {
                     SectionHeader(title: "Code")
                     Text(repos.joined(separator: "  ·  "))
                         .font(Face.style(.footnote))
                         .foregroundStyle(Ink.muted)
+                    }
                 }
-            }
-            .page()
-        }
-        .scrollIndicators(.hidden)
-        .background(Ink.ground)
-        .navigationBarTitleDisplayMode(.inline)
     }
 
     /// Pushes and Claude messages, then the latest changes, each with its conversation one tap away.

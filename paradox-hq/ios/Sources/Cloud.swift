@@ -148,6 +148,8 @@ actor CloudAccount {
     private var access: String? = nil
     private var expires: Date = .distantPast
     private(set) var userID: String? = nil
+    /// Goes up with each sign-out, so an answer already on its way can't sign back in.
+    private var ended = 0
 
     init(config: CloudConfig) { self.config = config }
 
@@ -177,13 +179,9 @@ actor CloudAccount {
 
     /// Ends the sign-in on this phone. The address and password stay for the sign-in
     /// page; `byHand` (Sign out was chosen) stops them being used without being asked.
-    /// `forgetting` drops the address and password as well (an account this device doesn't belong to).
-    func signOut(byHand: Bool = true, forgetting: Bool = false) {
+    func signOut(byHand: Bool = true) {
+        ended += 1
         Keychain.delete(Self.renewalKey)
-        if forgetting {
-            Keychain.delete(Self.emailKey)
-            Keychain.delete(Self.passwordKey)
-        }
         if byHand { UserDefaults.standard.set(true, forKey: Self.leftKey) }
         access = nil
         userID = nil
@@ -223,10 +221,17 @@ actor CloudAccount {
         request.setValue(config.key, forHTTPHeaderField: "apikey")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(body)
+        let before = ended
         let (data, response) = try await URLSession.shared.data(for: request)
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard code == 200 else { throw CloudError.read(data, code: code) }
         let pass = try JSONDecoder().decode(Pass.self, from: data)
+        guard ended == before else { throw CloudError(code: 499, message: "Signed out of the dashboard.") }
+        // Whose device this is comes before anything is kept: a pass that isn't theirs is never saved,
+        // not even for a moment.
+        guard Entry.claim(pass.user?.id ?? userID ?? "", email: pass.user?.email ?? "") else {
+            throw CloudError(code: 403, message: "This device belongs to another account. Only that account can open it.")
+        }
         access = pass.access_token
         expires = Date().addingTimeInterval(pass.expires_in)
         userID = pass.user?.id ?? userID

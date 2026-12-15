@@ -166,9 +166,12 @@ enum Background {
         schedule()
         guard let key = Keychain.get(MoneyStore.keyName),
               let snapshot = try? await StripeClient(key: key).snapshot(since: MoneyStore.horizon(now: .now)) else { return }
+        // Asked again after every wait: someone may have signed out meanwhile.
+        guard Entry.open else { return Bridge.clear() }
         let result = Herald.digest(snapshot, seen: Herald.load())
         for announcement in result.announcements where Notifier.wants(announcement.kind) {
             await Notifier.post(announcement)
+            guard Entry.open else { return Bridge.clear() }
         }
         Herald.save(result.seen)
 
@@ -280,5 +283,6 @@ enum Bridge {
             WidgetCenter.shared.reloadAllTimelines()
         }
         await Notifier.remind(of: deadlines, now: now)
+        if !Entry.open { clear() }
     }
 }

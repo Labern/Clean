@@ -20,6 +20,14 @@ struct ColumnTests {
         #expect(Columns.place([100, 300, 50, 50], in: 2, spacing: 10) == [0, 1, 0, 0])
     }
 
+    @Test func aWideCardTakesTwoColumns() {
+        #expect(Columns.place([200, 50, 50, 80], spans: [2, 1, 1, 1], in: 3, spacing: 10) == [0, 2, 2, 2])
+        #expect(Columns.tops([200, 50, 50], [0, 2, 2], spans: [2], in: 3, spacing: 10).tops == [0, 0, 60])
+        // One column: a wide card is an ordinary one.
+        #expect(Columns.place([200, 50], spans: [2, 1], in: 1, spacing: 10) == [0, 0])
+        #expect(Columns.height([200, 50], [0, 0], spans: [2, 1], in: 1, spacing: 10) == 260)
+    }
+
     @Test func anEmptyCardTakesNoRoom() {
         #expect(Columns.place([0, 100, 100], in: 2, spacing: 10) == [0, 0, 1])
         #expect(Columns.height([0, 100], [0, 0], in: 1, spacing: 10) == 100)
@@ -105,8 +113,8 @@ struct PadRenders {
         let only = ProcessInfo.processInfo.environment["RENDER_ONLY"]
         for shape in Self.sizes {
             // "centre-project" is the command centre with a project open.
-            for screen in [Screen.today, .projects, .board, .notes, .money, .company, .centre].map(\.rawValue) + ["centre-project"] {
-                if !shape.wide, screen == "board" || screen.hasPrefix("centre") { continue }
+            for screen in [Screen.today, .projects, .board, .notes, .money, .company, .centre].map(\.rawValue) + ["centre-project", "board-project", "note"] {
+                if !shape.wide, screen.hasPrefix("board") || screen.hasPrefix("centre") { continue }
                 let name = "\(shape.name)-\(screen)"
                 if let only, !name.contains(only) { continue }
                 UserDefaults.standard.register(defaults: ["screen": screen])

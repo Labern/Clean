@@ -244,15 +244,6 @@ nonisolated struct CloudState: Codable, Sendable {
             } else {
                 try await account.signIn(email: address, password: password)
             }
-            // What is kept on this device belongs to whoever signed in first. Anyone else is turned away,
-            // or they would be shown it.
-            let user = await account.userID?.lowercased() ?? ""
-            guard Entry.admits(user, owner: UserDefaults.standard.string(forKey: Entry.ownerKey)) else {
-                await account.signOut(forgetting: true)
-                refusal = "This \(Device.name) holds another account's work. To change account, delete the app and install it again."
-                return false
-            }
-            UserDefaults.standard.set(user, forKey: Entry.ownerKey)
             signedIn = true
             self.email = account.email ?? address
             refusal = ""
@@ -347,9 +338,6 @@ nonisolated struct CloudState: Codable, Sendable {
             let user = await account.userID ?? ""
             var state = load()
             if state.account != user { state = CloudState(account: user) }
-            if !user.isEmpty, UserDefaults.standard.string(forKey: Entry.ownerKey) == nil {
-                UserDefaults.standard.set(user.lowercased(), forKey: Entry.ownerKey)
-            }
 
             // Everything on the server.
             var remote: [CloudTable: [CloudRow]] = [:]
@@ -728,8 +716,26 @@ nonisolated enum Entry {
     static let ownerKey = "cloud-owner"
     static let installedKey = "installed"
 
-    static func admits(_ user: String, owner: String?) -> Bool {
-        !user.isEmpty && (owner == nil || owner == user)
+    /// The first account to sign in owns the device: its number and its address. Either is enough, so an
+    /// account made again under the same address isn't shut out of its own work.
+    static func admits(_ user: String, email: String = "", owner: String?) -> Bool {
+        guard !user.isEmpty else { return false }
+        guard let owner, !owner.isEmpty else { return true }
+        let held = owner.split(separator: "|").map(String.init)
+        return held.contains(user) || (!email.isEmpty && held.contains(email))
+    }
+
+    /// In the Keychain, which outlives the app as the copies of the work do: deleting the app doesn't
+    /// hand those to the next account.
+    static var owner: String? { Keychain.get(ownerKey) ?? UserDefaults.standard.string(forKey: ownerKey) }
+
+    /// True when this account may come in; the first one to ask becomes the owner.
+    static func claim(_ user: String, email: String) -> Bool {
+        let user = user.lowercased(), email = email.lowercased()
+        guard admits(user, email: email, owner: owner) else { return false }
+        let mine = [user, email].filter { !$0.isEmpty }.joined(separator: "|")
+        if Keychain.get(ownerKey) != mine, !email.isEmpty || Keychain.get(ownerKey) == nil { Keychain.set(mine, for: ownerKey) }
+        return true
     }
 
     /// iOS keeps Keychain items when an app is deleted, the sign-in among them. A new install must ask again,

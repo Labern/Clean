@@ -13,10 +13,6 @@ struct ProjectsView: View {
     /// On iPad, To-do and Projects are sections of their own: this one shows only that pane, without the switch.
     var fixed: Pane? = nil
     @Environment(\.horizontalSizeClass) private var size
-    /// On iPad, the project chosen in the list beside it.
-    @State private var chosen: Project? = nil
-    /// On iPad, the line of My list open beside it.
-    @State private var beside = Beside()
     @Environment(Deck.self) private var deck: Deck?
     private var showing: Pane { fixed ?? pane }
 
@@ -78,52 +74,14 @@ struct ProjectsView: View {
 
     var body: some View {
         if fixed == .projects, size == .regular {
-            board
+            ProjectBoard(projects: projects, adding: $adding)
+                .onAppear(perform: take)
+                .onChange(of: deck?.newProject) { take() }
         } else if fixed == .todo, size == .regular {
-            desk
+            TodoBoard(projects: projects)
         } else {
             stack
         }
-    }
-
-    /// iPad To-do: My list on the left; beside it the line that was tapped, or what's next everywhere else.
-    private var desk: some View {
-        NavigationSplitView {
-            NavigationStack(path: $path) {
-                Group {
-                    if let mine = projects.first(where: \.isPersonal) {
-                        ProjectDetail(project: mine)
-                    } else {
-                        projectList
-                    }
-                }
-                .toolbar(.hidden, for: .navigationBar)
-                .navigationDestination(for: Note.self) { NoteEditor(note: $0) }
-            }
-            .environment(beside)
-            .flushTop()
-            .navigationSplitViewColumnWidth(min: Wide.listMin, ideal: 460, max: 620)
-        } detail: {
-            NavigationStack {
-                if let item = beside.item, !item.isGone {
-                    ItemPage(item: item, tint: Ink.tint(item.owner?.tint ?? 0xFFFFFF))
-                        .id(item.persistentModelID)
-                        .environment(\.leave, Leave { beside.item = nil })
-                } else {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 22) {
-                            Heading(title: "Next", detail: "Every project")
-                            FocusNow(projects: projects.filter { !$0.isPersonal }) { beside.item = $0 }
-                        }
-                        .page(width: Wide.full)
-                    }
-                    .scrollIndicators(.hidden)
-                    .background(Ink.ground)
-                    .toolbar(.hidden, for: .navigationBar)
-                }
-            }
-        }
-        .navigationSplitViewStyle(.balanced)
     }
 
     /// The phone's layout: one page at a time.
@@ -156,50 +114,11 @@ struct ProjectsView: View {
         }
     }
 
-    /// iPad: every project on the left, the chosen one open beside it.
-    private var board: some View {
-        NavigationSplitView {
-            projectList
-                .flushTop()
-                .navigationSplitViewColumnWidth(min: Wide.listMin, ideal: Wide.listIdeal, max: Wide.listMax)
-                .toolbar(.hidden, for: .navigationBar)
-                .sheet(isPresented: $adding) { ProjectEditor(project: nil) }
-        } detail: {
-            NavigationStack {
-                if let chosen, !chosen.isGone {
-                    ProjectDetail(project: chosen)
-                        .id(chosen.persistentModelID)
-                        .environment(\.leave, Leave { self.chosen = nil })
-                        // A note opened from the project is pushed, so deleting it goes back to the project.
-                        .navigationDestination(for: Note.self) { NoteEditor(note: $0).environment(\.leave, nil) }
-                } else {
-                    Text(projects.contains { !$0.isPersonal } ? "Choose a project." : "No projects yet.")
-                        .font(Face.style(.body))
-                        .foregroundStyle(Ink.muted)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(Ink.ground)
-                }
-            }
-        }
-        .navigationSplitViewStyle(.balanced)
-        .onAppear {
-            // The first project is open beside the list, so the pane is never empty.
-            if chosen == nil { chosen = projects.first { !$0.isPersonal } }
-            take()
-        }
-        .onChange(of: deck?.newProject) { take() }
-    }
-
     /// New Project, from the menu bar.
     private func take() {
         guard let deck, deck.newProject else { return }
         deck.newProject = false
         adding = true
-    }
-
-    /// Opens a project: pushed on the phone, beside the list on iPad.
-    private func open(_ project: Project) {
-        if fixed == .projects, size == .regular { chosen = project } else { path.append(project) }
     }
 
     /// A list, so a project can be held and dragged to a new place like any line.
@@ -210,16 +129,9 @@ struct ProjectsView: View {
                 .bareRow(top: 8)
             ForEach(shown) { project in
                 Button {
-                    open(project)
+                    path.append(project)
                 } label: {
                     ProjectCard(project: project)
-                        .overlay {
-                            // On iPad, the project open beside the list is outlined.
-                            if chosen === project, size == .regular {
-                                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                    .strokeBorder(Ink.tint(project.tint), lineWidth: 2)
-                            }
-                        }
                 }
                 .buttonStyle(.plain)
                 .pointer()
@@ -277,6 +189,8 @@ private extension View {
 
 struct ProjectCard: View {
     let project: Project
+    /// On iPad there is room for the next few lines, not only the first.
+    var lines = 1
 
     var body: some View {
         let tally = project.tally
@@ -307,8 +221,26 @@ struct ProjectCard: View {
                     }
                 }
                 Meter(done: tally.done, total: tally.total, color: tint)
+                if lines > 1, project.openItems.count > 1 {
+                    VStack(alignment: .leading, spacing: 9) {
+                        ForEach(project.openItems.prefix(lines)) { item in
+                            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                Circle().fill(tint).frame(width: 6, height: 6).offset(y: -2)
+                                Text(item.title)
+                                    .font(Face.style(.subheadline))
+                                    .foregroundStyle(Ink.body)
+                                    .lineLimit(1)
+                            }
+                        }
+                    }
+                }
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    if let next = project.openItems.first {
+                    if lines > 1, project.openItems.count > 1 {
+                        let more = project.openItems.count - lines
+                        Text(more > 0 ? "\(more) more" : "")
+                            .font(Face.style(.caption))
+                            .foregroundStyle(Ink.muted)
+                    } else if let next = project.openItems.first {
                         Text("Next")
                             .font(Face.style(.caption, .semibold))
                             .foregroundStyle(Ink.muted)
@@ -342,8 +274,9 @@ struct ProjectDetail: View {
     @Environment(RegisterStore.self) private var register
     @Environment(RecordStore.self) private var record
     @State private var opened: FocusItem? = nil
-    /// On iPad, My list opens its lines beside it.
-    @Environment(Beside.self) private var beside: Beside?
+    /// On iPad the page is the whole screen: its lines on one side, everything known about it on the other.
+    @Environment(\.horizontalSizeClass) private var size
+    private var wide: Bool { size == .regular }
     @State private var editingProject = false
     @State private var drafting: FocusItem? = nil
     @State private var showDone = false
@@ -356,6 +289,7 @@ struct ProjectDetail: View {
         let tally = project.tally
         let facts = project.isPersonal ? nil : register.facts(project, record.projects)
 
+        HStack(spacing: 0) {
         List {
             Section {
                 VStack(alignment: .leading, spacing: 12) {
@@ -399,26 +333,7 @@ struct ProjectDetail: View {
                     .foregroundStyle(Ink.muted)
             }
 
-            // Its ideas and its Claude sessions, as on the site.
-            if let facts, ProjectRegister.any(facts, register, record.projects) {
-                Section {
-                    ProjectRegister(facts: facts)
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                }
-            }
-
-            // What has been built for it, read from GitHub, each change with its conversation.
-            if !project.isPersonal {
-                ProjectWork(project: project)
-            }
-
-            ProjectNotes(project: project) {
-                let note = Note(project: project)
-                context.insert(note)
-                freshNote = note
-            }
+            if !wide { about(facts) }
 
             if !done.isEmpty {
                 Section {
@@ -459,15 +374,24 @@ struct ProjectDetail: View {
         .contentMargins(.top, 0, for: .scrollContent)
         .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom) {
+            AddBar(project: project, tint: tint)
+        }
+        if wide {
+            List { about(facts) }
+                .listStyle(.insetGrouped)
+                .contentMargins(.top, 0, for: .scrollContent)
+                .scrollContentBackground(.hidden)
+        }
+        }
+        .frame(maxWidth: Wide.full)
+        .frame(maxWidth: .infinity)
         .background(Ink.ground)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Edit") { editingProject = true }
             }
-        }
-        .safeAreaInset(edge: .bottom) {
-            AddBar(project: project, tint: tint)
         }
         .navigationDestination(item: $freshNote) { NoteEditor(note: $0).environment(\.leave, nil) }
         .navigationDestination(item: $opened) { ItemPage(item: $0, tint: tint).environment(\.leave, nil) }
@@ -479,8 +403,33 @@ struct ProjectDetail: View {
 }
 
 extension ProjectDetail {
+    /// Its ideas and Claude sessions, what has been built for it, and its notes.
+    @ViewBuilder
+    private func about(_ facts: ProjectFacts?) -> some View {
+            // Its ideas and its Claude sessions, as on the site.
+            if let facts, ProjectRegister.any(facts, register, record.projects) {
+                Section {
+                    ProjectRegister(facts: facts)
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                }
+            }
+
+            // What has been built for it, read from GitHub, each change with its conversation.
+            if !project.isPersonal {
+                ProjectWork(project: project)
+            }
+
+            ProjectNotes(project: project) {
+                let note = Note(project: project)
+                context.insert(note)
+                freshNote = note
+            }
+    }
+
     private func show(_ item: FocusItem) {
-        if let beside { beside.item = item } else { opened = item }
+        opened = item
     }
 }
 

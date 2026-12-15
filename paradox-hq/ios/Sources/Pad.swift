@@ -3,7 +3,9 @@ import SwiftData
 
 // What the iPad has that the phone doesn't: columns that fill whatever width the window has,
 // the menu bar and its keyboard shortcuts, windows of their own for a note or a project,
-// and detail shown beside a page. None of it is reached at the phone's width.
+// and a panel for one line or payment. None of it is reached at the phone's width.
+// There is no column of sections and no list down the left (Londaro, 2026-12-15: "A column on the
+// left? Really?"): `Stage.swift` has the bar along the top, and every section is the whole screen.
 
 // MARK: - Columns
 
@@ -13,45 +15,65 @@ nonisolated enum Columns {
     static let narrowest: CGFloat = 340
     static let most = 4
 
-    static func count(width: CGFloat, spacing: CGFloat) -> Int {
+    static func count(width: CGFloat, spacing: CGFloat, narrowest: CGFloat = narrowest) -> Int {
         guard width.isFinite, width > 0 else { return 1 }
         return min(most, max(1, Int((width + spacing) / (narrowest + spacing))))
     }
 
-    static func place(_ heights: [CGFloat], in count: Int, spacing: CGFloat) -> [Int] {
+    /// How far down each card starts, and how tall the page comes out.
+    static func tops(_ heights: [CGFloat], _ places: [Int], spans: [Int] = [], in count: Int, spacing: CGFloat) -> (tops: [CGFloat], height: CGFloat) {
         var tall = [CGFloat](repeating: 0, count: max(1, count))
-        return heights.map { height in
+        var tops: [CGFloat] = []
+        for (index, height) in heights.enumerated() {
+            let columns = places[index]..<min(tall.count, places[index] + span(spans, index, count))
+            let top = tall[columns].max() ?? 0
+            tops.append(top)
             // An empty card takes no room, so it doesn't move what follows it.
-            let column = tall.indices.min { tall[$0] < tall[$1] } ?? 0
-            if height > 0 { tall[column] += height + spacing }
-            return column
+            if height > 0 { for column in columns { tall[column] = top + height + spacing } }
+        }
+        return (tops, max(0, (tall.max() ?? 0) - spacing))
+    }
+
+    private static func span(_ spans: [Int], _ index: Int, _ count: Int) -> Int {
+        min(max(1, count), max(1, index < spans.count ? spans[index] : 1))
+    }
+
+    static func place(_ heights: [CGFloat], spans: [Int] = [], in count: Int, spacing: CGFloat) -> [Int] {
+        var tall = [CGFloat](repeating: 0, count: max(1, count))
+        return heights.enumerated().map { index, height in
+            let wide = span(spans, index, count)
+            // Where it would start highest; the leftmost of equals.
+            let starts = (0...(tall.count - wide)).map { (column: $0, top: tall[$0..<($0 + wide)].max() ?? 0) }
+            let best = starts.min { $0.top < $1.top } ?? (0, 0)
+            if height > 0 { for column in best.column..<(best.column + wide) { tall[column] = best.top + height + spacing } }
+            return best.column
         }
     }
 
     /// The tallest column.
-    static func height(_ heights: [CGFloat], _ places: [Int], in count: Int, spacing: CGFloat) -> CGFloat {
-        var tall = [CGFloat](repeating: 0, count: max(1, count))
-        for (height, column) in zip(heights, places) where height > 0 {
-            tall[column] += tall[column] > 0 ? height + spacing : height
-        }
-        return tall.max() ?? 0
+    static func height(_ heights: [CGFloat], _ places: [Int], spans: [Int] = [], in count: Int, spacing: CGFloat) -> CGFloat {
+        tops(heights, places, spans: spans, in: count, spacing: spacing).height
     }
 
     /// Cards stay in their columns while they grow and fold; they are dealt again only when that
     /// would make the page a good deal shorter, so ticking a line never sends a card across the screen.
-    static func settle(_ heights: [CGFloat], kept: [Int], in count: Int, spacing: CGFloat) -> [Int] {
-        let fresh = place(heights, in: count, spacing: spacing)
-        guard kept.count == heights.count, kept.allSatisfy({ $0 < count }) else { return fresh }
-        let now = height(heights, kept, in: count, spacing: spacing)
-        let best = height(heights, fresh, in: count, spacing: spacing)
+    static func settle(_ heights: [CGFloat], kept: [Int], spans: [Int] = [], in count: Int, spacing: CGFloat) -> [Int] {
+        let fresh = place(heights, spans: spans, in: count, spacing: spacing)
+        guard kept.count == heights.count, kept.indices.allSatisfy({ kept[$0] + span(spans, $0, count) <= count }) else { return fresh }
+        let now = height(heights, kept, spans: spans, in: count, spacing: spacing)
+        let best = height(heights, fresh, spans: spans, in: count, spacing: spacing)
         return now > best * 1.3 ? fresh : kept
     }
 }
+
+/// How many columns a card takes, where there are that many.
+private nonisolated struct CardSpan: LayoutValueKey { static let defaultValue = 1 }
 
 /// Cards in as many columns as fit the window, from one to four.
 struct CardColumns: SwiftUI.Layout {
     var spacing: CGFloat = 18
     var rowSpacing: CGFloat = 22
+    var narrowest: CGFloat = Columns.narrowest
 
     struct Cache {
         var places: [Int] = []
@@ -64,49 +86,36 @@ struct CardColumns: SwiftUI.Layout {
         if cache.places.count != subviews.count { cache.places = [] }
     }
 
-    private func arrange(_ width: CGFloat, _ subviews: Subviews, _ cache: inout Cache) -> (column: CGFloat, heights: [CGFloat]) {
-        let count = Columns.count(width: width, spacing: spacing)
+    private func arrange(_ width: CGFloat, _ subviews: Subviews, _ cache: inout Cache) -> (column: CGFloat, widths: [CGFloat], heights: [CGFloat], spans: [Int]) {
+        let count = Columns.count(width: width, spacing: spacing, narrowest: narrowest)
         let column = max(0, (width - spacing * CGFloat(count - 1)) / CGFloat(count))
-        let heights = subviews.map { $0.sizeThatFits(ProposedViewSize(width: column, height: nil)).height }
-        cache.places = Columns.settle(heights, kept: cache.count == count ? cache.places : [], in: count, spacing: rowSpacing)
+        let spans = subviews.map { min(count, max(1, $0[CardSpan.self])) }
+        let widths = spans.map { column * CGFloat($0) + spacing * CGFloat($0 - 1) }
+        let heights = zip(subviews, widths).map { $0.sizeThatFits(ProposedViewSize(width: $1, height: nil)).height }
+        cache.places = Columns.settle(heights, kept: cache.count == count ? cache.places : [], spans: spans, in: count, spacing: rowSpacing)
         cache.count = count
-        return (column, heights)
+        return (column, widths, heights, spans)
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
         let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? Wide.column
-        let (_, heights) = arrange(width, subviews, &cache)
-        return CGSize(width: width, height: Columns.height(heights, cache.places, in: cache.count, spacing: rowSpacing))
+        let (_, _, heights, spans) = arrange(width, subviews, &cache)
+        return CGSize(width: width, height: Columns.height(heights, cache.places, spans: spans, in: cache.count, spacing: rowSpacing))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
-        let (column, heights) = arrange(bounds.width, subviews, &cache)
-        var tops = [CGFloat](repeating: bounds.minY, count: max(1, cache.count))
+        let (column, widths, heights, spans) = arrange(bounds.width, subviews, &cache)
+        let tops = Columns.tops(heights, cache.places, spans: spans, in: cache.count, spacing: rowSpacing).tops
         for (index, subview) in subviews.enumerated() {
-            let at = cache.places[index]
-            subview.place(at: CGPoint(x: bounds.minX + CGFloat(at) * (column + spacing), y: tops[at]),
-                          anchor: .topLeading, proposal: ProposedViewSize(width: column, height: heights[index]))
-            if heights[index] > 0 { tops[at] += heights[index] + rowSpacing }
+            subview.place(at: CGPoint(x: bounds.minX + CGFloat(cache.places[index]) * (column + spacing), y: bounds.minY + tops[index]),
+                          anchor: .topLeading, proposal: ProposedViewSize(width: widths[index], height: heights[index]))
         }
     }
 }
 
-/// When the sections are a bar along the top (an iPad held upright), the system moves a split view's
-/// list below that bar and then leaves the same space again inside it. This takes the second one back.
-private struct FlushTop: ViewModifier {
-    @State private var extra: CGFloat = 0
-
-    func body(content: Content) -> some View {
-        content
-            .padding(.top, -extra)
-            .onGeometryChange(for: CGFloat.self) { proxy in
-                proxy.frame(in: .global).minY > 60 ? proxy.safeAreaInsets.top : 0
-            } action: { extra = $0 }
-    }
-}
-
 extension View {
-    func flushTop() -> some View { modifier(FlushTop()) }
+    /// A card this many columns wide.
+    func span(_ columns: Int) -> some View { layoutValue(key: CardSpan.self, value: columns) }
 
     /// The pointer lifts what it is over, as it does in Apple's own apps.
     func pointer(_ radius: CGFloat = 16) -> some View {
@@ -128,6 +137,9 @@ extension View {
     var newProject = false
     /// Goes up each time Refresh is chosen.
     var refreshes = 0
+    /// A refresh is under way, and how many have finished: the stars in the bar along the top turn, then play.
+    var working = false
+    var refreshed = 0
 
     init(_ screen: Screen) { self.screen = screen }
 
@@ -160,9 +172,11 @@ struct DeckCommands: Commands {
     @FocusedValue(Deck.self) private var deck
     let container: ModelContainer
 
-    static let places: [(name: String, screen: Screen, key: KeyEquivalent)] = [
-        ("Work", .today, "1"), ("To-do", .projects, "2"), ("Projects", .board, "3"), ("Notes", .notes, "4"),
-        ("Money", .money, "5"), ("Company", .company, "6"), ("Command centre", .centre, "7"),
+    static let places: [(name: String, symbol: String, screen: Screen, key: KeyEquivalent)] = [
+        ("Work", "star.fill", .today, "1"), ("To-do", "checklist", .projects, "2"),
+        ("Projects", "square.stack.3d.up.fill", .board, "3"), ("Notes", "note.text", .notes, "4"),
+        ("Money", "chart.bar.fill", .money, "5"), ("Company", "building.columns.fill", .company, "6"),
+        ("Command centre", "square.grid.2x2.fill", .centre, "7"),
     ]
 
     var body: some Commands {
@@ -197,11 +211,6 @@ struct DeckCommands: Commands {
 }
 
 // MARK: - Beside the page
-
-/// The to-do line open beside My list on iPad. Absent where a line opens as a page of its own.
-@MainActor @Observable final class Beside {
-    var item: FocusItem? = nil
-}
 
 /// The payment or customer open beside Money on iPad. Absent where they open as pages.
 @MainActor @Observable final class MoneyPane {
@@ -290,22 +299,33 @@ struct LooseWindow: View {
     }
 }
 
-/// What holding a note or a project offers on iPad. The phone has no second window, so there it adds nothing.
-private struct Apart<Model: PersistentModel>: ViewModifier {
+/// "Open in New Window", for a menu. Nothing where there is only ever one window.
+struct ApartButton<Model: PersistentModel>: View {
     let model: Model
     let loose: (PersistentIdentifier) -> Loose
     @Environment(\.supportsMultipleWindows) private var several
     @Environment(\.openWindow) private var openWindow
 
+    var body: some View {
+        if several {
+            Button("Open in New Window", systemImage: "macwindow.badge.plus") {
+                // One made this moment has only a passing name until it is saved.
+                try? model.modelContext?.save()
+                openWindow(value: loose(model.persistentModelID))
+            }
+        }
+    }
+}
+
+/// What holding a note or a project offers on iPad. The phone has no second window, so there it adds nothing.
+private struct Apart<Model: PersistentModel>: ViewModifier {
+    let model: Model
+    let loose: (PersistentIdentifier) -> Loose
+    @Environment(\.supportsMultipleWindows) private var several
+
     func body(content: Content) -> some View {
         if several {
-            content.contextMenu {
-                Button("Open in New Window", systemImage: "macwindow.badge.plus") {
-                    // One made this moment has only a passing name until it is saved.
-                    try? model.modelContext?.save()
-                    openWindow(value: loose(model.persistentModelID))
-                }
-            }
+            content.contextMenu { ApartButton(model: model, loose: loose) }
         } else {
             content
         }
