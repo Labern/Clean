@@ -150,6 +150,8 @@ struct WorkCard: View {
                             }
                             .chartXAxis(.hidden)
                             .chartYAxis(.hidden)
+                            // From nought up: a stretch with nothing in it is flat, not a wall of full bars.
+                            .chartYScale(domain: 0...Double(max(1, bars.map(\.amount).max() ?? 1)))
                             .chartXSelection(value: $touched)
                             .sensoryFeedback(.selection, trigger: picked?.date)
                             .frame(height: 64)

@@ -61,6 +61,8 @@ struct TodayView: View {
     @Environment(SiteMonitor.self) private var site
     @Environment(FeedSync.self) private var feed
     @Environment(WorkStore.self) private var work
+    @Environment(RegisterStore.self) private var register
+    @Environment(CloudSync.self) private var cloud
     @Environment(\.modelContext) private var context
     @Query(sort: \Project.order) private var projects: [Project]
     @Query(sort: \Deadline.date) private var deadlines: [Deadline]
@@ -75,7 +77,7 @@ struct TodayView: View {
     /// An iPad with room: the cards go in two columns.
     private var wide: Bool { size == .regular }
 
-    static let names = ["work": "Work", "mylist": "My list", "focus": "Projects", "needs": "Needs you", "balance": "This month"]
+    static let names = ["work": "Work", "mylist": "My list", "focus": "Projects", "needs": "Needs you", "claude": "Claude needs you", "ideas": "Ideas", "balance": "This month"]
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -119,6 +121,7 @@ struct TodayView: View {
                 await feed.pull(into: context)
                 await site.check()
                 await work.refresh(force: true)
+                await register.refresh(cloud: cloud, force: true)
                 // Done: the mark's five stars play, with a haptic.
                 refreshed += 1
             }
@@ -165,6 +168,10 @@ struct TodayView: View {
                 FocusNow(projects: projects.filter { !$0.isPersonal }) { path.append($0) }
             case "needs":
                 NeedsYou(needs: needs)
+            case "claude":
+                ClaudeCard()
+            case "ideas":
+                IdeasCard()
             default:
                 // The takings graph lives at the top of Money; the month and the balance stay here.
                 VStack(alignment: .leading, spacing: 22) {

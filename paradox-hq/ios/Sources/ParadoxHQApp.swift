@@ -18,6 +18,7 @@ struct ParadoxHQApp: App {
     @State private var work: WorkStore
     @State private var cloud: CloudSync
     @State private var record: RecordStore
+    @State private var register: RegisterStore
     @AppStorage("appearance") private var appearance: Appearance = .dark
     @AppStorage("typeface") private var typeface: Typeface = .system
     @AppStorage(Palette.accentKey) private var accent = 0
@@ -49,6 +50,7 @@ struct ParadoxHQApp: App {
         _work = State(initialValue: WorkStore())
         _cloud = State(initialValue: CloudSync())
         _record = State(initialValue: RecordStore())
+        _register = State(initialValue: RegisterStore())
         Seed.run(container.mainContext)
         if !Launch.unlocked { Starter.run(container.mainContext) }
         Seed.sampleNotes(container.mainContext)
@@ -68,6 +70,7 @@ struct ParadoxHQApp: App {
                 .environment(work)
                 .environment(cloud)
                 .environment(record)
+                .environment(register)
                 .preferredColorScheme(appearance.scheme)
                 // Text with no font of its own follows the typeface too; a change redraws everything.
                 .font(Face.style(.body))
@@ -93,6 +96,8 @@ struct Gate: View {
     @Environment(IconShelf.self) private var shelf
     @Environment(WorkStore.self) private var work
     @Environment(CloudSync.self) private var cloud
+    @Environment(RecordStore.self) private var record
+    @Environment(RegisterStore.self) private var register
     @Environment(Profile.self) private var profile
     @Environment(\.scenePhase) private var phase
     @Environment(\.modelContext) private var context
@@ -176,6 +181,8 @@ struct Gate: View {
         await site.check()
         await Bridge.publish(money: money, site: site, context: context)
         await work.refresh()
+        await record.refresh(cloud: cloud)
+        await register.refresh(cloud: cloud)
     }
 }
 

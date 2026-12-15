@@ -160,7 +160,7 @@ nonisolated struct CloudState: Codable, Sendable {
     var refusal = ""
 
     @ObservationIgnored private let account: CloudAccount?
-    @ObservationIgnored private let api: CloudAPI?
+    @ObservationIgnored let api: CloudAPI?
     @ObservationIgnored private var socket: CloudSocket? = nil
     @ObservationIgnored private var context: ModelContext? = nil
     @ObservationIgnored private weak var profile: Profile? = nil

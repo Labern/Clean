@@ -281,6 +281,8 @@ struct ProjectDetail: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
     @Environment(\.leave) private var leave
+    @Environment(RegisterStore.self) private var register
+    @Environment(RecordStore.self) private var record
     @State private var opened: FocusItem? = nil
     @State private var editingProject = false
     @State private var drafting: FocusItem? = nil
@@ -292,6 +294,7 @@ struct ProjectDetail: View {
         let open = project.openItems
         let done = project.doneItems
         let tally = project.tally
+        let facts = project.isPersonal ? nil : register.facts(project, record.projects)
 
         List {
             Section {
@@ -316,6 +319,7 @@ struct ProjectDetail: View {
                             .buttonStyle(.plain)
                         }
                     }
+                    if let facts { FactPills(facts: facts, hidingSite: facts.site == project.link) }
                 }
                 .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 8, trailing: 4))
                 .listRowBackground(Color.clear)
@@ -333,6 +337,16 @@ struct ProjectDetail: View {
                 Text(project.isPersonal ? "To do" : "Focus")
                     .font(Face.at(12, .semibold)).textCase(.uppercase).tracking(0.9)
                     .foregroundStyle(Ink.muted)
+            }
+
+            // Its ideas and its Claude sessions, as on the site.
+            if let facts, ProjectRegister.any(facts, register, record.projects) {
+                Section {
+                    ProjectRegister(facts: facts)
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                }
             }
 
             // What has been built for it, read from GitHub, each change with its conversation.
