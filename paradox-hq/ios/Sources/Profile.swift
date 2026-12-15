@@ -179,6 +179,11 @@ nonisolated struct Framing: Codable, Equatable, Sendable {
     /// Called whenever anything here changes, so it is sent on.
     @ObservationIgnored var onChange: (() -> Void)? = nil
 
+    /// There is a photo file here, or having none was chosen. When neither, what is worn says nothing about what was wanted.
+    var photoSettled: Bool {
+        FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) || UserDefaults.standard.bool(forKey: "profile-no-photo")
+    }
+
     /// The photo being worn, as bytes: the one chosen on the phone, or the one this build carries.
     var photoBytes: Data? {
         if let chosen = try? Data(contentsOf: file) { return chosen }
@@ -199,6 +204,33 @@ nonisolated struct Framing: Codable, Equatable, Sendable {
         if self.added != added { self.added = added }
         if self.worn != worn { self.worn = worn }
         if self.framing != framing { self.framing = framing }
+    }
+
+    /// All of it, for the locked file (see `Departure`).
+    nonisolated struct Kept: Codable, Equatable, Sendable {
+        var name: String
+        var worn: [String]
+        var added: [String]
+        var framing: Framing
+        /// The photo chosen here, if any, and whether having none was chosen.
+        var photo: Data?
+        var noPhoto: Bool
+    }
+
+    var kept: Kept {
+        Kept(name: name, worn: worn, added: added, framing: framing, photo: try? Data(contentsOf: file),
+             noPhoto: UserDefaults.standard.bool(forKey: "profile-no-photo"))
+    }
+
+    func putBack(_ kept: Kept) {
+        let tell = onChange
+        onChange = nil
+        if let data = kept.photo { takePhoto(data) } else if kept.noPhoto { takePhoto(nil) }
+        name = kept.name
+        worn = kept.worn
+        added = kept.added
+        framing = kept.framing
+        onChange = tell
     }
 
     /// Signed out: the name, the roles and the photo go. They come back from the server.

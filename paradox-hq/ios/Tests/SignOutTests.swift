@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 import SwiftData
+import UIKit
 @testable import ParadoxHQ
 
 /// A stand-in for the dashboard's server: tables in memory, answered over the app's own requests.
@@ -9,6 +10,8 @@ import SwiftData
         private let lock = NSLock()
         private var _tables: [String: [String: CloudRow]] = [:]
         private var _wrote: [String] = []
+        private var _photos: [String: Data] = [:]
+        var photos: [String: Data] { get { lock.withLock { _photos } } set { lock.withLock { _photos = newValue } } }
         private var _delay = 0.0, _down = false, _refuses = false, _asked = 0
         func with<T>(_ body: (Server) -> T) -> T { lock.withLock { body(self) } }
         var tables: [String: [String: CloudRow]] { get { lock.withLock { _tables } } set { lock.withLock { _tables = newValue } } }
@@ -50,6 +53,16 @@ import SwiftData
         if url.path().contains("auth/v1/token") {
             if server.refuses { return (400, Data(#"{"error_description":"refused"}"#.utf8)) }
             return (200, Data(#"{"access_token":"a","refresh_token":"r","expires_in":3600,"user":{"id":"u1","email":"a@example.com"}}"#.utf8))
+        }
+        // The photo: taken and handed back, as the real one does.
+        if let range = url.path().range(of: "storage/v1/object/") {
+            let path = url.path()[range.upperBound...].replacingOccurrences(of: "authenticated/", with: "")
+            if method == "POST" {
+                server.photos[path] = body
+                server.wrote.append("upload")
+                return (200, Data("{}".utf8))
+            }
+            return server.photos[path].map { (200, $0) } ?? (404, Data("{}".utf8))
         }
         guard url.path().contains("rest/v1/") else { return (404, Data("{}".utf8)) }
         let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "id" }?.value ?? ""
@@ -101,6 +114,7 @@ struct SignOutTests {
         tables["profiles"] = ["u1": ["id": .string("u1"), "name": .string("Server Name"), "worn": .array([.string("Writer")]), "roles": .array([]),
                                      "framing": .object(["x": .number(0.4), "y": .number(0.4), "zoom": .number(1.5)]), "photo": .null]]
         server.tables = tables
+        server.photos = [:]
         server.wrote = []
         server.asked = 0
     }
@@ -183,6 +197,134 @@ struct SignOutTests {
         await enter()
         #expect(server.tables["notes"]?.count == 2 && server.tables["deadlines"]?.isEmpty == true && server.tables["items"]?.count == 2)
         #expect(Set(server.wrote) == ["add notes", "delete deadlines"])
+        await leave()
+    }
+
+    /// Something else was unsent, so what was agreed is put back: the blanked profile must not read as an edit.
+    @Test func theProfileOnTheServerSurvivesUnsentWork() async throws {
+        Leaving.set(emptied: true, device.defaults)
+        await enter()
+        let before = server.tables["profiles"]
+        #expect(profile.name == "Server Name")
+        server.down = true
+        device.context.insert(Note(text: "Written offline"))
+        await leave()
+        server.down = false
+        server.wrote = []
+        await enter()
+        #expect(cloud.problem == "", "the sync finished")
+        #expect(server.tables["profiles"] == before)
+        #expect(profile.name == "Server Name" && profile.worn == ["Writer"])
+        #expect(server.wrote == ["add notes"])
+        await leave()
+    }
+
+    /// A name changed offline, with nothing else unsent, goes up at the next sign-in.
+    @Test func aProfileChangedOfflineIsKept() async throws {
+        Leaving.set(emptied: true, device.defaults)
+        await enter()
+        server.down = true
+        profile.name = "Changed offline"
+        await leave()
+        #expect(profile.name != "Changed offline" && device.found("Changed offline") == [])
+        server.down = false
+        await enter()
+        #expect(profile.name == "Changed offline")
+        #expect(server.tables["profiles"]?["u1"]?["name"] == .string("Changed offline"))
+        await leave()
+    }
+
+    /// Signed in with no connection, then out again before the first sync: the stock profile never goes up.
+    @Test func leavingBeforeTheFirstSyncChangesNothingOnTheServer() async throws {
+        Leaving.set(emptied: true, device.defaults)
+        let before = server.tables
+        #expect(await cloud.signIn(email: "a@example.com", password: "x", new: false))
+        server.down = true
+        departure().arrive()
+        Seed.ready(device.context)
+        cloud.start(device.context, profile: profile)
+        try await Task.sleep(for: .milliseconds(300))
+        await leave()
+        server.down = false
+        await enter()
+        #expect(cloud.problem == "" && profile.name == "Server Name")
+        #expect(server.wrote == [] && server.tables == before)
+        await leave()
+    }
+
+    /// A photo on the server comes back after a sign-out, and the same one is never sent again.
+    @Test func thePhotoComesBack() async throws {
+        let photo = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 40)).jpegData(withCompressionQuality: 0.9) { $0.fill(CGRect(x: 0, y: 0, width: 20, height: 40)) }
+        server.photos["profile/u1/photo.jpg"] = photo
+        server.tables["profiles"]?["u1"]?["photo"] = .string("u1/photo.jpg")
+        Leaving.set(emptied: true, device.defaults)
+        await enter()
+        #expect(profile.photoBytes == photo)
+        for offline in [false, true] {
+            if offline {
+                server.down = true
+                device.context.insert(Note(text: "Written offline"))
+            }
+            server.wrote = []
+            await leave()
+            #expect(profile.photo == nil)
+            server.down = false
+            await enter()
+            #expect(cloud.problem == "" && profile.photoBytes == photo)
+            #expect(server.wrote == (offline ? ["add notes"] : []) && server.photos.count == 1)
+        }
+        await leave()
+    }
+
+    /// A photo changed offline is kept, and reaches the server.
+    @Test func aPhotoChangedOfflineGoesUpAtTheNextSignIn() async throws {
+        Leaving.set(emptied: true, device.defaults)
+        await enter()
+        server.down = true
+        let photo = UIGraphicsImageRenderer(size: CGSize(width: 60, height: 60)).jpegData(withCompressionQuality: 0.9) { $0.fill(CGRect(x: 0, y: 0, width: 60, height: 20)) }
+        #expect(profile.setPhoto(photo))
+        let chosen = profile.photoBytes
+        await leave()
+        server.down = false
+        server.wrote = []
+        await enter()
+        #expect(cloud.problem == "" && profile.photoBytes == chosen)
+        #expect(server.wrote == ["upload", "change profiles"] && Array(server.photos.values) == [chosen])
+        await leave()
+    }
+
+    /// The photo's file has gone missing here: it is fetched again, never taken as removed or replaced.
+    @Test func aMissingPhotoFileIsFetchedAgain() async throws {
+        let photo = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 40)).jpegData(withCompressionQuality: 0.9) { $0.fill(CGRect(x: 0, y: 0, width: 20, height: 40)) }
+        server.photos["profile/u1/photo.jpg"] = photo
+        server.tables["profiles"]?["u1"]?["photo"] = .string("u1/photo.jpg")
+        Leaving.set(emptied: true, device.defaults)
+        await enter()
+        let before = server.tables
+        server.wrote = []
+        try FileManager.default.removeItem(at: device.folder.appending(path: "support/Profile/photo.jpg"))
+        await cloud.pass()
+        await settle()
+        #expect(cloud.problem == "" && profile.photoBytes == photo)
+        #expect(server.wrote == [] && server.tables == before)
+        await leave()
+    }
+
+    /// What is unsent can't be locked away, and the owner signs in again: nothing is removed, then or later.
+    @Test func aSignOutThatCouldNotFinishIsDroppedAtTheNextSignIn() async throws {
+        Leaving.set(emptied: true, device.defaults)
+        await enter()
+        server.down = true
+        device.context.insert(Note(text: "Written offline"))
+        device.key = nil
+        await cloud.signOut(patience: 1)
+        #expect(!departure().leave() && Leaving.stage(device.defaults) == 1)
+        server.down = false
+        await enter()
+        #expect(Leaving.stage(device.defaults) == 0)
+        let here = try device.rows()[.notes]?.count
+        #expect(server.tables["notes"]?.count == 2 && here == 2)
+        device.key = Data(repeating: 7, count: 32)
         await leave()
     }
 

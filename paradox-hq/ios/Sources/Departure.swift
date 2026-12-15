@@ -12,6 +12,8 @@ import SQLite3
 // - lists, notes and deadlines changed here and not yet taken by the server. When anything at all is
 //   unsent, the whole store goes in, with what the two sides last agreed on, so that the next sync can tell
 //   an edit from a deletion;
+// - the profile and its photo, when they or anything else is unsent: a blank one beside the old agreement
+//   would read as an edit, and go up over the real one;
 // - ideas and applications still to be sent;
 // - the dated copies in Backups, which hold older versions the server never had;
 // - a store left behind by an older build.
@@ -37,6 +39,10 @@ nonisolated struct Sealed: Codable, Equatable, Sendable {
     /// Every row of the store, by table, and what was last agreed with the server. Nil when all of it was synced.
     var rows: [String: [CloudRow]]? = nil
     var state: CloudState? = nil
+    /// The profile as it was, with the rows.
+    var profile: Profile.Kept? = nil
+    /// The device was still waiting for its first sync after an earlier sign-out.
+    var emptied: Bool? = nil
     var register: RegisterStore.Kept? = nil
     var applications: [String: CloudRow] = [:]
     var copies: [Copy] = []
@@ -174,9 +180,12 @@ nonisolated enum Leaving {
         let rows = try CloudSync.rows(context)
         let state = cloud.agreed
         var sealed = Sealed(owner: owner, made: Date(timeIntervalSince1970: (now.timeIntervalSince1970 * 1000).rounded() / 1000))
-        if Self.unsent(rows, base: state.base) {
+        let emptied = Leaving.emptied(defaults)
+        if Self.unsent(rows, base: state.base) || profile.map({ cloud.unsent($0, emptied: emptied) }) == true {
             sealed.rows = Dictionary(uniqueKeysWithValues: rows.map { ($0.key.rawValue, $0.value) })
             sealed.state = state
+            sealed.profile = profile?.kept
+            sealed.emptied = emptied
         }
         sealed.register = register.waitingToSend
         sealed.applications = applications.unsent
@@ -230,8 +239,9 @@ nonisolated enum Leaving {
     @discardableResult
     func arrive() -> Bool {
         guard !Launch.unlocked else { return false }
-        // Signed in again before the sign-out had finished: finish it first.
-        leave()
+        // Signed in again before the sign-out had finished: finish it first. If what is unsent still can't be
+        // locked away, nothing has been removed, so the sign-out is simply over; it mustn't happen later, signed in.
+        if !leave(), Leaving.stage(defaults) == 1 { Leaving.set(0, defaults) }
         var known = Leaving.emptied(defaults)
         for file in box.files {
             guard let sealed = box.open(file), sealed.owner.isEmpty || owner.isEmpty || Self.same(sealed.owner, owner) else {
@@ -249,8 +259,19 @@ nonisolated enum Leaving {
                     try CloudSync.apply(plans, to: context)
                     try context.save()
                     // With what was agreed, the next sync sends the edits and the deletions, and nothing else.
-                    try cloud.remember(sealed.state ?? CloudState())
-                    Leaving.set(emptied: false, defaults)
+                    var state = sealed.state ?? CloudState()
+                    var emptied = sealed.emptied ?? false
+                    if let kept = sealed.profile {
+                        profile?.putBack(kept)
+                    } else {
+                        // No profile in there: the one here is blank, so the server's is taken.
+                        state.base["profiles"] = nil
+                        state.photoPath = nil
+                        state.photoMark = nil
+                        emptied = true
+                    }
+                    try cloud.remember(state)
+                    Leaving.set(emptied: emptied, defaults)
                 }
                 for copy in sealed.older {
                     let target = support.appending(path: copy.name)

@@ -517,6 +517,20 @@ nonisolated struct CloudState: Codable, Equatable, Sendable {
         return base
     }
 
+    /// Whether the profile here differs from what was last agreed. Never agreed on counts as differing, unless this
+    /// device was emptied and is only waiting for the server's.
+    func unsent(_ profile: Profile, emptied: Bool) -> Bool {
+        let state = load()
+        guard let (user, agreed) = state.base["profiles"]?.first else { return !emptied }
+        let row = Self.profileRow(id: user, name: profile.name, worn: profile.worn, added: profile.added, framing: profile.framing,
+                                  photoMark: Self.lost(profile, state) ? state.photoMark : profile.photoBytes.map(Self.mark), state: state)
+        return row != agreed
+    }
+
+    private static func lost(_ profile: Profile, _ state: CloudState) -> Bool {
+        !profile.photoSettled && state.photoPath != nil && state.photoMark != nil && profile.photoBytes.map(Self.mark) != state.photoMark
+    }
+
     private func syncProfile(api: CloudAPI, user: String, state: inout CloudState, emptied: Bool, visit: Int) async throws {
         guard let profile else { return }
         let table = "profiles"
@@ -528,7 +542,9 @@ nonisolated struct CloudState: Codable, Equatable, Sendable {
         if let there = Self.framing(remote["framing"]) { remote["framing"] = Self.framing(there) }
 
         let bytes = profile.photoBytes
-        let mark = bytes.map(Self.mark)
+        // The file of a photo already agreed on has gone missing: that is not "removed". It is fetched again below.
+        let lost = Self.lost(profile, state)
+        let mark = lost ? state.photoMark : bytes.map(Self.mark)
         let local = Self.profileRow(id: user, name: profile.name, worn: profile.worn, added: profile.added,
                                     framing: profile.framing, photoMark: mark, state: state)
         if emptied, state.base[table] == nil { state.base[table] = [user: local] }
@@ -569,6 +585,12 @@ nonisolated struct CloudState: Codable, Equatable, Sendable {
                     state.photoMark = nil
                 }
             }
+        }
+        if lost, let path = agreed["photo"]?.string, path == local["photo"]?.string {
+            let data = try await api.download(path, from: "profile")
+            try still(visit)
+            profile.takePhoto(data)
+            state.photoMark = Self.mark(data)
         }
         state.base[table] = [user: agreed]
     }

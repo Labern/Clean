@@ -111,7 +111,8 @@ struct DepartureTests {
         #expect(try device.rows().values.allSatisfy(\.isEmpty))
 
         #expect(device.departure().arrive())
-        #expect(!Leaving.emptied(device.defaults))
+        // No profile was kept with it (this device has none), so the server's is to be taken.
+        #expect(Leaving.emptied(device.defaults))
         let back = try device.rows()
         #expect(back[.items]?.values.contains { $0["title"] == .string("PHRASE-EDITED") } == true && back[.items]?.count == 2)
         // The next sync sends exactly the three changes.
