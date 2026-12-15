@@ -4,6 +4,18 @@ Semantic versioning: MAJOR.MINOR.PATCH. New features bump MINOR, fixes bump PATC
 The version lives in `focus/VERSION`; `build.sh` stamps it into the app. Releases are tagged `focus-vX.Y.Z`.
 New features are built on `focus/feat-<name>` branches, cut from `focus/main`.
 
+## 0.31.0 — 2026-12-15
+- **Mode shortcuts are ⌘⇧ + number by default, not ⌘ + number.** ⌘1–9 belong to almost every app (browser tabs,
+  editors, Finder views), and while Focus held them those apps never got them. Everyone moves to ⌘⇧ once (new storage
+  key); ⌘ is still in Settings ▸ Shortcuts ▸ Modes for anyone who wants it back.
+- With ⌘⇧, modes get four shortcuts: ⌘⇧1, ⌘⇧2, ⌘⇧6 and ⌘⇧9. ⌘⇧3, 4 and 5 are macOS screenshots and ⌘⇧7 and 8 are
+  list keys in Docs, Gmail and Slack. New modes take the four in turn (a fifth has none until one is freed), the
+  pickers show only those four, and a mode still on any other number moves to the first free one. Other modifiers
+  keep all ten.
+- The Settings note and the keys screen say so.
+- Windows: the same choice maps to Ctrl+Shift + number, where 3–5 are free (docs/PORTING.md).
+- Self-test 36 checks the four, the refusal and the move.
+
 ## 0.30.0 — 2026-11-29
 - Tools ▸ Apps Using the Most Memory: a Restart button on each app (and Restart in any app row's right-click menu).
   It quits the app normally, waits until it has gone, and opens it again, giving back memory it has built up and no

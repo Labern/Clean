@@ -1581,7 +1581,7 @@ struct ModeMenu: View {
         Button("Edit…") { m.selection = mode.id }
         Menu("Shortcut") {
             Button("None") { m.act { m.f.setModeKey(mode.id, nil) } }
-            ForEach([1, 2, 3, 4, 5, 6, 7, 8, 9, 0], id: \.self) { d in Button(m.f.label(forMode: d)) { m.act { m.f.setModeKey(mode.id, d) } } }
+            ForEach(m.f.modeDigits, id: \.self) { d in Button(m.f.label(forMode: d)) { m.act { m.f.setModeKey(mode.id, d) } } }
         }
         Divider()
         Button("Delete \(mode.name)", role: .destructive) { m.act { m.f.removeMode(mode.id); if m.selection == mode.id { m.selection = nil } } }
@@ -1979,7 +1979,7 @@ struct ModeDetail: View {
                             .textFieldStyle(.plain).font(Site.font(26, .medium)).foregroundColor(Site.head)
                         Menu {
                             Button("None") { m.pro { f.setModeKey(mode.id, nil) } }
-                            ForEach([1, 2, 3, 4, 5, 6, 7, 8, 9, 0], id: \.self) { d in Button(f.label(forMode: d)) { m.pro { f.setModeKey(mode.id, d) } } }
+                            ForEach(f.modeDigits, id: \.self) { d in Button(f.label(forMode: d)) { m.pro { f.setModeKey(mode.id, d) } } }
                         } label: { Text(mode.key.isEmpty ? "No shortcut" : mode.key).font(Site.font(15, .medium)) }
                         .menuStyle(.borderlessButton).fixedSize()
                         if !mode.live {
@@ -2266,7 +2266,7 @@ struct ShortcutsPage: View {
             SettingLine(title: "Super Smart Search", note: f.sssKeyTaken ? "That combination is taken by another app. Pick another." : "") {
                 Choice(options: modifierChoices.map { $0.label + "S" }, selected: modifierChoices.firstIndex { $0.mods == f.sssMods } ?? 0) { i in if DesktopModel.gated { m.openUpgrade() } else { m.act { f.sssMods = modifierChoices[i].mods } } }
             }
-            SettingLine(title: "Modes", note: "This, plus the number you give each mode.") {
+            SettingLine(title: "Modes", note: !f.reservedModeDigits.isEmpty ? "This, plus 1, 2, 6 or 9. The other numbers belong to screenshots and to other apps." : "This, plus the number you give each mode.") {
                 Choice(options: modeModifierChoices.map { $0.label + "1" }, selected: modeModifierChoices.firstIndex { $0.mods == f.modeMods } ?? 0) { i in if DesktopModel.gated { m.openUpgrade() } else { m.act { f.modeMods = modeModifierChoices[i].mods } } }
             }
             SectionLabel("Your modes").padding(.horizontal, -14)
@@ -2276,7 +2276,7 @@ struct ShortcutsPage: View {
                     Spacer()
                     Menu {
                         Button("None") { m.act { f.setModeKey(mode.id, nil) } }
-                        ForEach([1, 2, 3, 4, 5, 6, 7, 8, 9, 0], id: \.self) { d in Button(f.label(forMode: d)) { m.act { f.setModeKey(mode.id, d) } } }
+                        ForEach(f.modeDigits, id: \.self) { d in Button(f.label(forMode: d)) { m.act { f.setModeKey(mode.id, d) } } }
                     } label: { Text(mode.key.isEmpty ? "No shortcut" : mode.key).font(Site.font(16, .medium)) }
                     .menuStyle(.borderlessButton).fixedSize()
                 }.frame(height: 36)
@@ -2455,7 +2455,7 @@ struct ManualFigure: View {
             case .after: DesktopSketch(busy: false)
             case .modes:
                 VStack(spacing: 2) {
-                    SideRow(title: "Research", trailing: "⌘1", live: true, selected: false, icons: [Self.safari, Self.notes].map(Self.icon), symbol: nil) {}
+                    SideRow(title: "Research", trailing: "⌘⇧1", live: true, selected: false, icons: [Self.safari, Self.notes].map(Self.icon), symbol: nil) {}
                     SideRow(title: "Programming", trailing: "⌘2", live: false, selected: false, icons: [Self.terminal, Self.safari].map(Self.icon), symbol: nil) {}
                     SideRow(title: "Writing", trailing: "⌘3", live: false, selected: false, icons: [Self.textEdit].map(Self.icon), symbol: nil) {}
                 }
@@ -2486,6 +2486,7 @@ struct ManualFigure: View {
                 VStack(alignment: .leading, spacing: 10) {
                     KeyLine(keys: ["⌘", "⇧", "F"], says: "Start or end a session, from anywhere")
                     KeyLine(keys: ["⌘", "⇧", "E"], says: "Open the app from anywhere (and put it away)")
+                    KeyLine(keys: ["⌘", "⇧", "1"], says: "Start a mode by its number: 1, 2, 6 or 9")
                     KeyLine(keys: ["⌘", "H"], says: "Hide the app; press again straight away to bring it back")
                     KeyLine(keys: ["⌘", "Q"], says: "Close the app. The menu keeps running")
                     KeyLine(keys: ["⌘", "+"], says: "Bigger text (⌘− for smaller)")

@@ -52,7 +52,8 @@ func hotkey(_ id: UInt32, _ key: Int, _ mods: Int) -> EventHotKeyRef? {
 
 /// The shortcut choices offered in Settings ▸ Shortcuts. The first of each is the default. `clash` is honest about
 /// what each combination already does elsewhere on a Mac, so people can pick one that suits the apps they use.
-struct KeyChoice { let label: String, mods: Int, clash: String }
+/// `reserved`: digits this modifier can't have because macOS keeps them for itself (modes skip those).
+struct KeyChoice { let label: String, mods: Int, clash: String; var reserved: Set<Int> = [] }
 let modifierChoices: [KeyChoice] = [
     KeyChoice(label: "⌘⇧", mods: cmdKey | shiftKey, clash: "Find in Files in code editors; Recents in Finder"),
     KeyChoice(label: "⌃⌥", mods: controlKey | optionKey, clash: "free, except while VoiceOver is on"),
@@ -67,11 +68,16 @@ let menuModifierChoices: [KeyChoice] = [
     KeyChoice(label: "⌃⌥⌘", mods: controlKey | optionKey | cmdKey, clash: "free — three keys, nothing else uses it"),
 ]
 /// Mode shortcuts are a modifier + a digit (0–9), the digit chosen per mode by the user. The modifier is shared.
+/// ⌘⇧ by default since 0.31.0 (his choice, 2026-12-14): plain ⌘ took ⌘1–9 from every app (browser tabs, editors,
+/// Finder views). With ⌘⇧ modes get four keys only (his choice, 2026-12-15): 1, 2, 6, 9. ⌘⇧3/4/5 are macOS
+/// screenshots and ⌘⇧7/8 are list keys in Docs, Gmail and Slack; 0 is dropped to keep it to four.
+/// On Windows the same choice is Ctrl+Shift (Ctrl+Shift+3/4/5 are free there; see docs/PORTING.md).
 let modeModifierChoices: [KeyChoice] = [
-    KeyChoice(label: "⌘", mods: cmdKey, clash: "while set, apps don't get it: browsers use ⌘1–9 for tabs"),
-    KeyChoice(label: "⌃", mods: controlKey, clash: "Mission Control uses ⌃1–9 for Spaces if you turned that on"),
+    KeyChoice(label: "⌘⇧", mods: cmdKey | shiftKey, clash: "four modes: 1, 2, 6, 9 (3–5 are screenshots, 7/8 are lists in Docs, Gmail, Slack)", reserved: [0, 3, 4, 5, 7, 8]),
     KeyChoice(label: "⌃⌥", mods: controlKey | optionKey, clash: "free, except while VoiceOver is on"),
     KeyChoice(label: "⌃⌥⌘", mods: controlKey | optionKey | cmdKey, clash: "free — three keys, nothing else uses it"),
+    KeyChoice(label: "⌃", mods: controlKey, clash: "Mission Control uses ⌃1–9 for Spaces if you turned that on"),
+    KeyChoice(label: "⌘", mods: cmdKey, clash: "while set, apps don't get it: browsers use ⌘1–9 for tabs"),
 ]
 extension NSEvent.ModifierFlags {
     init(carbon m: Int) {
@@ -1287,7 +1293,24 @@ final class Focus: NSObject, NSMenuDelegate {
     /// Opens the menu: ⌥⇧E by default since 0.18.69, when ⌘⇧E went to the desktop app (new storage key, so it moves).
     var menuMods: Int { get { store.object(forKey: "menuModsV2") as? Int ?? menuModifierChoices[0].mods } set { store.set(newValue, forKey: "menuModsV2"); applyShortcuts() } }
     func menuLabel(_ mods: Int) -> String { menuModifierChoices.first { $0.mods == mods }?.label ?? "⌥⇧" }
-    var modeMods: Int { get { store.object(forKey: "modeMods") as? Int ?? modeModifierChoices[0].mods } set { store.set(newValue, forKey: "modeMods"); applyShortcuts() } }
+    /// ⌘⇧ by default since 0.31.0. New storage key, so everyone on the old ⌘ default (or ⌘ picked) moves to ⌘⇧ once.
+    var modeMods: Int { get { store.object(forKey: "modeModsV2") as? Int ?? modeModifierChoices[0].mods } set { store.set(newValue, forKey: "modeModsV2"); freeReservedModeKeys(); applyShortcuts() } }
+    /// Digits the current mode modifier can't have (with ⌘⇧: everything but 1, 2, 6, 9).
+    var reservedModeDigits: Set<Int> { modeModifierChoices.first { $0.mods == modeMods }?.reserved ?? [] }
+    /// The digits modes can use with the current modifier, in the order new modes take them.
+    var modeDigits: [Int] { [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].filter { !reservedModeDigits.contains($0) } }
+    /// A mode sitting on a reserved digit (from an older build, or a modifier switch) moves to the first free digit, or none.
+    func freeReservedModeKeys() {
+        let r = reservedModeDigits
+        guard modes.contains(where: { ($0["key"] as? Int).map { r.contains($0) } ?? false }) else { return }
+        var all = modes
+        for i in all.indices { if let d = all[i]["key"] as? Int, r.contains(d) {
+            all[i].removeValue(forKey: "key")
+            let used = Set(all.compactMap { $0["key"] as? Int })
+            if let free = modeDigits.first(where: { !used.contains($0) }) { all[i]["key"] = free }
+        } }
+        modes = all
+    }
     /// Opens the desktop app from anywhere (and puts it away again when it's in front): ⌘⇧E by default (his choice,
     /// 2026-11-15), beside ⌘⇧F for sessions. Stored under its own key so the brief ⌃⌥D and ⌥⇧F trials never linger.
     var appMods: Int { get { store.object(forKey: "appModsE") as? Int ?? modifierChoices[0].mods } set { store.set(newValue, forKey: "appModsE"); applyShortcuts() } }
@@ -1298,7 +1321,7 @@ final class Focus: NSObject, NSMenuDelegate {
     var keyRefs: [EventHotKeyRef?] = []
     var sessionKeyTaken = false, menuKeyTaken = false
     func label(_ mods: Int) -> String { modifierChoices.first { $0.mods == mods }?.label ?? "⌘⇧" }
-    func label(forMode d: Int) -> String { (modeModifierChoices.first { $0.mods == modeMods }?.label ?? "⌘") + String(d) }
+    func label(forMode d: Int) -> String { (modeModifierChoices.first { $0.mods == modeMods }?.label ?? "⌘⇧") + String(d) }
     /// (Re)registers both shortcuts. Takes effect at once; reports a combination another app already holds.
     func applyShortcuts() {
         keyRefs.forEach { if let k = $0 { UnregisterEventHotKey(k) } }
@@ -1306,7 +1329,8 @@ final class Focus: NSObject, NSMenuDelegate {
         keyRefs = [s, m, a]; sessionKeyTaken = s == nil; menuKeyTaken = m == nil; appKeyTaken = a == nil
         let q = hotkey(4, kVK_ANSI_S, sssMods); keyRefs.append(q); sssKeyTaken = q == nil
         takenModeKeys = []
-        for md in modes { if let d = md["key"] as? Int, digitKeys.indices.contains(d) {   // only the keys the user set
+        let reserved = reservedModeDigits
+        for md in modes { if let d = md["key"] as? Int, digitKeys.indices.contains(d), !reserved.contains(d) {   // only the keys the user set
             let r = hotkey(UInt32(100 + d), digitKeys[d], modeMods); keyRefs.append(r); if r == nil { takenModeKeys.insert(d) }
         } }
         sessionKey = label(sessionMods) + "F"
@@ -2126,7 +2150,7 @@ final class Focus: NSObject, NSMenuDelegate {
         let id = UUID().uuidString
         var seen = Set<String>()
         let used = Set(modes.compactMap { $0["key"] as? Int })
-        let digit = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].first { !used.contains($0) }     // ⌘1, ⌘2 … ⌘0; past ten, none
+        let digit = modeDigits.first { !used.contains($0) }     // ⌘⇧1, ⌘⇧2, ⌘⇧6, ⌘⇧9; past those, none
         let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
         var m: [String: Any] = ["id": id, "name": n.isEmpty ? "Mode \(digit.map(String.init) ?? String(modes.count + 1))" : n,
                                 "apps": ids.filter { path($0) != nil && seen.insert($0).inserted }]
@@ -2134,8 +2158,8 @@ final class Focus: NSObject, NSMenuDelegate {
         modes.append(m)
         return id
     }
-    /// The number the next new mode will get (nil once all ten are taken).
-    var nextModeKey: Int? { let used = Set(modes.compactMap { $0["key"] as? Int }); return [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].first { !used.contains($0) } }
+    /// The number the next new mode will get (nil once every usable digit is taken).
+    var nextModeKey: Int? { let used = Set(modes.compactMap { $0["key"] as? Int }); return modeDigits.first { !used.contains($0) } }
     @objc func createDraftMode() { guard !draftApps.isEmpty else { return }; createMode("", apps: draftApps); draftApps = [] }
     func renameMode(_ id: String, to name: String) { if let i = modeIndex(id), !name.isEmpty { modes[i]["name"] = name } }
     func removeMode(_ id: String) { if let i = modeIndex(id) { modes.remove(at: i) } }
@@ -2184,6 +2208,7 @@ final class Focus: NSObject, NSMenuDelegate {
     }
     /// Gives a mode a digit (nil = none). A digit belongs to one mode: taking it moves it.
     func setModeKey(_ id: String, _ digit: Int?) {
+        if let digit, reservedModeDigits.contains(digit) { return }     // not one of the four (⌘⇧1, 2, 6, 9)
         var all = modes
         for i in all.indices {
             if all[i]["id"] as? String == id { if let digit { all[i]["key"] = digit } else { all[i].removeValue(forKey: "key") } }
@@ -2688,7 +2713,7 @@ final class Focus: NSObject, NSMenuDelegate {
                 sm.addItem(.separator())
                 let kItem = add(digit.map { "Shortcut: " + label(forMode: $0) } ?? "Shortcut: none", nil, image: symbol("keyboard"), to: sm), kMenu = NSMenu()
                 let none = add("None", #selector(pickModeKey(_:)), to: kMenu); none.tag = -1; none.representedObject = mid; none.state = digit == nil ? .on : .off
-                for d in [1, 2, 3, 4, 5, 6, 7, 8, 9, 0] {
+                for d in modeDigits {
                     let owner = modeForKey(d).flatMap { $0["id"] as? String == mid ? nil : $0["name"] as? String }
                     let i = add(label(forMode: d) + (owner.map { "   (now \($0))" } ?? ""), #selector(pickModeKey(_:)), to: kMenu)
                     i.tag = d; i.representedObject = mid; i.state = digit == d ? .on : .off
@@ -3115,7 +3140,7 @@ if let i = CommandLine.arguments.firstIndex(of: "--render-rows"), CommandLine.ar
         AppRow("Safari", ic("com.apple.Safari"), detail: "2.4 GB", on: true) { true },
         AppRow("Notes", ic("com.apple.Notes"), detail: "310 MB", on: false) { true },
         Heading("Modes — frequently used sessions"),
-        ModeRow("AI", stackIcon, key: "⌘1", live: true, enabled: true, start: {}, edit: { NSMenu() }), hovered,
+        ModeRow("AI", stackIcon, key: "⌘⇧1", live: true, enabled: true, start: {}, edit: { NSMenu() }), hovered,
         BigButton(title: { "Start New Session" }, caption: { "Starting a new session will save and quit 6 apps, freeing about 10.7 GB of RAM." }, action: {}), Maker(),
     ]
     let w = Int(menuWidth), h = Int(rows.reduce(0) { $0 + $1.frame.height }) + 12
@@ -3650,7 +3675,7 @@ if CommandLine.arguments.contains(where: { $0.hasPrefix("--selftest-stress") || 
         done(webOK && allInstalled && made != nil && gone && edited && rows && (ideas.count <= 1 || sugMenu != nil),
              "suggestions \(ideas.map { "\($0.name): \(t.names($0.apps))" }); Web Only = default browser: \(webOK); all apps installed: \(allInstalled); added as a mode: \(made != nil), then leaves the list: \(gone); add/remove apps: \(edited); mode menu has app rows + Add App: \(rows)")
     }))
-    steps.append(("36. mode shortcuts: each new mode takes the next number; a digit belongs to one mode; the row shows it; the modifier is a Setting; a self-test never takes the keys", { done in
+    steps.append(("36. mode shortcuts: each new mode takes the next number; a digit belongs to one mode; the row shows it; the modifier is a Setting; a self-test never takes the keys; ⌘⇧ gives four: 1, 2, 6, 9", { done in
         t.modes = []
         let a = t.createMode("Web", apps: [calc]), b = t.createMode("Games", apps: [edit])
         let noneYet = t.mode(a)?["key"] as? Int == 1 && t.mode(b)?["key"] as? Int == 2     // given in order as they're made
@@ -3660,16 +3685,25 @@ if CommandLine.arguments.contains(where: { $0.hasPrefix("--selftest-stress") || 
         let moved = t.modeForKey(1)?["id"] as? String == b && t.mode(a)?["key"] == nil
         let m = NSMenu(); t.menuNeedsUpdate(m)
         let row = m.items.first { $0.title == "Games" && $0.submenu == nil }
-        let shows = row?.keyEquivalent == "1" && row?.keyEquivalentModifierMask == .command && row?.action != nil
+        let shows = row?.keyEquivalent == "1" && row?.keyEquivalentModifierMask == [.command, .shift] && row?.action != nil
         let picker = m.items.first { $0.title == "Edit Modes" }?.submenu?.items.first { $0.title == "Games" }?.submenu?.items.first { $0.title.hasPrefix("Shortcut: ") }?.submenu
         let pickerOK = picker?.items.contains { $0.title == "None" } == true && picker?.items.filter { $0.state == .on }.count == 1
         let keys = m.items.first { $0.title == "Settings" }?.submenu?.items.first { $0.title == "Shortcuts" }?.submenu
-        let modsOK = keys?.items.contains { $0.title.hasPrefix("⌘1") } == true
+        let modsOK = keys?.items.contains { $0.title.hasPrefix("⌘⇧1") } == true
         let untouched = t.keyRefs.isEmpty                                // the test copy registered nothing global
         t.setModeKey(b, nil); let cleared = t.modeForKey(1) == nil
+        // With ⌘⇧ modes get four keys (1, 2, 6, 9): new modes take them in turn, a fifth gets none, the rest can't be
+        // picked, and a mode left on one of the rest moves off it.
         t.modes = []
-        done(noneYet && set && moved && shows && pickerOK && modsOK && untouched && cleared,
-             "numbered 1, 2 as created: \(noneYet); set: \(set); digit moves: \(moved); row shows ⌘1: \(shows); picker: \(pickerOK); modifier in Settings: \(modsOK); test took no keys: \(untouched); None clears: \(cleared)")
+        let k = (0..<5).map { t.createMode("M\($0)", apps: [calc]) }.compactMap { t.mode($0)?["key"] as? Int }
+        t.removeMode(t.modes[4]["id"] as? String ?? "")
+        let skips = k == [1, 2, 6, 9] && !(picker?.items.contains { $0.title.hasPrefix("⌘⇧7") } ?? true) && !(picker?.items.contains { $0.title.hasPrefix("⌘⇧3") } ?? true)
+        t.setModeKey(t.modeForKey(1)?["id"] as? String ?? "", 4); let refused = t.modeForKey(4) == nil && t.modeForKey(1) != nil
+        var old = t.modes; old[0]["key"] = 3; t.modes = old; t.freeReservedModeKeys()
+        let healed = t.modeForKey(3) == nil && t.mode(old[0]["id"] as? String ?? "")?["key"] as? Int == 1
+        t.modes = []
+        done(noneYet && set && moved && shows && pickerOK && modsOK && untouched && cleared && skips && refused && healed,
+             "numbered 1, 2 as created: \(noneYet); set: \(set); digit moves: \(moved); row shows ⌘⇧1: \(shows); picker: \(pickerOK); modifier in Settings: \(modsOK); test took no keys: \(untouched); None clears: \(cleared); only ⌘⇧1, 2, 6, 9 (got \(k)): \(skips); ⌘⇧4 refused: \(refused); old ⌘⇧3 moves off: \(healed)")
     }))
     steps.append(("38. app rows: hovering shows + (will add) or × (will remove); after 2.5 s a popup says exactly what a click does", { done in
         let row = AppRow("Chrome", NSImage(), on: false, target: "your session") { true }
@@ -3765,7 +3799,7 @@ if CommandLine.arguments.contains(where: { $0.hasPrefix("--selftest-stress") || 
         let row = m.items.first { $0.title == "Mode 1" }?.view as? ModeRow
         let edit1 = row?.edit()
         let before = edit1?.items.count ?? 0; if let e = edit1 { t.menuNeedsUpdate(e) }           // must stay its own menu
-        let editOK = row?.key == "⌘1" && before > 3 && edit1?.items.count == before && edit1?.items.first?.view is InlineNameField
+        let editOK = row?.key == "⌘⇧1" && before > 3 && edit1?.items.count == before && edit1?.items.first?.view is InlineNameField
         let columns = m.items.contains { $0.view is ColumnHeader }
         t.store.removeObject(forKey: "menuBarNameStyle")
         let styles = t.menuBarNameStyle == 1 && Focus.nameStyles.map { $0("AI") } == ["AI", "AI session", "AI (in session)"]
@@ -3782,7 +3816,7 @@ if CommandLine.arguments.contains(where: { $0.hasPrefix("--selftest-stress") || 
         let rightClick = !quitRows.isEmpty && quitRows.allSatisfy { r in NSWorkspace.shared.runningApplications.contains { $0.bundleIdentifier == r.bundleID } }
         let aligned = rightClick && quitTop && t.stack([edit]).size.width == t.stack([edit, calc, "com.apple.Preview"]).size.width
         done(aligned && unnamed && toolsOK && order && behOK && moved && createFirst && editOK && columns && sized,
-             "unnamed → Mode 1 on ⌘1: \(unnamed); Tools headings: \(toolsOK); Appearance, Shortcuts, Behaviour: \(order); Behaviour holds the three: \(behOK), moved out of Settings: \(moved); Create New Mode under the modes, Add New Mode in Edit Modes, lock rows inert: \(createFirst); right-click edit menu: \(editOK); column headings: \(columns); standard macOS headings + name styles: \(sized)")
+             "unnamed → Mode 1 on ⌘⇧1: \(unnamed); Tools headings: \(toolsOK); Appearance, Shortcuts, Behaviour: \(order); Behaviour holds the three: \(behOK), moved out of Settings: \(moved); Create New Mode under the modes, Add New Mode in Edit Modes, lock rows inert: \(createFirst); right-click edit menu: \(editOK); column headings: \(columns); standard macOS headings + name styles: \(sized)")
     }))
     steps.append(("42. clicking Usage cycles the app list: as listed → most memory first → most used first → back", { done in
         t.store.removeObject(forKey: "appSort")
@@ -4198,6 +4232,7 @@ InstallEventHandler(GetEventDispatcherTarget(), { _, event, _ in
     }
     return noErr
 }, 1, &spec, nil, nil)
+focus.freeReservedModeKeys()                                    // a mode left on ⌘⇧3/4/5/7/8/0 by an older build moves off it
 focus.applyShortcuts()                                          // ⌘⇧F / ⌘⇧E by default; Settings ▸ Shortcuts changes them
 SSSIndex.shared.keepWarm()                                      // Super Smart Search reads pages while they're awake
 app.run()
