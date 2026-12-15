@@ -407,6 +407,7 @@ struct CommandCentre: View {
                     list
                         .navigationSplitViewColumnWidth(min: Wide.listMin, ideal: Wide.listIdeal, max: Wide.listMax)
                         .toolbar(.hidden, for: .navigationBar)
+                        .toolbar(removing: .sidebarToggle)
                 } detail: {
                     NavigationStack {
                         if let id = selected?.id, let project = record.projects.first(where: { $0.id == id }) {
@@ -425,7 +426,7 @@ struct CommandCentre: View {
                             .background(Ink.ground)
                             .toolbar(.hidden, for: .navigationBar)
                         } else {
-                            CommandOverview(projects: record.projects)
+                            CommandOverview(projects: record.projects, moments: moments, frame: record.frame) { selected = RecordRoute(id: $0) }
                         }
                     }
                 }
@@ -491,7 +492,7 @@ struct CommandCentre: View {
                     }
                     .pickerStyle(.segmented)
                     .sensoryFeedback(.selection, trigger: line)
-                    if !line { SearchField(text: $search) }
+                    if !line { SearchField(text: $search, place: .centre) }
                     if !record.problem.isEmpty {
                         Text(record.problem)
                             .font(Face.style(.footnote))
@@ -596,15 +597,18 @@ struct CommandCentre: View {
     private var moments: [RecordMoment] { Records.moments(record.file) }
 }
 
-/// With nothing chosen (iPad): the counts, and what is being built right now.
+/// With nothing chosen (iPad): the counts, the line, what is being built right now and what has gone quiet.
 struct CommandOverview: View {
     let projects: [RecordProject]
+    var moments: [RecordMoment] = []
+    var frame: RecordFrame = .week
+    let open: (String) -> Void
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 Heading(title: "Everything", detail: projects.isEmpty ? "" : "\(projects.count) projects")
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 108), spacing: 12)], spacing: 12) {
                     ForEach(RecordStatus.allCases) { status in
                         let count = Records.group(projects, status).count
                         Card {
@@ -622,27 +626,47 @@ struct CommandOverview: View {
                 let building = Records.group(projects, .building)
                 if !building.isEmpty {
                     SectionHeader(title: "Building now")
-                    ForEach(building) { project in
-                        Card {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(project.name)
-                                    .font(Face.style(.headline))
-                                    .foregroundStyle(Ink.head)
-                                if let next = project.next, !next.isEmpty {
-                                    Text("Next: \(next)")
-                                        .font(Face.style(.subheadline))
-                                        .foregroundStyle(Ink.body)
-                                }
-                            }
-                        }
+                    CardColumns(rowSpacing: 18) {
+                        ForEach(building) { tile($0, line: $0.next.map { $0.isEmpty ? "" : "Next: \($0)" } ?? "") }
+                    }
+                }
+                if !moments.isEmpty {
+                    SectionHeader(title: "Chronology", trailing: frame.title)
+                    Card { ChronologyLine(moments: moments, frame: frame, open: open) }
+                }
+                let quiet = Records.quiet(projects)
+                if !quiet.isEmpty {
+                    SectionHeader(title: "Gone quiet", trailing: "\(quiet.count)")
+                    CardColumns(rowSpacing: 18) {
+                        ForEach(quiet) { tile($0, line: $0.idle().map { "Not touched for \($0) days" } ?? "") }
                     }
                 }
             }
-            .page()
+            .page(width: Wide.full)
         }
         .scrollIndicators(.hidden)
         .background(Ink.ground)
         .toolbar(.hidden, for: .navigationBar)
+    }
+
+    private func tile(_ project: RecordProject, line: String) -> some View {
+        Button { open(project.id) } label: {
+            Card {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(project.name)
+                        .font(Face.style(.headline))
+                        .foregroundStyle(Ink.head)
+                    if !line.isEmpty {
+                        Text(line)
+                            .font(Face.style(.subheadline))
+                            .foregroundStyle(Ink.body)
+                            .multilineTextAlignment(.leading)
+                    }
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .pointer()
     }
 }
 

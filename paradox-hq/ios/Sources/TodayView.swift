@@ -72,7 +72,7 @@ struct TodayView: View {
     @State private var path = NavigationPath()
     @AppStorage(Layout.work.key) private var layout = ""
     @Environment(\.horizontalSizeClass) private var size
-    /// An iPad with room: the cards go in two columns.
+    /// An iPad with room: the cards go in columns.
     private var wide: Bool { size == .regular }
 
     static let names = ["work": "Work", "mylist": "My list", "focus": "Projects", "needs": "Needs you", "balance": "This month"]
@@ -86,17 +86,12 @@ struct TodayView: View {
                         .padding(.top, 6)
 
                     // The cards, in the order chosen: hold one and drop it on another to move it.
-                    // On iPad they fall into two columns, still in that order, left then right.
+                    // On iPad they fill the window in columns, still in that order.
                     let cards = Array(Layout.order(layout, Layout.work.cards).enumerated())
                     if wide {
-                        HStack(alignment: .top, spacing: 18) {
-                            ForEach(0..<2, id: \.self) { column in
-                                VStack(alignment: .leading, spacing: 22) {
-                                    ForEach(cards.filter { $0.offset % 2 == column }, id: \.element) { index, card in
-                                        arranged(card, index: index, proxy: proxy)
-                                    }
-                                }
-                                .frame(maxWidth: .infinity, alignment: .top)
+                        CardColumns {
+                            ForEach(cards, id: \.element) { index, card in
+                                arranged(card, index: index, proxy: proxy)
                             }
                         }
                     } else {
@@ -105,7 +100,7 @@ struct TodayView: View {
                         }
                     }
                 }
-                .page(width: wide ? Wide.twoColumns : Wide.column)
+                .page(width: wide ? Wide.full : Wide.column)
             }
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)
@@ -189,6 +184,7 @@ struct TakingsCard: View {
     @Environment(MoneyStore.self) private var money
     /// Where the finger is on the chart, while it's down.
     @State private var touched: Date? = nil
+    @Environment(\.horizontalSizeClass) private var size
 
     var body: some View {
         let calendar = Calendar.current
@@ -255,7 +251,7 @@ struct TakingsCard: View {
                 .chartYAxis(.hidden)
                 .chartXSelection(value: $touched)
                 .sensoryFeedback(.selection, trigger: picked?.date)
-                .frame(height: 72)
+                .frame(height: size == .regular ? 150 : 72)
                 .accessibilityLabel("Revenue over the last 30 days")
                 HStack {
                     Text("30 days ago")

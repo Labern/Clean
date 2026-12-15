@@ -111,7 +111,7 @@ nonisolated enum SavedSettings {
         // A file keeps times to the millisecond and the store is finer than that,
         // so everything is compared as it reads back from a file, never as taken.
         guard let data = try? taken.data(), let file = try? BackupFile.read(data) else {
-            problem = "A backup couldn't be written on this phone."
+            problem = "A backup couldn't be written on this \(Device.name)."
             return false
         }
         // Nothing new since the last copy (this launch's, or the newest on disk).
@@ -141,7 +141,7 @@ nonisolated enum SavedSettings {
             copies = Self.list(folder)
             return true
         } catch {
-            problem = "A backup couldn't be written on this phone."
+            problem = "A backup couldn't be written on this \(Device.name)."
             return false
         }
     }

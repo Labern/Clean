@@ -257,6 +257,10 @@ enum Bridge {
         let fromMoney = moneyNeeds(snapshot, now: now)
         widget.needs = all
         widget.otherNeeds = max(0, all - fromMoney)
+        let projects = (try? context.fetch(FetchDescriptor<Project>(sortBy: [SortDescriptor(\Project.order)]))) ?? []
+        widget.lines = projects.filter { !$0.isPersonal }.compactMap { project in
+            project.openItems.first.map { WidgetSnapshot.Line(title: $0.title, project: project.name, tint: project.tint) }
+        }
         if WidgetSnapshot.load() != widget {
             widget.save()
             WidgetCenter.shared.reloadAllTimelines()

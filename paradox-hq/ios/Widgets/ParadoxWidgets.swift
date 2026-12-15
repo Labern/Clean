@@ -36,6 +36,10 @@ struct TakingsView: View {
             switch family {
             case .systemMedium:
                 WidgetMedium(snapshot: entry.snapshot)
+            case .systemLarge:
+                WidgetLarge(snapshot: entry.snapshot)
+            case .systemExtraLarge:
+                WidgetExtraLarge(snapshot: entry.snapshot)
             case .accessoryRectangular:
                 WidgetLockRect(snapshot: entry.snapshot)
             case .accessoryCircular:
@@ -57,7 +61,7 @@ struct TakingsWidget: Widget {
         }
         .configurationDisplayName("PARADOX")
         .description("Today's takings, the month, and what needs you.")
-        .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryCircular, .accessoryInline])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge, .accessoryRectangular, .accessoryCircular, .accessoryInline])
     }
 }
 

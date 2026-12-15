@@ -56,7 +56,27 @@ struct ParadoxHQApp: App {
 
     var body: some Scene {
         WindowGroup {
-            Gate()
+            dressed(Gate { RootView() })
+        }
+        .modelContainer(container)
+        .commands { DeckCommands(container: container) }
+        .backgroundTask(.appRefresh(Background.id)) {
+            await Background.run()
+        }
+
+        // iPad: a note or a project in a window of its own, behind the same lock.
+        WindowGroup(for: Loose.self) { $loose in
+            dressed(Gate(main: false) {
+                if let loose { LooseWindow(loose: loose) }
+            })
+        }
+        .modelContainer(container)
+        .defaultSize(width: 620, height: 860)
+    }
+
+    /// What every window is given.
+    private func dressed(_ content: some View) -> some View {
+        content
                 .environment(money)
                 .environment(lock)
                 .environment(feed)
@@ -74,16 +94,14 @@ struct ParadoxHQApp: App {
                 // The same for the colours chosen in Settings.
                 .id("\(typeface.rawValue) \(accent) \(second) \(colouredButtons)")
                 .tint(Ink.violet)
-        }
-        .modelContainer(container)
-        .backgroundTask(.appRefresh(Background.id)) {
-            await Background.run()
-        }
     }
 }
 
 /// Holds the app behind the lock, and refreshes everything on the way in.
-struct Gate: View {
+struct Gate<Content: View>: View {
+    /// Off for a note or a project in its own window: the sign-in is asked for in the main one.
+    var main = true
+    @ViewBuilder var content: () -> Content
     @Environment(AppLock.self) private var lock
     @Environment(MoneyStore.self) private var money
     @Environment(FeedSync.self) private var feed
@@ -107,7 +125,7 @@ struct Gate: View {
             } else if Launch.screen == "designer" {
                 IconDesigner()
             } else {
-                RootView()
+                content()
             }
             if lock.locked || Launch.screen == "lock" {
                 LockView()
@@ -122,7 +140,7 @@ struct Gate: View {
         .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in cloud.kick() }
         .onChange(of: lock.locked) { _, locked in
             // Once in, and only the first time: sign in to the dashboard. After that it stays signed in.
-            if !locked, cloud.available, !cloud.signedIn, !askedToSignIn {
+            if main, !locked, cloud.available, !cloud.signedIn, !askedToSignIn {
                 askedToSignIn = true
                 signingIn = true
             }
@@ -138,13 +156,15 @@ struct Gate: View {
             // change below puts it on the moment it is.
             if phase == .active { shelf.adopt() }
             cloud.start(context, profile: profile)
-            if !lock.locked, cloud.available, !cloud.signedIn, !askedToSignIn {
+            if main, !lock.locked, cloud.available, !cloud.signedIn, !askedToSignIn {
                 askedToSignIn = true
                 signingIn = true
             }
             await refresh()
         }
         .onChange(of: phase) { _, new in
+            // Closing one of several windows isn't leaving the app.
+            if new == .background, Windows.anyInFront { return }
             lock.changed(to: new)
             if new == .background {
                 cloud.pause()
@@ -186,15 +206,25 @@ enum Screen: String, Hashable {
 }
 
 struct RootView: View {
-    @State private var screen: Screen = RootView.opening()
+    @State private var deck = Deck(RootView.opening())
+    /// The section each iPad window was left on, put back when it returns.
+    @SceneStorage("section") private var section = ""
     @Environment(\.horizontalSizeClass) private var size
+    @Environment(AppLock.self) private var lock
+    @Environment(MoneyStore.self) private var money
+    @Environment(FeedSync.self) private var feed
+    @Environment(SiteMonitor.self) private var site
+    @Environment(WorkStore.self) private var work
+    @Environment(RecordStore.self) private var record
+    @Environment(CloudSync.self) private var cloud
+    @Environment(\.modelContext) private var context
 
     /// An iPad with room (full screen, or the larger side of Split View). A narrow iPad window
     /// is laid out exactly like the phone.
     private var wide: Bool { size == .regular }
 
     var body: some View {
-        TabView(selection: $screen) {
+        TabView(selection: $deck.screen) {
             // The front page. It was "Today"; the tab's value keeps that name for launch arguments.
             Tab("Work", systemImage: "star.fill", value: Screen.today) {
                 TodayView()
@@ -230,16 +260,27 @@ struct RootView: View {
         // A sidebar on iPad (the tab bar turns into it), the tab bar on iPhone.
         .tabViewStyle(.sidebarAdaptable)
         .scrollDismissesKeyboard(.interactively)
+        .environment(deck)
+        // The menu bar acts on the window in front, and on nothing while the app is locked.
+        .focusedSceneValue(lock.locked ? nil : deck)
         .onAppear {
-            // The phone has no section for these: the command centre is in Company, Projects in To-do.
-            if !wide, screen == .centre { screen = .company }
-            if !wide, screen == .board { screen = .projects }
+            if wide, Launch.screen.isEmpty, let last = Screen(rawValue: section) { deck.screen = last }
+            fit()
         }
-        .onChange(of: wide) { _, wide in
-            // Narrowed to a phone's width on a section the phone doesn't have: its nearest.
-            guard !wide else { return }
-            if screen == .board { screen = .projects }
-            if screen == .centre { screen = .company }
+        .onChange(of: wide) { fit() }
+        .onChange(of: deck.screen) { _, new in
+            section = new.rawValue
+            fit()
+        }
+        .onChange(of: deck.refreshes) {
+            Task {
+                await money.refresh()
+                await feed.pull(into: context)
+                await site.check()
+                await work.refresh(force: true)
+                await record.refresh(cloud: cloud, fresh: true)
+                Thud.success()
+            }
         }
         .task {
             // Asked once the window is on screen; asked earlier, the turn is ignored.
@@ -250,6 +291,13 @@ struct RootView: View {
 }
 
 extension RootView {
+    /// A phone's width has no section for these: the command centre is in Company, Projects in To-do.
+    private func fit() {
+        guard !wide else { return }
+        if deck.screen == .centre { deck.screen = .company }
+        if deck.screen == .board { deck.screen = .projects }
+    }
+
     /// The tab to open on, which a launch argument can choose.
     static func opening() -> Screen {
         switch Launch.screen {

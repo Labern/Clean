@@ -403,7 +403,7 @@ struct ProfileBadge: View {
         }
         .sheet(isPresented: $editing) { ProfileEditor() }
         .sheet(isPresented: $signingIn) { CloudSignIn() }
-        .confirmationDialog("Sign out of the dashboard on this phone?", isPresented: $leaving, titleVisibility: .visible) {
+        .confirmationDialog("Sign out of the dashboard on this \(Device.name)?", isPresented: $leaving, titleVisibility: .visible) {
             Button("Sign out", role: .destructive) {
                 Task {
                     await cloud.signOut()
@@ -412,7 +412,7 @@ struct ProfileBadge: View {
                 }
             }
         } message: {
-            Text("Everything stays on this phone. It stops syncing until you sign in again.")
+            Text("Everything stays on this \(Device.name). It stops syncing until you sign in again.")
         }
         .alert("New role", isPresented: $adding) {
             TextField("Role", text: $draft)

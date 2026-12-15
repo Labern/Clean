@@ -128,6 +128,7 @@ struct LockView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Unlock")
+                    .keyboardShortcut(.defaultAction)
                     .opacity(lock.asking ? 0.35 : 1)
                 }
             }

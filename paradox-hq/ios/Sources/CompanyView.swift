@@ -92,25 +92,17 @@ struct CompanyView: View {
                         .buttonStyle(.plain)
                     }
                     // The sections, in the order chosen: hold one and drop it on another to move it.
-                    ForEach(Layout.order(layout, Layout.company.cards), id: \.self) { card in
-                        Arranged(card: card, name: Self.names[card] ?? card, tab: Layout.company) {
-                            switch card {
-                            case "links": linkSection
-                            case "deadlines": deadlineSection
-                            case "connections": connectionSection
-                            case "notifications": notifySection
-                            case "settings": settingsSection
-                            case "lock": lockSection
-                            default: backupSection
-                            }
-                        }
+                    if size == .regular {
+                        CardColumns { cards }
+                    } else {
+                        cards
                     }
                     Text("PARADOX \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")")
                         .font(Face.style(.footnote))
                         .foregroundStyle(Ink.idle)
                         .frame(maxWidth: .infinity)
                 }
-                .page()
+                .page(width: size == .regular ? Wide.full : Wide.column)
             }
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)
@@ -149,7 +141,7 @@ struct CompanyView: View {
                     pending = nil
                 }
             } message: {
-                Text("What's on the phone now is saved to the folder first, so this can be undone.")
+                Text("What's on this \(Device.name) now is saved to the folder first, so this can be undone.")
             }
             .sensoryFeedback(.success, trigger: restored) { _, new in new }
             .sheet(item: $sheet) { which in
@@ -159,6 +151,22 @@ struct CompanyView: View {
                 case .site: SiteSettings()
                 case .github: GitHubSettings()
                 case .cloud: CloudSignIn()
+                }
+            }
+        }
+    }
+
+    private var cards: some View {
+        ForEach(Layout.order(layout, Layout.company.cards), id: \.self) { card in
+            Arranged(card: card, name: Self.names[card] ?? card, tab: Layout.company) {
+                switch card {
+                case "links": linkSection
+                case "deadlines": deadlineSection
+                case "connections": connectionSection
+                case "notifications": notifySection
+                case "settings": settingsSection
+                case "lock": lockSection
+                default: backupSection
                 }
             }
         }
@@ -431,7 +439,7 @@ struct CompanyView: View {
             SectionHeader(title: "Backup")
             Card(padding: 0) {
                 VStack(spacing: 0) {
-                    InfoRow(symbol: "lock.shield", title: "On this phone", detail: vaultDetail) {
+                    InfoRow(symbol: "lock.shield", title: "On this \(Device.name)", detail: vaultDetail) {
                         Pill(text: vault.problem.isEmpty ? "On" : "Failed",
                              color: vault.problem.isEmpty ? Ink.ok : Ink.hazard)
                     }
@@ -711,7 +719,7 @@ struct GitHubSettings: View {
                 } header: {
                     Text("Token")
                 } footer: {
-                    Text("Kept in the Keychain on this phone. Read-only access to contents is enough.")
+                    Text("Kept in the Keychain on this \(Device.name). Read-only access to contents is enough.")
                 }
                 Section {
                     Button {
@@ -807,7 +815,7 @@ struct FeedSettings: View {
                 } header: {
                     Text("Token")
                 } footer: {
-                    Text("Kept in the Keychain on this phone.")
+                    Text("Kept in the Keychain on this \(Device.name).")
                 }
                 Section {
                     Button {

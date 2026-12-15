@@ -61,6 +61,7 @@ struct NotesView: View {
     @Environment(\.horizontalSizeClass) private var size
     /// On iPad, the note open beside the list.
     @State private var chosen: Note? = nil
+    @Environment(Deck.self) private var deck: Deck?
     private var wide: Bool { size == .regular }
 
     var body: some View {
@@ -69,12 +70,13 @@ struct NotesView: View {
             NavigationSplitView {
                 list
                     .navigationSplitViewColumnWidth(min: Wide.listMin, ideal: Wide.listIdeal, max: Wide.listMax)
+                    .toolbar(removing: .sidebarToggle)
             } detail: {
                 NavigationStack {
-                    if let chosen, !chosen.isDeleted {
+                    if let chosen, !chosen.isGone {
                         NoteEditor(note: chosen)
                             .id(chosen.persistentModelID)
-                            .environment(\.leave, { self.chosen = nil })
+                            .environment(\.leave, Leave { self.chosen = nil })
                     } else {
                         Text(notes.isEmpty ? "Nothing written yet." : "Choose a note, or write a new one.")
                             .font(Face.style(.body))
@@ -86,8 +88,11 @@ struct NotesView: View {
             }
             .navigationSplitViewStyle(.balanced)
             .onAppear {
-                if Launch.screen == "note", chosen == nil { chosen = notes.first }
+                take()
+                // The note written last is open beside the list, so the pane is never empty.
+                if chosen == nil { chosen = notes.first { !$0.done } }
             }
+            .onChange(of: deck?.note) { take() }
         } else {
             NavigationStack(path: $path) {
                 list
@@ -97,9 +102,19 @@ struct NotesView: View {
                         if Launch.screen == "note", path.isEmpty, let first = notes.first {
                             path = [first]
                         }
+                        take()
                     }
+                    .onChange(of: deck?.note) { take() }
             }
         }
+    }
+
+    /// Opens the note the menu bar has just made.
+    private func take() {
+        guard let made = deck?.note else { return }
+        deck?.note = nil
+        search = ""
+        if wide { chosen = made } else { path = [made] }
     }
 
     /// Every note: the chart, search, sections, then pinned, the rest and the Done list.
@@ -158,7 +173,7 @@ struct NotesView: View {
                         Heading(title: "Notes", detail: notes.isEmpty ? "" : "\(notes.count)")
                         if !notes.isEmpty {
                             NotesChart(dates: notes.map(\.created))
-                            SearchField(text: $search)
+                            SearchField(text: $search, place: .notes)
                         }
                         // Every section, with or without notes, so a new one can be written into.
                         ProjectChips(projects: projects, only: $only,
@@ -243,6 +258,10 @@ struct NotesView: View {
 
 struct SearchField: View {
     @Binding var text: String
+    /// The page it is on, so Find in the menu bar puts the cursor in the right one.
+    var place: Screen? = nil
+    @Environment(Deck.self) private var deck: Deck?
+    @FocusState private var focused: Bool
 
     var body: some View {
         HStack(spacing: 8) {
@@ -252,6 +271,9 @@ struct SearchField: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.search)
+                .focused($focused)
+                .onAppear(perform: find)
+                .onChange(of: deck?.finding) { find() }
             if !text.isEmpty {
                 Button {
                     text = ""
@@ -266,6 +288,12 @@ struct SearchField: View {
         .padding(.horizontal, 12)
         .frame(minHeight: 40)
         .background(Ink.surface2, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    private func find() {
+        guard let deck, deck.finding, deck.screen == place else { return }
+        deck.finding = false
+        focused = true
     }
 }
 
@@ -513,6 +541,7 @@ struct NoteRow: View {
                 .padding(.vertical, 3)
             }
         }
+        .apart(note)
         .listRowBackground(Ink.surface)
         .listRowSeparatorTint(Ink.line)
         .swipeActions(edge: .trailing) {
@@ -647,6 +676,9 @@ struct NoteEditor: View {
     var body: some View {
         MarkupEditor(text: $note.text, typing: $typing)
             .padding(.horizontal, 12)
+            // On iPad a line of writing keeps a length that reads well, in the middle of its pane.
+            .frame(maxWidth: Wide.words)
+            .frame(maxWidth: .infinity)
             .background(Ink.ground)
             .navigationBarTitleDisplayMode(.inline)
             // On the phone the page is the whole screen; on iPad it sits beside the list, with the sidebar.

@@ -302,6 +302,7 @@ struct ItemPage: View {
     let tint: Color
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.leave) private var leave
     @State private var next: FocusItem? = nil
     @State private var draft = ""
     @State private var deleting = false
@@ -414,14 +415,14 @@ struct ItemPage: View {
                 }
             }
         }
-        .navigationDestination(item: $next) { ItemPage(item: $0, tint: tint) }
+        .navigationDestination(item: $next) { ItemPage(item: $0, tint: tint).environment(\.leave, nil) }
         .sensoryFeedback(.success, trigger: item.done) { _, new in new }
         .confirmationDialog(children.isEmpty ? "Delete this?" : "Delete this and everything under it?",
                             isPresented: $deleting, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
                 // Leave the page first, so it never draws a line that's gone.
                 let doomed = item
-                dismiss()
+                if let leave { leave() } else { dismiss() }
                 Task { @MainActor in
                     try? await Task.sleep(for: .milliseconds(450))
                     doomed.remove(from: context)
