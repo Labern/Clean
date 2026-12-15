@@ -43,7 +43,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 const APP_NAME: &str = "WhereWasI";
-const REPO_URL: &str = "https://github.com/Labern/Clean";
+const REPO_URL: &str = "https://github.com/Labern/labern.github.io";
 const WND_CLASS: &str = "WhereWasI.Main";
 
 const WM_TRAY: u32 = WM_APP + 1;

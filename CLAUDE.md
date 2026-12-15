@@ -26,7 +26,7 @@ C++, read (the C++ reading guide):
 - Long PDF: https://labern.github.io/Clean/cpp-read/cpp-read-long.pdf
 - Code: https://github.com/Labern/Clean/tree/master/cpp-read
 WhereWasI (Windows app: reopens every window where you left it):
-- Download: https://github.com/Labern/Clean/raw/master/whereWasI/download/WhereWasI-Setup.exe
+- Download: https://labern.github.io/Clean/whereWasI/download/WhereWasI-Setup.exe
 - Code + README: https://github.com/Labern/Clean/tree/master/whereWasI
 Loops, read (the Claude Code loops guide):
 - The PDF: https://labern.github.io/Clean/loops-read/loops-read.pdf
@@ -34,6 +34,15 @@ Loops, read (the Claude Code loops guide):
 make-pdf (the skill that makes these guides):
 - Code: https://github.com/Labern/Clean/tree/master/.claude/skills/make-pdf
 Add any new page to this list the moment it ships.
+
+## ALWAYS — publishing a page: push gh-pages, then run `bin/publish-pages`
+The pages at `labern.github.io/Clean/` are served from the public repo `Labern/labern.github.io`, folder `Clean/`
+(15 Dec 2026: this repo is going private, and a private repo can't serve pages). Addresses are unchanged. Edit pages on
+this repo's `gh-pages` branch as before, push, then run `bin/publish-pages` (it is on `master`). A push to `gh-pages`
+alone changes nothing on the web. A cloud session needs `Labern/labern.github.io` added to it to run the script.
+- **Everything on `gh-pages` is public.** Nothing private goes there.
+- **A link for other people never points at `github.com/Labern/Clean`**: they get a 404. Public source and downloads
+  live in `Labern/labern.github.io` (OrderBook's is its branch `orderbook`; Focus builds are its release).
 
 ## ALWAYS — guides and PDFs for the owner are made with the make-pdf skill
 Any guide, explainer or PDF written for the owner is made with `.claude/skills/make-pdf/` (type `/make-pdf`), on
@@ -52,7 +61,7 @@ any model. Read its `SKILL.md` first and follow its steps in order. The short fo
 - **Every fact is read in a named source that day, or cut.** Then a second agent that did not write the guide
   checks each section against its source.
 - **Look at every page** of the PDF before sending it. Fix by changing the words.
-- **Deliver in Clean**: the guide's folder on `master`, the PDF in the same folder name on `gh-pages`, the link
+- **Deliver in Clean**: the guide's folder on `master`, the PDF in the same folder name on `gh-pages`, then `bin/publish-pages`, the link
   added to the list above, the live link checked.
 Guides made this way: `loops-read/` (first), and the long guide in `cpp-read/` (same look, earlier builder).
 

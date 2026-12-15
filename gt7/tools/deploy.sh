@@ -18,5 +18,6 @@ mkdir -p gt7/bridge && cp "$ROOT"/gt7/bridge/gt7-bridge.mjs "$ROOT"/gt7/bridge/p
 git add -A gt7
 git commit -q -m "Deploy gt7: ${1:-update}" || echo "nothing to deploy"
 git push -q origin gh-pages
+"$ROOT"/bin/publish-pages "gt7: ${1:-update}"
 cd "$ROOT" && git worktree remove --force "$WT"
 echo "deployed → https://labern.github.io/Clean/gt7/"

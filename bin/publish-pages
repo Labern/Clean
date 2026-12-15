@@ -1,0 +1,22 @@
+#!/bin/bash
+# Publishes the pages at labern.github.io/Clean/. Run it after every push to gh-pages.
+#   bin/publish-pages ["what changed"]
+# This repo is private, so GitHub can't serve gh-pages itself. The branch is still where pages are edited; this copies
+# it, whole, into the Clean/ folder of the public repo Labern/labern.github.io, which serves it at the same addresses.
+# EVERYTHING ON gh-pages IS PUBLIC. Nothing private goes on that branch.
+set -euo pipefail
+PAGES=https://github.com/Labern/labern.github.io
+FROM="$(git -C "$(dirname "$0")" remote get-url origin)"
+W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT
+git clone -q --depth 1 --filter=blob:none --no-checkout "$PAGES" "$W"
+cd "$W"
+git fetch -q --depth 1 "$FROM" gh-pages
+SRC="$(git rev-parse --short FETCH_HEAD)"
+git read-tree HEAD
+git rm -rq --cached Clean
+git read-tree --prefix=Clean/ FETCH_HEAD
+git rm -q --cached --ignore-unmatch Clean/.nojekyll
+if [ "$(git write-tree)" = "$(git rev-parse 'HEAD^{tree}')" ]; then echo "already live: nothing changed on gh-pages"; exit 0; fi
+git commit -qm "${1:-Pages from Clean $SRC}"
+git push -q origin HEAD:master
+echo "pushed (Clean gh-pages $SRC): live at https://labern.github.io/Clean/ in about a minute"
