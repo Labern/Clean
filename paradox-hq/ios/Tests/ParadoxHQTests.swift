@@ -160,7 +160,7 @@ struct LedgerTests {
 @MainActor
 struct FeedTests {
     static func store() throws -> ModelContext {
-        let container = try ModelContainer(for: Project.self, FocusItem.self, Deadline.self, Note.self,
+        let container = try ModelContainer(for: Project.self, FocusItem.self, Deadline.self, Note.self, Shortcut.self,
                                            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         return ModelContext(container)
     }
@@ -923,28 +923,69 @@ struct FeedRespectTests {
 @Suite("Links")
 @MainActor
 struct LinkTests {
-    /// Every link has its company's tile, and the tile is in the bundle.
+    /// Every link an account starts with has its company's tile, and the tile is in the bundle.
     @Test func everyLinkHasItsLogo() {
-        for link in QuickLink.all {
-            #expect(UIImage(named: link.logo) != nil, "\(link.title) has no \(link.logo)")
+        for link in Shortcut.usual {
+            #expect(link.tile.flatMap { UIImage(named: $0) } != nil, "\(link.title) has no tile")
+            #expect(link.address != nil)
         }
+        #expect(Shortcut(title: "Bank").tile == nil)
     }
 
     /// An app claims paths on its site, never the bare home address: sending
     /// Stripe or Claude there is what said "App not installed".
     @Test func appAddressesAreOnesAnAppClaims() {
-        for link in QuickLink.all {
-            for route in link.app where route.scheme == "https" {
+        for link in Shortcut.usual {
+            for route in link.appAddresses where route.scheme == "https" {
                 #expect(route.path().count > 1, "\(link.title) sends the app to its site's home page")
             }
         }
-        #expect(QuickLink.all.first { $0.title == "Stripe" }?.app.first?.path() == "/dashboard")
-        #expect(QuickLink.all.first { $0.title == "Claude" }?.app.first?.path() == "/new")
+        #expect(Shortcut.usual.filter { !$0.appAddresses.isEmpty }.map(\.title) == ["Google Workspace", "Stripe", "GitHub", "Claude", "Tesla"])
     }
 
-    @Test func onlyOutsideCompaniesOfferAnApp() {
-        let offered = QuickLink.all.filter(\.opensApp).map(\.title)
-        #expect(offered == ["Google Workspace", "Stripe", "GitHub", "Claude", "Tesla"])
+    @Test func onlyTheWebOpensAsTheWeb() {
+        #expect(Shortcut.address("stripe.com")?.absoluteString == "https://stripe.com")
+        #expect(Shortcut.address(" https://a.co/b ")?.absoluteString == "https://a.co/b")
+        for bad in ["", "javascript:alert(1)", "javascript://a.co/%0aalert(1)", "file:///etc/hosts", "tel:999", "data:text/html,x", "two words.com", "https://", "localhost"] {
+            #expect(Shortcut.address(bad) == nil, "\(bad)")
+        }
+        for bad in ["file:///etc/hosts", "javascript://x", "tel://999", "sms://1", "shortcuts://run-shortcut?name=x", "FILE:///x", "nothing"] {
+            #expect(Shortcut.app(bad) == nil, "\(bad)")
+        }
+        #expect(Shortcut.app("stripe://") != nil)
+    }
+
+    /// A store written before links existed opens with everything in it, and takes links.
+    @Test func anOlderStoreStillOpens() throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appending(path: "default.store")
+        do {
+            let old = try ModelContainer(for: Project.self, FocusItem.self, Deadline.self, Note.self, configurations: ModelConfiguration(url: file))
+            old.mainContext.insert(Note(text: "Kept"))
+            old.mainContext.insert(Deadline(title: "VAT return"))
+            try old.mainContext.save()
+        }
+        let new = try ModelContainer(for: Project.self, FocusItem.self, Deadline.self, Note.self, Shortcut.self, configurations: ModelConfiguration(url: file))
+        #expect(try new.mainContext.fetch(FetchDescriptor<Note>()).map(\.text) == ["Kept"])
+        #expect(try new.mainContext.fetchCount(FetchDescriptor<Deadline>()) == 1)
+        new.mainContext.insert(Shortcut(title: "Bank", web: "https://a.co"))
+        try new.mainContext.save()
+        #expect(try new.mainContext.fetchCount(FetchDescriptor<Shortcut>()) == 1)
+    }
+
+    /// The server's row goes into the store and comes back the same, its app addresses in order.
+    @Test func aLinkSurvivesTheTrip() throws {
+        let context = try FeedTests.store()
+        let sent: CloudRow = ["id": .string("ab"), "owner": .string("me"), "title": .string("GitHub"), "logo": .string("github"), "web": .string("https://github.com/x"),
+                              "app": .array([.string("https://github.com/x"), .string("github://")]), "order": .number(4), "edited": .string("2026-12-15T18:00:00Z")]
+        let row = CloudTable.links.tidy(sent)
+        try CloudSync.apply([.links: CloudMerge.Plan(putHere: [row])], to: context)
+        try context.save()
+        #expect(try CloudSync.rows(context)[.links] == [row])
+        try CloudSync.apply([.links: CloudMerge.Plan(removeHere: ["ab"])], to: context)
+        #expect(try context.fetch(FetchDescriptor<Shortcut>()).isEmpty)
     }
 }
 

@@ -26,7 +26,7 @@ struct EntryTests {
     /// A window as the app makes one, with this sync in it.
     func open(_ cloud: CloudSync, built: Built, size: CGSize = CGSize(width: 1366, height: 1024),
               picture: String? = nil) async throws {
-        let container = try ModelContainer(for: Project.self, FocusItem.self, Deadline.self, Note.self,
+        let container = try ModelContainer(for: Project.self, FocusItem.self, Deadline.self, Note.self, Shortcut.self,
                                            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let view = Gate { Probe(built: built) }
             .environment(MoneyStore()).environment(AppLock()).environment(FeedSync()).environment(SiteMonitor())
@@ -72,7 +72,7 @@ struct EntryTests {
         defer { UserDefaults.standard.register(defaults: ["lock": true]) }
         let cloud = CloudSync(config: Self.dummy, file: URL.temporaryDirectory.appending(path: "\(UUID().uuidString).json"), signedIn: true)
         #expect(cloud.inside)
-        let container = try ModelContainer(for: Project.self, FocusItem.self, Deadline.self, Note.self,
+        let container = try ModelContainer(for: Project.self, FocusItem.self, Deadline.self, Note.self, Shortcut.self,
                                            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let view = Gate { Sheeted() }
             .environment(MoneyStore()).environment(AppLock()).environment(FeedSync()).environment(SiteMonitor())
@@ -148,7 +148,7 @@ struct EntryTests {
     }
 
     @Test func widgetsAreNotFilledWhileSignedOut() async throws {
-        let container = try ModelContainer(for: Project.self, FocusItem.self, Deadline.self, Note.self,
+        let container = try ModelContainer(for: Project.self, FocusItem.self, Deadline.self, Note.self, Shortcut.self,
                                            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         Seed.run(container.mainContext)
         WidgetSnapshot.clear()

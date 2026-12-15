@@ -35,7 +35,7 @@ struct ParadoxHQApp: App {
         UIRefreshControl.appearance().tintColor = .clear
         let container: ModelContainer
         do {
-            container = try ModelContainer(for: Project.self, FocusItem.self, Deadline.self, Note.self)
+            container = try ModelContainer(for: Project.self, FocusItem.self, Deadline.self, Note.self, Shortcut.self)
         } catch {
             fatalError("The store couldn't be opened: \(error)")
         }

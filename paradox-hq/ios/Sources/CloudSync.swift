@@ -26,7 +26,7 @@ import CryptoKit
 
 /// The tables the phone keeps in step, and the columns of each that it owns.
 nonisolated enum CloudTable: String, CaseIterable, Sendable {
-    case projects, items, notes, deadlines
+    case projects, items, notes, deadlines, links
 
     var columns: [String] {
         switch self {
@@ -36,6 +36,7 @@ nonisolated enum CloudTable: String, CaseIterable, Sendable {
                       "created", "collapsed", "due", "remote_title"]
         case .notes: ["id", "project_id", "text", "created", "edited", "pinned", "done", "finished"]
         case .deadlines: ["id", "title", "who", "date", "every_months"]
+        case .links: ["id", "title", "logo", "web", "app", "order"]
         }
     }
 
@@ -45,6 +46,7 @@ nonisolated enum CloudTable: String, CaseIterable, Sendable {
         case .items: ["completed", "created", "due"]
         case .notes: ["created", "edited", "finished"]
         case .deadlines: ["date"]
+        case .links: []
         }
     }
 
@@ -429,14 +431,14 @@ nonisolated struct CloudState: Codable, Equatable, Sendable {
             }
 
             // The server first: if anything is refused, nothing here has changed and the next pass tries again.
-            for table in [CloudTable.projects, .items, .notes, .deadlines] {
+            for table in [CloudTable.projects, .items, .notes, .deadlines, .links] {
                 guard let plan = plans[table] else { continue }
                 try await api.put(plan.addThere, in: table.rawValue)
                 for (id, columns) in plan.changeThere.sorted(by: { $0.key < $1.key }) {
                     try await api.change(id, to: columns, in: table.rawValue)
                 }
             }
-            for table in [CloudTable.notes, .items, .deadlines, .projects] {
+            for table in [CloudTable.notes, .items, .deadlines, .links, .projects] {
                 guard let plan = plans[table] else { continue }
                 try await api.remove(plan.removeThere, from: table.rawValue)
             }
@@ -644,6 +646,7 @@ nonisolated struct CloudState: Codable, Equatable, Sendable {
         for item in items where item.uid.isEmpty { item.uid = newID() }
         for note in notes where note.uid.isEmpty { note.uid = newID() }
         for deadline in deadlines where deadline.uid.isEmpty { deadline.uid = newID() }
+        for link in try context.fetch(FetchDescriptor<Shortcut>()) where link.uid.isEmpty { link.uid = newID() }
         if context.hasChanges { try context.save() }
     }
 
@@ -685,11 +688,17 @@ nonisolated struct CloudState: Codable, Equatable, Sendable {
          "date": time(deadline.date), "every_months": whole(deadline.everyMonths)]
     }
 
+    static func row(_ link: Shortcut) -> CloudRow {
+        ["id": text(link.uid), "title": text(link.title), "logo": text(link.logo), "web": text(link.web),
+         "app": .array(link.routes.map { .string($0) }), "order": whole(link.order)]
+    }
+
     static func rows(_ context: ModelContext) throws -> [CloudTable: [CloudRow]] {
         [.projects: try context.fetch(FetchDescriptor<Project>()).filter { !$0.uid.isEmpty }.map(row),
          .items: try context.fetch(FetchDescriptor<FocusItem>()).filter { !$0.uid.isEmpty }.compactMap(row),
          .notes: try context.fetch(FetchDescriptor<Note>()).filter { !$0.uid.isEmpty }.map(row),
-         .deadlines: try context.fetch(FetchDescriptor<Deadline>()).filter { !$0.uid.isEmpty }.map(row)]
+         .deadlines: try context.fetch(FetchDescriptor<Deadline>()).filter { !$0.uid.isEmpty }.map(row),
+         .links: try context.fetch(FetchDescriptor<Shortcut>()).filter { !$0.uid.isEmpty }.map(row)]
     }
 
     // MARK: The server's changes, written into the phone
@@ -794,12 +803,31 @@ nonisolated struct CloudState: Codable, Equatable, Sendable {
             deadline.everyMonths = int(row["every_months"]) ?? 0
         }
 
+        var links = Dictionary(try context.fetch(FetchDescriptor<Shortcut>()).map { ($0.uid, $0) }, uniquingKeysWith: { a, _ in a })
+        for row in plans[.links]?.putHere ?? [] {
+            let id = CloudMerge.id(row)
+            let link = links[id] ?? Shortcut(title: "")
+            if links[id] == nil {
+                link.uid = id
+                context.insert(link)
+                links[id] = link
+            }
+            link.title = row["title"]?.string ?? ""
+            link.logo = row["logo"]?.string ?? ""
+            link.web = row["web"]?.string ?? ""
+            link.apps = strings(row["app"]).joined(separator: "\n")
+            link.order = int(row["order"]) ?? 0
+        }
+
         // What was deleted elsewhere goes here too. Feed ids are remembered, so the feed doesn't bring them back.
         for id in plans[.notes]?.removeHere ?? [] {
             if let note = notes[id] { context.delete(note) }
         }
         for id in plans[.deadlines]?.removeHere ?? [] {
             if let deadline = deadlines[id] { context.delete(deadline) }
+        }
+        for id in plans[.links]?.removeHere ?? [] {
+            if let link = links[id] { context.delete(link) }
         }
         let goneLines = Set(plans[.items]?.removeHere ?? [])
         for id in goneLines {

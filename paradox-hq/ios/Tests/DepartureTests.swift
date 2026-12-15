@@ -23,7 +23,7 @@ struct DepartureTests {
         init() throws {
             for part in ["shared", "support"] { try FileManager.default.createDirectory(at: folder.appending(path: part), withIntermediateDirectories: true) }
             defaults = UserDefaults(suiteName: name)!
-            container = try ModelContainer(for: Project.self, FocusItem.self, Deadline.self, Note.self,
+            container = try ModelContainer(for: Project.self, FocusItem.self, Deadline.self, Note.self, Shortcut.self,
                                            configurations: ModelConfiguration(url: folder.appending(path: "shared/test.store")))
             vault = Vault(folder: folder.appending(path: "support/Backups"), usesKeychain: false)
             cloud = CloudSync(config: nil, file: folder.appending(path: "support/cloud-state.json"))

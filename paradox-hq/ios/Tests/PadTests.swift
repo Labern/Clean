@@ -55,7 +55,7 @@ struct DeckTests {
     }
 
     @Test func aNewNoteOpensInNotes() throws {
-        let container = try ModelContainer(for: Project.self, FocusItem.self, Deadline.self, Note.self,
+        let container = try ModelContainer(for: Project.self, FocusItem.self, Deadline.self, Note.self, Shortcut.self,
                                            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let deck = Deck(.today)
         deck.write(in: container.mainContext)
@@ -105,7 +105,7 @@ struct PadRenders {
             let drawn = ImageRenderer(content: view.padding(16).frame(width: size.width, height: size.height).background(.black))
             try #require(drawn.uiImage?.pngData()).write(to: folder.appending(path: "\(name).png"))
         }
-        let container = try ModelContainer(for: Project.self, FocusItem.self, Deadline.self, Note.self,
+        let container = try ModelContainer(for: Project.self, FocusItem.self, Deadline.self, Note.self, Shortcut.self,
                                            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         Seed.run(container.mainContext)
         Seed.sampleNotes(container.mainContext)

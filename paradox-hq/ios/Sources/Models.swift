@@ -116,6 +116,27 @@ import SwiftData
     }
 }
 
+/// One of the company's links, the same on every device (`links` on the server).
+@Model final class Shortcut {
+    /// As for `Deadline.uid`.
+    var uid: String = ""
+    var title: String = ""
+    /// The mark's name on the server: "stripe". Empty for one added by hand.
+    var logo: String = ""
+    var web: String = ""
+    /// The addresses that open the company's app, one a line, tried in order.
+    var apps: String = ""
+    var order: Int = 0
+
+    init(title: String, logo: String = "", web: String = "", apps: String = "", order: Int = 0) {
+        self.title = title
+        self.logo = logo
+        self.web = web
+        self.apps = apps
+        self.order = order
+    }
+}
+
 extension Project {
     var sortedItems: [FocusItem] {
         items.sorted { ($0.order, $0.created) < ($1.order, $1.created) }

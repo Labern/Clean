@@ -9,7 +9,7 @@ import SQLite3
 // What the server is known to hold is removed: it comes back with the next sign-in. What it isn't known to
 // hold is kept, locked, in one file only this app can open, and put back when its owner signs in again:
 //
-// - lists, notes and deadlines changed here and not yet taken by the server. When anything at all is
+// - lists, notes, deadlines and links changed here and not yet taken by the server. When anything at all is
 //   unsent, the whole store goes in, with what the two sides last agreed on, so that the next sync can tell
 //   an edit from a deletion;
 // - the profile and its photo, when they or anything else is unsent: a blank one beside the old agreement
@@ -149,6 +149,7 @@ nonisolated enum Leaving {
             for line in try context.fetch(FetchDescriptor<FocusItem>()) where line.parent == nil { context.delete(line) }
             for note in try context.fetch(FetchDescriptor<Note>()) { context.delete(note) }
             for deadline in try context.fetch(FetchDescriptor<Deadline>()) { context.delete(deadline) }
+            for link in try context.fetch(FetchDescriptor<Shortcut>()) { context.delete(link) }
             for project in try context.fetch(FetchDescriptor<Project>()) { context.delete(project) }
             try context.save()
         } catch {
