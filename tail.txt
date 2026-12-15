@@ -1,0 +1,80 @@
+◇ Test aServerRowIsCutToThePhonesColumns() started.
+✔ Test aServerRowIsCutToThePhonesColumns() passed after 0.001 seconds.
+◇ Test aPhonesRecordsSurviveTheTrip() started.
+✔ Test aPhonesRecordsSurviveTheTrip() passed after 0.100 seconds.
+◇ Test aNewPhotoIsSentAndAKnownOneIsNot() started.
+✔ Test aNewPhotoIsSentAndAKnownOneIsNot() passed after 0.003 seconds.
+◇ Test theServersOwnListIsAdoptedNotDoubled() started.
+✔ Test theServersOwnListIsAdoptedNotDoubled() passed after 0.027 seconds.
+✔ Suite CloudTests passed after 0.250 seconds.
+◇ Suite RecordTests started.
+◇ Test readsTheRecordAndIgnoresUnknownFields() started.
+✔ Test readsTheRecordAndIgnoresUnknownFields() passed after 0.017 seconds.
+◇ Test groupsByStatusWithMissingStatusAsPaused() started.
+✔ Test groupsByStatusWithMissingStatusAsPaused() passed after 0.003 seconds.
+◇ Test goneQuietIsOnlyBuildingOrIdeasUntouchedForTwoWeeks() started.
+✔ Test goneQuietIsOnlyBuildingOrIdeasUntouchedForTwoWeeks() passed after 0.001 seconds.
+◇ Test lineageBothWays() started.
+✔ Test lineageBothWays() passed after 0.001 seconds.
+◇ Test searchNeedsEveryWord() started.
+✔ Test searchNeedsEveryWord() passed after 0.001 seconds.
+◇ Test idleDays() started.
+✔ Test idleDays() passed after 0.001 seconds.
+◇ Test readsTheServersAnswerWithLiveActivity() started.
+✔ Test readsTheServersAnswerWithLiveActivity() passed after 0.009 seconds.
+◇ Test readsEveryTimeFrameTheServerCounted() started.
+✔ Test readsEveryTimeFrameTheServerCounted() passed after 0.014 seconds.
+◇ Test aFrameMissingCountsAsNone() started.
+✔ Test aFrameMissingCountsAsNone() passed after 0.017 seconds.
+◇ Test groupsSortByVersionsInTheFrameExceptAllTime() started.
+✔ Test groupsSortByVersionsInTheFrameExceptAllTime() passed after 0.002 seconds.
+◇ Test theLineUsesTheServersChronologyOrElseTheHistories() started.
+✔ Test theLineUsesTheServersChronologyOrElseTheHistories() passed after 0.001 seconds.
+◇ Test theFrameNamesAndTheSettingMatchTheSite() started.
+✔ Test theFrameNamesAndTheSettingMatchTheSite() passed after 0.001 seconds.
+◇ Test theLineKeepsOnlyTheFrameAndNeverOverlapsLabels() started.
+✔ Test theLineKeepsOnlyTheFrameAndNeverOverlapsLabels() passed after 0.002 seconds.
+◇ Test theLineDatesReadAsTheSiteWritesThem() started.
+✔ Test theLineDatesReadAsTheSiteWritesThem() passed after 0.001 seconds.
+◇ Test thingsInsideAProjectAreTuckedIntoIt() started.
+✔ Test thingsInsideAProjectAreTuckedIntoIt() passed after 0.001 seconds.
+✔ Suite RecordTests passed after 0.108 seconds.
+◇ Suite RegisterTests started.
+◇ Test aStoreWithoutTheColumnsGivesNoFactsAndNoIdeas() started.
+✔ Test aStoreWithoutTheColumnsGivesNoFactsAndNoIdeas() passed after 0.001 seconds.
+◇ Test readsARow() started.
+✔ Test readsARow() passed after 0.003 seconds.
+◇ Test withoutARowTheRecordSaysByTheRegistersRules() started.
+✔ Test withoutARowTheRecordSaysByTheRegistersRules() passed after 0.004 seconds.
+◇ Test onlyWebAddressesOpen() started.
+✔ Test onlyWebAddressesOpen() passed after 0.001 seconds.
+◇ Test whatClaudeWaitsForIsEachOnceNewestFirst() started.
+✔ Test whatClaudeWaitsForIsEachOnceNewestFirst() passed after 0.051 seconds.
+◇ Test anIdeaGoesUpAndComesBackTheSame() started.
+✔ Test anIdeaGoesUpAndComesBackTheSame() passed after 0.003 seconds.
+◇ Test anUnsentIdeaKeepsThePhonesWords() started.
+✔ Test anUnsentIdeaKeepsThePhonesWords() passed after 0.001 seconds.
+◇ Test ideasInTheRecordReadAsTheRegisterReadsThem() started.
+✔ Test ideasInTheRecordReadAsTheRegisterReadsThem() passed after 0.002 seconds.
+✔ Suite RegisterTests passed after 0.070 seconds.
+◇ Suite WorkDayTests started.
+◇ Test aDayIsMidnightToMidnightWithItsOwn24Bars() started.
+✔ Test aDayIsMidnightToMidnightWithItsOwn24Bars() passed after 0.001 seconds.
+◇ Test todayEndsNowAndTheFutureAndNonsenseAreRefused() started.
+✔ Test todayEndsNowAndTheFutureAndNonsenseAreRefused() passed after 0.001 seconds.
+◇ Test pickingTodayKeepsNothing() started.
+✔ Test pickingTodayKeepsNothing() passed after 0.001 seconds.
+◇ Test skipCiIsNotRead() started.
+✔ Test skipCiIsNotRead() passed after 0.001 seconds.
+✔ Suite WorkDayTests passed after 0.054 seconds.
+✔ Test run with 191 tests in 33 suites passed after 21.695 seconds.
+2026-12-15 18:38:19.029 xcodebuild[1778:9320] [MT] IDETestOperationsObserverDebug: 387.717 elapsed -- Testing started completed.
+2026-12-15 18:38:19.029 xcodebuild[1778:9320] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-15 18:38:19.029 xcodebuild[1778:9320] [MT] IDETestOperationsObserverDebug: 387.717 sec, +387.717 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/Clean/Clean/paradox-hq/ios/DerivedData/Logs/Test/Test-ParadoxHQ-2026.12.15_18-29-05-+0000.xcresult
+
+** TEST SUCCEEDED **
+
+Testing started
