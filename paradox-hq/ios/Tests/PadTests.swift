@@ -119,7 +119,7 @@ struct PadRenders {
                 if let only, !name.contains(only) { continue }
                 UserDefaults.standard.register(defaults: ["screen": screen])
                 let view = RootView()
-                    .environment(MoneyStore()).environment(AppLock()).environment(FeedSync()).environment(SiteMonitor())
+                    .environment(MoneyStore(demo: true)).environment(AppLock()).environment(FeedSync()).environment(SiteMonitor())
                     .environment(Backups()).environment(Vault()).environment(IconShelf()).environment(Profile())
                     .environment(WorkStore()).environment(CloudSync()).environment(RecordStore()).environment(RegisterStore()).environment(ApplicationStore())
                     .modelContainer(container)

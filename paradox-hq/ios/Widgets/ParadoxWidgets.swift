@@ -33,7 +33,15 @@ struct TakingsView: View {
 
     var body: some View {
         Group {
-            if let snapshot = entry.snapshot { figures(snapshot) } else { WidgetClosed(family: family) }
+            if let snapshot = entry.snapshot, !snapshot.example {
+                figures(snapshot)
+            } else if let snapshot = entry.snapshot, family == .systemLarge || family == .systemExtraLarge {
+                // No figures from Stripe yet: what's next, and no invented money.
+                WidgetLines(lines: snapshot.lines ?? [], most: 7)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            } else {
+                WidgetClosed(family: family)
+            }
         }
         .containerBackground(for: .widget) { Color.black }
     }
