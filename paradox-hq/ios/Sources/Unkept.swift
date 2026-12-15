@@ -6,6 +6,14 @@ nonisolated extension URLSession {
     static let unkept = URLSession(configuration: .unkept)
 }
 
+nonisolated extension URLSession {
+    /// Calls off everything still on its way to this server, so a write begun before a sign-out can't land after it,
+    /// over something newer. One the server already has can't be called back.
+    func callOff(_ host: String?) async {
+        for task in await allTasks where task.originalRequest?.url?.host() == host { task.cancel() }
+    }
+}
+
 nonisolated extension URLSessionConfiguration {
     /// Nothing on disk: no cache, no cookies, no credentials.
     static var unkept: URLSessionConfiguration {

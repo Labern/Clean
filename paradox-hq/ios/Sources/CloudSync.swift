@@ -283,7 +283,8 @@ nonisolated struct CloudState: Codable, Equatable, Sendable {
     }
 
     /// The sign-in is over, here or at the server.
-    private func depart(_ end: () async -> Void) async {
+    /// `passing`: it is the pass itself that found out, so there is none to wait for.
+    private func depart(passing: Bool = false, _ end: () async -> Void) async {
         socket?.close()
         socket = nil
         waiting?.cancel()
@@ -292,6 +293,13 @@ nonisolated struct CloudState: Codable, Equatable, Sendable {
         context = nil
         Leaving.set(1, defaults)
         await end()
+        // No request can start now: the sign-in is gone. The ones under way are called off, and the pass that
+        // sent them is seen to stop, before what was sent is judged and the next sign-in can begin.
+        let stop = Date.now.addingTimeInterval(5)
+        repeat {
+            await URLSession.unkept.callOff(config?.url.host())
+            if running, !passing { try? await Task.sleep(for: .milliseconds(50)) }
+        } while running && !passing && Date.now < stop
         signedIn = false
         email = nil
         last = nil
@@ -454,7 +462,7 @@ nonisolated struct CloudState: Codable, Equatable, Sendable {
             if error is CancellationError || (error as? URLError)?.code == .cancelled { return }
             if (error as? CloudError)?.code == 401 {
                 // Refused by the server, not just unreadable for the moment (a locked Keychain): signed out.
-                if signedIn, visit == self.visit, !account.hasRenewal, await account.refused { return await depart {} }
+                if signedIn, visit == self.visit, !account.hasRenewal, await account.refused { return await depart(passing: true) {} }
                 signedIn = account.hasRenewal
             }
             problem = (error as? CloudError)?.message ?? "No connection to the dashboard. It will sync when there is one."

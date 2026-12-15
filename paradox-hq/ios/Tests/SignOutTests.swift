@@ -12,6 +12,8 @@ import UIKit
         private var _wrote: [String] = []
         private var _photos: [String: Data] = [:]
         var photos: [String: Data] { get { lock.withLock { _photos } } set { lock.withLock { _photos = newValue } } }
+        private var _slow = 0.0
+        var slowWrites: Double { get { lock.withLock { _slow } } set { lock.withLock { _slow = newValue } } }
         private var _delay = 0.0, _down = false, _refuses = false, _asked = 0
         func with<T>(_ body: (Server) -> T) -> T { lock.withLock { body(self) } }
         var tables: [String: [String: CloudRow]] { get { lock.withLock { _tables } } set { lock.withLock { _tables = newValue } } }
@@ -40,7 +42,9 @@ import UIKit
     override func startLoading() {
         let server = Self.server
         server.asked += 1
-        Thread.sleep(forTimeInterval: server.delay)
+        Thread.sleep(forTimeInterval: server.delay + (request.httpMethod == "GET" || request.url?.path().contains("auth/") == true ? 0 : server.slowWrites))
+        // Called off before it arrived.
+        if let state = task?.state, state == .canceling || state == .completed { return }
         guard !server.down else { client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet)); return }
         let (code, data) = answer(server)
         client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: code, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
@@ -101,7 +105,7 @@ struct SignOutTests {
                           file: device.folder.appending(path: "support/cloud-state.json"), signedIn: false)
         cloud.defaults = device.defaults
         profile = Profile(folder: device.folder.appending(path: "support/Profile"))
-        server.delay = 0; server.down = false; server.refuses = false
+        server.delay = 0; server.slowWrites = 0; server.down = false; server.refuses = false
         // The server's own, with words the app's stock ones must never replace.
         let helper = try DepartureTests.Device()
         try helper.fill()
@@ -343,6 +347,31 @@ struct SignOutTests {
         try await Task.sleep(for: .seconds(2.5))
         #expect(try device.rows().values.allSatisfy(\.isEmpty))
         #expect(cloud.agreed.base.isEmpty && server.wrote == [] && server.tables == before)
+    }
+
+    /// Signing out gave up waiting on a write: it is called off, so it can't land later over something newer.
+    @Test func aWriteStillOnItsWayIsCalledOff() async throws {
+        Leaving.set(emptied: true, device.defaults)
+        await enter()
+        let note = try #require(try device.context.fetch(FetchDescriptor<Note>()).first)
+        note.text = "Older words"
+        try device.context.save()
+        server.wrote = []
+        Task { await cloud.pass() }
+        // Let it read everything, then hold it on the write.
+        server.slowWrites = 1.5
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(cloud.busy)
+        await cloud.signOut(patience: 0)
+        #expect(!cloud.busy)
+        let id = try #require(server.tables["notes"]?.keys.first)
+        server.tables["notes"]?[id]?["text"] = .string("Newer, from elsewhere")
+        #expect(departure().leave())
+        try await Task.sleep(for: .seconds(2))
+        #expect(server.wrote == [] && server.tables["notes"]?[id]?["text"] == .string("Newer, from elsewhere"))
+        server.slowWrites = 0
+        // The edit that never went is kept, not lost.
+        #expect(departure().box.files.compactMap(departure().box.open).contains { $0.rows != nil })
     }
 
     @Test func refusedByTheServerCountsAsSignedOut() async throws {
