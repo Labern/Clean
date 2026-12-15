@@ -42,7 +42,7 @@ enum Ink {
         Palette.second.map { dynamic($0, Palette.deep($0)) } ?? dynamic(0x5FD7AF, 0x16916B)
     }
     /// A bar in a graph that isn't the one being read. On iPad it is the accent at full strength: colour that glows on black.
-    static var bar: Color { UIDevice.current.userInterfaceIdiom == .pad ? violet : violet.opacity(0.65) }
+    @MainActor static var bar: Color { UIDevice.current.userInterfaceIdiom == .pad ? violet : violet.opacity(0.65) }
     static let hazard = dynamic(0xED4E3B, 0xD13A27)
     static let amber = dynamic(0xFFD27A, 0xA86A00)
     /// The one solid button on a screen, and the words on it. White (dark in

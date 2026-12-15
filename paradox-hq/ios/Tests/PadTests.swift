@@ -121,7 +121,7 @@ struct PadRenders {
                 let view = RootView()
                     .environment(MoneyStore()).environment(AppLock()).environment(FeedSync()).environment(SiteMonitor())
                     .environment(Backups()).environment(Vault()).environment(IconShelf()).environment(Profile())
-                    .environment(WorkStore()).environment(CloudSync()).environment(RecordStore()).environment(RegisterStore())
+                    .environment(WorkStore()).environment(CloudSync()).environment(RecordStore()).environment(RegisterStore()).environment(ApplicationStore())
                     .modelContainer(container)
                     .preferredColorScheme(ProcessInfo.processInfo.environment["RENDER_LIGHT"] == nil ? .dark : .light)
                     .font(Face.style(.body))

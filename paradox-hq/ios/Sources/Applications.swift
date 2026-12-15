@@ -151,7 +151,8 @@ extension CloudSync {
     }
 
     func note(_ id: String, _ text: String, cloud: CloudSync) {
-        guard all.first(where: { $0.id == id })?.notes != text else { return }
+        // Gone, or signed out with the page open: there is nothing to write to.
+        guard let application = all.first(where: { $0.id == id }), application.notes != text else { return }
         change(id, ["notes": .string(String(text.unicodeScalars.prefix(Self.notesLimit)))], cloud: cloud)
     }
 

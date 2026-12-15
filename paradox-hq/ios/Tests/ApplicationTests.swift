@@ -48,6 +48,9 @@ struct ApplicationTests {
         let store = ApplicationStore()
         await store.refresh(cloud: cloud)
         #expect(!store.owner && store.all.isEmpty && store.problem.isEmpty)
+        // Signing out with an application open must not leave its notes behind.
+        store.note("a", "typed", cloud: cloud)
+        #expect(store.unsent.isEmpty)
         #expect(await cloud.settings(WorkChoice.keys) == nil)
         #expect(await cloud.save(settings: ["work-on": .string("")]) == false)
     }
