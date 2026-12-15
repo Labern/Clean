@@ -149,6 +149,17 @@ struct SignOutTests {
         await leave()
     }
 
+    /// The password is kept only while signed in, and one left by an older build goes the next time it opens.
+    @Test func signingOutForgetsThePassword() async throws {
+        await enter()
+        #expect(Keychain.get(CloudAccount.passwordKey) == "x")
+        await leave()
+        #expect(Keychain.get(CloudAccount.passwordKey) == nil)
+        Keychain.set("old", for: CloudAccount.passwordKey)
+        _ = CloudSync(config: cloud.config, file: device.folder.appending(path: "other.json"))
+        #expect(Keychain.get(CloudAccount.passwordKey) == nil)
+    }
+
     @Test func theLastChangesAreSentBeforeLeaving() async throws {
         Leaving.set(emptied: true, device.defaults)
         await enter()
@@ -202,6 +213,7 @@ struct SignOutTests {
         Keychain.delete(CloudAccount.passwordKey)
         fresh.start(device.context, profile: profile)
         for _ in 0..<100 where fresh.signedIn { try await Task.sleep(for: .milliseconds(25)) }
+        #expect(Keychain.get(CloudAccount.passwordKey) == nil)
         #expect(!fresh.signedIn && Leaving.stage(device.defaults) == 1)
         // No connection is not a refusal.
         let offline = CloudSync(config: fresh.config, file: device.folder.appending(path: "other.json"), signedIn: true)

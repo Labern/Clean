@@ -132,7 +132,9 @@ actor CloudAccount {
     /// True once Sign out has been chosen on this phone, until the next sign-in.
     nonisolated static let leftKey = "cloud-signed-out-here"
 
-    /// What the sign-in page is filled in with.
+    /// Only for while this device is signed in: it signs straight back in when the server drops the long-lived
+    /// pass. Signing out forgets the password, and the sign-in page is never filled in from here: that is for
+    /// the person's own password manager.
     nonisolated var remembered: (email: String, password: String)? {
         guard let email = Keychain.get(Self.emailKey), let password = Keychain.get(Self.passwordKey) else { return nil }
         return (email, password)
@@ -155,7 +157,13 @@ actor CloudAccount {
     /// The sign-in ended because the server refused it, not because someone chose to leave.
     private(set) var refused = false
 
-    init(config: CloudConfig) { self.config = config }
+    init(config: CloudConfig) {
+        self.config = config
+        // Signed out by an older build, which kept it.
+        if UserDefaults.standard.bool(forKey: Self.leftKey) || !hasRenewal { Self.forgetPassword() }
+    }
+
+    nonisolated static func forgetPassword() { Keychain.delete(passwordKey) }
 
     nonisolated var hasRenewal: Bool { Keychain.get(Self.renewalKey) != nil }
     nonisolated var email: String? { Keychain.get(Self.emailKey) }
@@ -181,12 +189,12 @@ actor CloudAccount {
         try await signIn(email: email, password: password)
     }
 
-    /// Ends the sign-in on this phone. The address and password stay for the sign-in
-    /// page; `byHand` (Sign out was chosen) stops them being used without being asked.
+    /// Ends the sign-in on this phone, and forgets the password. `byHand`: Sign out was chosen.
     func signOut(byHand: Bool = true) {
         ended += 1
         refused = !byHand
         Keychain.delete(Self.renewalKey)
+        Self.forgetPassword()
         if byHand { UserDefaults.standard.set(true, forKey: Self.leftKey) }
         access = nil
         userID = nil

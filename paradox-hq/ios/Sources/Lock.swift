@@ -89,17 +89,6 @@ import Observation
         Self.lastSeen = .now
     }
 
-    /// Asks for Face ID or the passcode. A device with neither can't say whose hands it is in, so the answer is no.
-    static func confirm(_ reason: String) async -> Bool {
-        let context = LAContext()
-        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) else { return false }
-        return await withCheckedContinuation { continuation in
-            context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) { @Sendable success, _ in
-                continuation.resume(returning: success)
-            }
-        }
-    }
-
     func changed(to phase: ScenePhase) {
         switch phase {
         case .background:

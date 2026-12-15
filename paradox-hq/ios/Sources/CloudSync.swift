@@ -239,10 +239,6 @@ nonisolated struct CloudState: Codable, Equatable, Sendable {
         try? await api.put([row], in: "settings", key: "owner,key")
     }
 
-    /// The address and password last signed in with on this phone, for the sign-in page.
-    var remembered: (email: String, password: String)? { account?.remembered }
-    var hasRemembered: Bool { account?.remembered != nil }
-
     // MARK: Signing in, once
 
     func signIn(email: String, password: String, new: Bool) async -> Bool {
