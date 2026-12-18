@@ -5,6 +5,8 @@
     rubicon --days N        look back N days (default 7)
     rubicon --dry           gather only: print what would be sent, no API call (free)
     rubicon --last          reprint the last reply without gathering
+    rubicon daily           the automatic run: gather, headless Claude Code writes the brief, Gmail sends it
+                            (launchd, 08:00 every day; see install.sh)
 
 Sources, all read-only:
     chats    Claude Code sessions on this Mac (~/.claude/projects/*/*.jsonl)
@@ -291,15 +293,32 @@ def gather_site(extra_urls):
 
 # ── source 4: local (ultra) ──────────────────────────────────────────────────
 
+ULTRA_STATUS = os.path.expanduser("~/Library/Application Support/PARADOX Ultra/status.json")
+
+
+def load_ultra():
+    """A fresh scan when this process can read ~/Desktop, else ultra's last saved scan."""
+    scan = None
+    if os.path.exists(ULTRA):
+        out = run([ULTRA, "--json", "--no-fetch"], timeout=150)
+        try:
+            scan = json.loads(out) if out else None
+        except json.JSONDecodeError:
+            scan = None
+    offline = (scan or {}).get("offline") or []
+    if (not scan or offline) and os.path.exists(ULTRA_STATUS):
+        try:
+            saved = json.load(open(ULTRA_STATUS, encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            saved = None
+        if saved and (not scan or len(saved.get("projects", [])) >= len(scan.get("projects", []))):
+            scan = saved
+    return scan
+
+
 def gather_local():
-    if not os.path.exists(ULTRA):
-        return None, []
-    out = run([ULTRA, "--json", "--no-fetch"], timeout=150)
-    if not out:
-        return None, []
-    try:
-        scan = json.loads(out)
-    except json.JSONDecodeError:
+    scan = load_ultra()
+    if not scan:
         return None, []
     urls = []
     projects = []
@@ -312,7 +331,7 @@ def gather_local():
             "last_commit": dt.datetime.fromtimestamp(last).strftime("%d %b") if last else None,
             "issues": issues[:8],
         })
-    return {"counts": scan.get("counts"), "projects": projects}, urls
+    return {"scanned_at": scan.get("at"), "counts": scan.get("counts"), "projects": projects}, urls
 
 
 # ── gather all, then ask Claude ──────────────────────────────────────────────
@@ -398,9 +417,119 @@ def ask_claude(snapshot, previous):
     return reply
 
 
+# ── daily: headless Claude Code writes it, Gmail delivers it ────────────────
+
+TO = "labern@paradoxica.co.uk"
+CLAUDE = os.path.expanduser("~/.local/bin/claude")
+SNAPSHOT = os.path.join(STATE_DIR, "snapshot.json")
+BRIEF = os.path.join(STATE_DIR, "brief.txt")
+EMAIL = os.path.join(STATE_DIR, "email.html")
+LOG = os.path.join(STATE_DIR, "daily.log")
+
+LEVEL = {"MUST": "#ff453a", "SHOULD": "#ffd60a", "COULD": "#8e8e93"}
+
+
+def render(brief, when):
+    """The brief as an email: black, white, one grey; Graphik/Canela where installed."""
+    esc = html.escape
+    rows = []
+    for raw in brief.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        if line.startswith("▸"):
+            rows.append(
+                f'<tr><td style="padding:26px 0 8px;font:600 11px/1 Graphik,Helvetica Neue,Arial,sans-serif;'
+                f'letter-spacing:.14em;color:#8e8e93;border-bottom:1px solid #2c2c2e">{esc(line[1:].strip())}</td></tr>'
+            )
+            continue
+        line = re.sub(r"^[-•*]\s*", "", line)
+        level = re.match(r"(MUST|SHOULD|COULD)\b[:\s—-]*", line)
+        chip = ""
+        if level:
+            chip = (
+                f'<span style="display:inline-block;min-width:52px;font:700 10px/1 Graphik,Helvetica Neue,Arial,'
+                f'sans-serif;letter-spacing:.08em;color:{LEVEL[level.group(1)]}">{level.group(1)}</span>'
+            )
+            line = line[level.end():]
+        rows.append(
+            f'<tr><td style="padding:9px 0;font:15px/1.5 Graphik,Helvetica Neue,Arial,sans-serif;color:#f2f2f7">'
+            f"{chip}{esc(line)}</td></tr>"
+        )
+    return (
+        '<!DOCTYPE html><html><body style="margin:0;background:#000">'
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#000">'
+        '<tr><td align="center" style="padding:36px 20px">'
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">'
+        '<tr><td style="font:400 30px/1.1 Canela,Georgia,serif;color:#fff">Rubicon GPS</td></tr>'
+        f'<tr><td style="padding:6px 0 4px;font:13px/1.4 Graphik,Helvetica Neue,Arial,sans-serif;color:#8e8e93">{esc(when)}</td></tr>'
+        + "".join(rows)
+        + '<tr><td style="padding:34px 0 0;font:11px/1.6 Graphik,Helvetica Neue,Arial,sans-serif;color:#636366">'
+        "Read from your Claude Code chats, GitHub, paradoxica.co.uk and the local repo scan. "
+        "claude.ai web and phone chats aren't visible to it.<br>★★★★★ × PARADOX™</td></tr>"
+        "</table></td></tr></table></body></html>"
+    )
+
+
+DAILY_PROMPT = """You are running unattended as Rubicon GPS's daily job. No human is watching: never ask \
+a question, never wait, do exactly these steps and stop.
+
+1. Read {snapshot} (today's snapshot) and, if it exists, {latest} (yesterday's brief).
+2. Write today's brief following the instructions below, as plain text, to {brief} (overwrite it).
+3. Run: /usr/bin/python3 {script} render
+   It turns the brief into {email} and prints a subject line.
+4. Send ONE email with the Gmail send_message tool: to {to}, subject = the line step 3 printed, \
+htmlBody = the full contents of {email}, body = the contents of {brief}.
+5. Run: /usr/bin/python3 {script} sent
+
+Brief instructions:
+{system}"""
+
+
+def daily(days):
+    os.makedirs(STATE_DIR, exist_ok=True)
+    stamp = dt.datetime.now().strftime("%Y-%m-%d %H:%M")
+    snapshot = gather(days)
+    with open(SNAPSHOT, "w", encoding="utf-8") as handle:
+        json.dump(snapshot, handle, ensure_ascii=False, indent=1)
+    prompt = DAILY_PROMPT.format(
+        snapshot=SNAPSHOT, latest=LATEST, brief=BRIEF, email=EMAIL, to=TO,
+        script=os.path.realpath(__file__), system=SYSTEM,
+    )
+    result = subprocess.run(
+        [CLAUDE, "-p", prompt, "--permission-mode", "bypassPermissions"],
+        cwd=STATE_DIR, capture_output=True, text=True, timeout=1500, stdin=subprocess.DEVNULL,
+    )
+    with open(LOG, "a", encoding="utf-8") as handle:
+        handle.write(f"\n── {stamp} exit {result.returncode}\n{result.stdout[-2000:]}{result.stderr[-2000:]}")
+    return result.returncode
+
+
+def subject_for(brief, when):
+    match = re.search(r"▸\s*NEXT MOVE\s*\n+(.+)", brief)
+    hint = clip(match.group(1), 110) if match else "today's brief"
+    return f"[RUBICON] {when} | {hint}"
+
+
 def main(argv):
     if "-h" in argv or "--help" in argv:
         print(__doc__)
+        return 0
+    if argv[:1] == ["daily"]:
+        return daily(int(argv[argv.index("--days") + 1]) if "--days" in argv else 7)
+    if argv[:1] == ["render"]:
+        brief = open(BRIEF, encoding="utf-8").read()
+        when = dt.datetime.now().strftime("%A %-d %B")
+        with open(EMAIL, "w", encoding="utf-8") as handle:
+            handle.write(render(brief, when))
+        print(subject_for(brief, dt.datetime.now().strftime("%a %-d %b")))
+        return 0
+    if argv[:1] == ["sent"]:
+        brief = open(BRIEF, encoding="utf-8").read()
+        stamped = f"Rubicon GPS · {dt.datetime.now().strftime('%A %d %B %Y, %H:%M')}\n\n{brief.strip()}\n"
+        open(LATEST, "w", encoding="utf-8").write(stamped)
+        os.makedirs(os.path.join(STATE_DIR, "history"), exist_ok=True)
+        open(os.path.join(STATE_DIR, "history", dt.datetime.now().strftime("%Y-%m-%d-%H%M.md")), "w", encoding="utf-8").write(stamped)
         return 0
     if "--last" in argv:
         if os.path.exists(LATEST):

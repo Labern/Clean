@@ -1,6 +1,15 @@
 # Rubicon GPS
 
-One command, `rubicon`, reads Claude Code chats on this Mac, GitHub (`gh`), paradoxica.co.uk and the
+**Automatic and daily, not a CLI tool (Labern, 2026-12-18: "It has to be automatic, daily. Not to CLI.").**
+launchd `uk.paradoxica.rubicon` runs `rubicon.py daily` at 08:00. It gathers the snapshot, then a headless
+`claude -p` (his Claude login, no API key) writes the brief, `rubicon.py render` turns it into an email
+(black, Graphik/Canela), and Gmail sends it to labern@paradoxica.co.uk. Its subject is `[RUBICON] <day> | <next move>`.
+launchd can't read ~/Desktop, so it runs a COPY at ~/.claude/scripts/rubicon/rubicon.py, and the local
+scan falls back to ultra's saved status.json. **Re-run ./install.sh after every edit.** Logs are in
+`~/Library/Application Support/Rubicon/daily.log`. To test the real path: `launchctl kickstart gui/$(id -u)/uk.paradoxica.rubicon`.
+Headless runs have Gmail but NOT the artifacts tools, so the delivery is email, not a page.
+
+On demand, the command `rubicon` reads Claude Code chats on this Mac, GitHub (`gh`), paradoxica.co.uk and the
 `ultra --json --no-fetch` scan. It then asks Claude Opus 5.5 to turn all of that into one reply:
 NEXT MOVE / IN FLIGHT / NEEDS YOU / LIVE / SINCE LAST TIME.
 
