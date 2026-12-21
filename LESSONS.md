@@ -246,3 +246,26 @@ moment something breaks. Each entry: what we saw, why, and the rule that prevent
 - **Why:** the numbers were written by hand before the listing was final.
 - **Fix:** notes no longer state line numbers in prose; the builder prints each note's lines itself from the tags.
 - **Rule:** never type a line number. Let the build work it out, or say where the line is in words.
+
+### 21 Dec 2026 · VISUALISER · Wine does run in the cloud container: `TMPDIR` was the cause
+- **Saw:** the same abort as on 7 Dec (`free(): invalid pointer`, even for `wineboot`). It went with `env -u TMPDIR`.
+- **Why:** Ubuntu's Wine 9.0 frees the string it reads from `TMPDIR` (a debugger showed `free()` handed an address
+  inside the environment). Cloud sessions set `TMPDIR`; a plain machine does not, so it never shows there.
+- **Fix:** `unset TMPDIR` before Wine. Also `LC_ALL=C.UTF-8` (names outside ASCII), `WINEDEBUG=-all,warn+seh` to read
+  what a program sends to the debugger, `wineserver -w` between steps that each use their own `xvfb-run`, and
+  `wine32:i386` for 32-bit tools such as Inno Setup. `tools/windows-check.sh` in `Labern/afterglow` does all of it.
+- **Rule:** a Windows build can be run and tested in a cloud session. "Cannot be tested here" needs the cause found first.
+
+### 21 Dec 2026 · VISUALISER · On Windows a user called Zoë lost every config and setting
+- **Saw:** run from a folder, or by a user, named outside ASCII, the self-test fell from 113 checks to 76 and the
+  settings went into a folder with a garbled name. Found only by running it that way; every earlier run was in ASCII.
+- **Why:** the program keeps paths as UTF-8 in `std::string`, and Windows reads such a path in the system's code page.
+- **Fix:** a manifest that sets the program's code page to UTF-8 (`activeCodePage`), carried as a resource. No code changed.
+- **Rule:** every Windows program gets that manifest, and is tested once from a folder and a profile named outside ASCII.
+
+### 21 Dec 2026 · paradoxica-hub · Download links that only the page's script made real
+- **Saw:** the page's own links named `Visualiser-Windows.zip` and `Visualiser-Linux.tar.gz`, which were never on
+  the server (404). The script swapped in the real names, so every check with a browser passed.
+- **Why:** the links were written before the files had names, and nothing looked at the page with scripts off.
+- **Fix:** `bin/visualiser-release` writes the real file names into the page's links each time it publishes.
+- **Rule:** a link must be right in the HTML itself. Check a download with scripts off as well as on, by checksum.
