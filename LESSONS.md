@@ -269,3 +269,12 @@ moment something breaks. Each entry: what we saw, why, and the rule that prevent
 - **Why:** the links were written before the files had names, and nothing looked at the page with scripts off.
 - **Fix:** `bin/visualiser-release` writes the real file names into the page's links each time it publishes.
 - **Rule:** a link must be right in the HTML itself. Check a download with scripts off as well as on, by checksum.
+
+### 21 Dec 2026 · VISUALISER · A release test that passed an installer with no config library
+- **Saw:** `tools/release.sh` scored the installed program 113 out of 113 with the `configs` line taken out of the
+  installer on purpose. Without that deliberate break the fault would have shipped inside the test.
+- **Why:** the program takes `configs` from the folder it is started in when none is beside it, and the test
+  started it from the repo, which holds the source's. A missing library also still reports "0 failed", with fewer checks.
+- **Fix:** every packaged program is started from a folder that holds nothing of its own, and its count of checks
+  must equal the built program's (76 is not 113).
+- **Rule:** make a new check fail on purpose before trusting it. A test that has only ever passed proves nothing.
