@@ -46,6 +46,6 @@ stray away too far from this." Nothing here is a change request. Check new menu 
 - Top row: big bold "Focus" with "Quit" at the right.
 - "Apps in Session" and "Usage" replace the "Keep open this session…" heading.
 - Headings have no descriptions (they show on hover).
-- Modes: one-click rows with ⌘⇧ numbers (four: 1, 2, 6, 9), Create New Mode, Edit Modes, Suggested Modes.
+- Modes: one-click rows with ⌘⇧ numbers (four: 1–4), Create New Mode, Edit Modes, Suggested Modes.
 - Tools has headings ("Analyse performance", "Quit Unresponsive Apps") and Analyse comes first.
 - The button is taller; "★★★★★ × PARADOX™" sits small at the bottom right.

@@ -2266,9 +2266,10 @@ struct ShortcutsPage: View {
             SettingLine(title: "Super Smart Search", note: f.sssKeyTaken ? "That combination is taken by another app. Pick another." : "") {
                 Choice(options: modifierChoices.map { $0.label + "S" }, selected: modifierChoices.firstIndex { $0.mods == f.sssMods } ?? 0) { i in if DesktopModel.gated { m.openUpgrade() } else { m.act { f.sssMods = modifierChoices[i].mods } } }
             }
-            SettingLine(title: "Modes", note: !f.reservedModeDigits.isEmpty ? "This, plus 1, 2, 6 or 9. The other numbers belong to screenshots and to other apps." : "This, plus the number you give each mode.") {
+            SettingLine(title: "Modes", note: f.modeKeysNote) {
                 Choice(options: modeModifierChoices.map { $0.label + "1" }, selected: modeModifierChoices.firstIndex { $0.mods == f.modeMods } ?? 0) { i in if DesktopModel.gated { m.openUpgrade() } else { m.act { f.modeMods = modeModifierChoices[i].mods } } }
             }
+            if !f.screenshotModeKeys.isEmpty { Button("Open Keyboard Settings…") { f.openKeyboardShortcuts() }.buttonStyle(.link) }
             SectionLabel("Your modes").padding(.horizontal, -14)
             ForEach(m.modes) { mode in
                 HStack {
@@ -2486,7 +2487,7 @@ struct ManualFigure: View {
                 VStack(alignment: .leading, spacing: 10) {
                     KeyLine(keys: ["⌘", "⇧", "F"], says: "Start or end a session, from anywhere")
                     KeyLine(keys: ["⌘", "⇧", "E"], says: "Open the app from anywhere (and put it away)")
-                    KeyLine(keys: ["⌘", "⇧", "1"], says: "Start a mode by its number: 1, 2, 6 or 9")
+                    KeyLine(keys: ["⌘", "⇧", "1"], says: "Start a mode by its number: 1, 2, 3 or 4")
                     KeyLine(keys: ["⌘", "H"], says: "Hide the app; press again straight away to bring it back")
                     KeyLine(keys: ["⌘", "Q"], says: "Close the app. The menu keeps running")
                     KeyLine(keys: ["⌘", "+"], says: "Bigger text (⌘− for smaller)")
