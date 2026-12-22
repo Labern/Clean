@@ -4,6 +4,13 @@ Semantic versioning: MAJOR.MINOR.PATCH. New features bump MINOR, fixes bump PATC
 The version lives in `focus/VERSION`; `build.sh` stamps it into the app. Releases are tagged `focus-vX.Y.Z`.
 New features are built on `focus/feat-<name>` branches, cut from `focus/main`.
 
+## 0.31.1 — 2026-12-22
+- **Mode shortcuts are ⌘⇧1, ⌘⇧2, ⌘⇧3 and ⌘⇧4** (were 1, 2, 6, 9). A mode on ⌘⇧6 or ⌘⇧9 moves to the first free one.
+- ⌘⇧3 and ⌘⇧4 are also macOS's screenshot keys, and macOS acts on them before any app. Focus reads that setting
+  (never changes it): while they're on, the mode's shortcut menu and Settings ▸ Shortcuts say so, with a link to
+  Keyboard Settings ▸ Keyboard Shortcuts ▸ Screenshots, where turning them off (or rebinding them) frees the keys.
+- Self-test 36: the four, ⌘⇧6 refused, ⌘⇧9 moved, and the screenshot setting read as default, off and rebound.
+
 ## 0.31.0 — 2026-12-15
 - **Mode shortcuts are ⌘⇧ + number by default, not ⌘ + number.** ⌘1–9 belong to almost every app (browser tabs,
   editors, Finder views), and while Focus held them those apps never got them. Everyone moves to ⌘⇧ once (new storage
