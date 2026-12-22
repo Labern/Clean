@@ -12,6 +12,31 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build
         run: ./focus/build.sh --ci
+      - name: Package
+        run: cd focus && ditto -c -k --keepParent Focus.app Focus.zip
+      - name: Keep the build with this run
+        uses: actions/upload-artifact@v4
+        with:
+          name: Focus
+          path: focus/Focus.zip
+      # Review branches build and test only: the public build is never replaced by code nobody has looked at yet.
+      - name: Publish to the focus-latest release
+        if: ${{ !startsWith(github.ref_name, 'focus/review') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete focus-latest --cleanup-tag -y || true
+          gh release create focus-latest focus/Focus.zip --target "$GITHUB_SHA" --prerelease \
+            --title "Focus (latest build)" --notes "Built from $GITHUB_SHA on $GITHUB_REF_NAME."
+  # The checks, on an Intel Mac: a second kind of machine, and one that is there when the Apple silicon runners are
+  # full (22 Dec 2026: "macOS arm64 runners may experience longer queue times", and the job above was never started).
+  # It publishes nothing.
+  check:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: ./focus/build.sh --ci
       # The same quick checks as `focus/test.sh` on the Mac (zero warnings, menu, settings, history, shortcuts, search).
       # Reported, never blocking: a hosted Mac is not a real desktop, so a failure here is a prompt to look, not a verdict.
       - name: Quick tests
@@ -33,19 +58,3 @@ jobs:
           codesign -fs - "$A"
           open -g -j "$A"; sleep 3
           Focus.app/Contents/MacOS/Focus --selftest-stress --only=52
-      - name: Package
-        run: cd focus && ditto -c -k --keepParent Focus.app Focus.zip
-      - name: Keep the build with this run
-        uses: actions/upload-artifact@v4
-        with:
-          name: Focus
-          path: focus/Focus.zip
-      # Review branches build and test only: the public build is never replaced by code nobody has looked at yet.
-      - name: Publish to the focus-latest release
-        if: ${{ !startsWith(github.ref_name, 'focus/review') }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release delete focus-latest --cleanup-tag -y || true
-          gh release create focus-latest focus/Focus.zip --target "$GITHUB_SHA" --prerelease \
-            --title "Focus (latest build)" --notes "Built from $GITHUB_SHA on $GITHUB_REF_NAME."
