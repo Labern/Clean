@@ -28,7 +28,6 @@ Fixed:
 - **A snapshot goes on the session it was taken for.** Start, end and start again inside two seconds, and the first
   session's picture landed on the second.
 - The log builds its timestamp format once instead of on every line.
-- Settings said ⌥⇧E "types Ï". It types ´ (Ï is ⌥⇧F).
 
 New:
 - **Focus from anywhere: `Focus --do start | end | toggle | mode NAME`.** One line that Shortcuts, Raycast, a Stream
