@@ -28,26 +28,21 @@ jobs:
           gh release delete focus-latest --cleanup-tag -y || true
           gh release create focus-latest focus/Focus.zip --target "$GITHUB_SHA" --prerelease \
             --title "Focus (latest build)" --notes "Built from $GITHUB_SHA on $GITHUB_REF_NAME."
-  # The checks, in their own job so they never hold up the build above. It publishes nothing. An Intel Mac with the
-  # same macOS and Xcode as the build: on 22 Dec 2026 the Apple silicon queue timed out twice without starting it.
-  # (Not macos-15-intel: its default Xcode 16.4 can't type-check the session pill.) test.sh builds the app itself.
-  check:
-    runs-on: macos-26-intel
-    steps:
-      - uses: actions/checkout@v4
-      # The same quick checks as `focus/test.sh` on the Mac (zero warnings, menu, settings, history, shortcuts, search).
-      # Reported, never blocking: a hosted Mac is not a real desktop, so a failure here is a prompt to look, not a verdict.
+      # The checks, on the app just built, after it is safely kept: they report and never block. Read the log, not the
+      # tick. A hosted Mac is not a real desktop, so a failure here is a prompt to look, not a verdict.
+      # Anything still running past its time is sampled, so a stall shows where it is instead of only timing out.
       - name: Quick tests
+        if: ${{ !cancelled() }}
         continue-on-error: true
-        timeout-minutes: 8
-        run: ./focus/test.sh
-      - name: Test report
-        if: always()
-        run: cat focus/docs/TEST-REPORT.md || true
+        timeout-minutes: 5
+        run: |
+          ( sleep 200; for p in $(pgrep -x Focus); do echo "STALLED: pid $p"; sample "$p" 2 -mayDie 2>/dev/null | head -90; done ) &
+          FOCUS_PREBUILT=1 ./focus/test.sh
       # One real session scenario that needs no app of the user's: End Session while an app is still quitting (0.32.0).
       - name: Session scenario 52
+        if: ${{ !cancelled() }}
         continue-on-error: true
-        timeout-minutes: 4
+        timeout-minutes: 3
         run: |
           cd focus
           A="$RUNNER_TEMP/SlowQuit.app"; mkdir -p "$A/Contents/MacOS"
@@ -55,4 +50,7 @@ jobs:
           printf '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>SlowQuit</string><key>CFBundleIdentifier</key><string>com.labern.focus.slowquit</string><key>CFBundleName</key><string>SlowQuit</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>' > "$A/Contents/Info.plist"
           codesign -fs - "$A"
           open -g -j "$A"; sleep 3
-          Focus.app/Contents/MacOS/Focus --selftest-stress --only=52
+          Focus.app/Contents/MacOS/Focus --selftest-stress --only=52 & T=$!
+          for _ in $(seq 1 70); do kill -0 $T 2>/dev/null || break; sleep 1; done
+          if kill -0 $T 2>/dev/null; then echo "STALLED after 70 s"; sample $T 2 -mayDie 2>/dev/null | head -110; pgrep -lx SlowQuit; kill -9 $T; exit 1; fi
+          wait $T

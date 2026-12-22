@@ -33,14 +33,18 @@ collect() {
 }
 
 echo "Focus tests — $MODE"
+if [ -n "${FOCUS_PREBUILT:-}" ] && [ -x "$BIN" ]; then       # GitHub: the step before has just built it
+    echo "1. Build — skipped, using the Focus.app that is here"
+else
 echo "1. Build"
 build_log=$(./build.sh --ci 2>&1)
 warnings=$(grep -c "warning:" <<< "$build_log"); errors=$(grep -c "error:" <<< "$build_log")
 if [ "$errors" = 0 ] && [ "$warnings" = 0 ] && [ -x "$BIN" ]; then record PASS "Builds with zero errors and zero warnings" ""
 else record FAIL "Builds with zero errors and zero warnings" "$errors errors, $warnings warnings"; fi
+fi
 
 echo "2. Menu, settings, history, shortcuts"
-collect < <("$BIN" --selftest-stress --only=4,9,16,18,23,24,26,27,28,29,32,33,34,35,36,38,39,40,41,42,43,45,46,48,51,53 2>&1)   # not a pipe: results must reach this shell
+collect < <("$BIN" --selftest-stress --only=4,9,16,18,23,24,26,27,28,29,32,33,34,35,36,38,39,40,41,42,43,45,46,48,51,53 2>&1 | tee "$WORK/quick.log")   # not a pipe: results must reach this shell
 
 echo "2b. Super Smart Search"
 collect < <("$BIN" --selftest-sss 2>&1)

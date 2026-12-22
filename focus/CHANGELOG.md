@@ -36,9 +36,8 @@ New:
   Self-test 53.
 
 Building:
-- GitHub runs the quick tests and scenario 52 on every push (a second job, beside the build) and keeps the build
-  with the run. Branches named `focus/review…` build and test but
-  never replace the public `focus-latest` build.
+- GitHub runs the quick tests and scenario 52 on each build and keeps the build with the run. Branches named
+  `focus/review…` build and test but never replace the public `focus-latest` build.
 
 ## 0.31.1 — 2026-12-22
 - **Mode shortcuts are ⌘⇧1, ⌘⇧2, ⌘⇧3 and ⌘⇧4** (were 1, 2, 6, 9). A mode on ⌘⇧6 or ⌘⇧9 moves to the first free one.
