@@ -2095,7 +2095,7 @@ final class Focus: NSObject, NSMenuDelegate {
                 // and will be gone in a moment. It's reopened once it has gone (0.32.0: it used to stay closed).
                 if askedToQuit[a.processIdentifier] != nil { reopenWhenGone(a, e, gen, since: Date()) }
             } else {
-                reopen(path, hidden: hidden); launched = true
+                reopenApp(at: path, hidden: hidden); launched = true
             }
         } else if let path = e["path"] as? String {
             ferr(.restoreAppMissing, "an app from the session is no longer where it was", ["path": path])
@@ -2106,7 +2106,7 @@ final class Focus: NSObject, NSMenuDelegate {
     }
 
     /// Opens one of a session's apps again, in the background (hidden, if it was hidden when the session began).
-    func reopen(_ path: String, hidden: Bool) {
+    func reopenApp(at path: String, hidden: Bool) {
         let cfg = NSWorkspace.OpenConfiguration(); cfg.activates = false; cfg.hides = hidden
         // Tabs back even though Chrome's own setting is "New Tab page" — but nothing plays until you click:
         // a restored YouTube tab must not start blaring (user's rule).
@@ -2131,7 +2131,7 @@ final class Focus: NSObject, NSMenuDelegate {
             guard let path = e["path"] as? String, FileManager.default.fileExists(atPath: path),
                   !ws.runningApplications.contains(where: { !$0.isTerminated && mine($0) }) else { return }
             flog("\(a.localizedName ?? path) finished quitting after the session ended: reopened")
-            return reopen(path, hidden: e["hidden"] as? Bool ?? false)
+            return reopenApp(at: path, hidden: e["hidden"] as? Bool ?? false)
         }
         guard Date().timeIntervalSince(since) < Self.reopenPatience else { askedToQuit[a.processIdentifier] = nil; return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { self.reopenWhenGone(a, e, gen, since: since) }
