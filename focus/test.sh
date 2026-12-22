@@ -18,7 +18,7 @@ REPORT="docs/TEST-REPORT.md"
 RESULTS=()                                   # "PASS|FAIL<TAB>name<TAB>detail"
 started=$(date +%s)
 
-record() { RESULTS+=("$1	$2	$3"); printf '  %s  %s\n' "$1" "$2"; }
+record() { RESULTS+=("$1	$2	$3"); printf '  %s  %s\n' "$1" "$2"; [ "$1" = PASS ] || printf '        %s\n' "$3"; }   # a failure says why
 quiet_mic() { [ -x "$HOME/.claude/scripts/micbusy" ] && "$HOME/.claude/scripts/micbusy" --wait 4; return 0; }
 
 # Lines from the in-app harness: "stress: PASS  N. name — detail"

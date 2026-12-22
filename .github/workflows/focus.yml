@@ -37,7 +37,9 @@ jobs:
         timeout-minutes: 5
         run: |
           ( sleep 200; for p in $(pgrep -x Focus); do echo "STALLED: pid $p"; sample "$p" 2 -mayDie 2>/dev/null | head -90; done ) &
-          FOCUS_PREBUILT=1 ./focus/test.sh
+          open -g -j -a TextEdit; open -g -j -a Calculator; sleep 2        # checks 29 and 41 list open apps; a hosted Mac has none
+          FOCUS_PREBUILT=1 ./focus/test.sh && ok=0 || ok=1
+          echo "——— report"; cat focus/docs/TEST-REPORT.md; exit $ok
       # One real session scenario that needs no app of the user's: End Session while an app is still quitting (0.32.0).
       - name: Session scenario 52
         if: ${{ !cancelled() }}

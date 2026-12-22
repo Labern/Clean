@@ -3815,8 +3815,8 @@ if CommandLine.arguments.contains(where: { $0.hasPrefix("--selftest-stress") || 
         t.modes = []
         let a = t.createMode("Web", apps: [calc]), b = t.createMode("Games", apps: [edit])
         let noneYet = t.mode(a)?["key"] as? Int == 1 && t.mode(b)?["key"] as? Int == 2     // given in order as they're made
-        t.setModeKey(a, 1); t.setModeKey(b, 0)
-        let set = t.modeForKey(1)?["id"] as? String == a && t.modeForKey(0)?["id"] as? String == b
+        t.setModeKey(a, 1); t.setModeKey(b, 4)                          // 4, not 0: ⌘⇧ has only 1–4 since 0.31.0
+        let set = t.modeForKey(1)?["id"] as? String == a && t.modeForKey(4)?["id"] as? String == b
         t.setModeKey(b, 1)                                              // take Web's digit
         let moved = t.modeForKey(1)?["id"] as? String == b && t.mode(a)?["key"] == nil
         let m = NSMenu(); t.menuNeedsUpdate(m)
