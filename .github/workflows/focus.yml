@@ -28,11 +28,9 @@ jobs:
           gh release delete focus-latest --cleanup-tag -y || true
           gh release create focus-latest focus/Focus.zip --target "$GITHUB_SHA" --prerelease \
             --title "Focus (latest build)" --notes "Built from $GITHUB_SHA on $GITHUB_REF_NAME."
-  # The checks, on an Intel Mac: a second kind of machine, and one that is there when the Apple silicon runners are
-  # full (22 Dec 2026: "macOS arm64 runners may experience longer queue times", and the job above was never started).
-  # It publishes nothing.
+  # The checks, in their own job so they never hold up the build above. It publishes nothing.
   check:
-    runs-on: macos-15-intel
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - name: Build

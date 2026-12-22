@@ -37,8 +37,8 @@ New:
   Self-test 53.
 
 Building:
-- GitHub runs the quick tests and scenario 52 on every push, on an Intel Mac (a second job, there when the Apple
-  silicon runners are full), and keeps the build with the run. Branches named `focus/review…` build and test but
+- GitHub runs the quick tests and scenario 52 on every push (a second job, beside the build) and keeps the build
+  with the run. Branches named `focus/review…` build and test but
   never replace the public `focus-latest` build.
 
 ## 0.31.1 — 2026-12-22
