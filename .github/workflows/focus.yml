@@ -28,13 +28,13 @@ jobs:
           gh release delete focus-latest --cleanup-tag -y || true
           gh release create focus-latest focus/Focus.zip --target "$GITHUB_SHA" --prerelease \
             --title "Focus (latest build)" --notes "Built from $GITHUB_SHA on $GITHUB_REF_NAME."
-  # The checks, in their own job so they never hold up the build above. It publishes nothing.
+  # The checks, in their own job so they never hold up the build above. It publishes nothing. An Intel Mac with the
+  # same macOS and Xcode as the build: on 22 Dec 2026 the Apple silicon queue timed out twice without starting it.
+  # (Not macos-15-intel: its default Xcode 16.4 can't type-check the session pill.) test.sh builds the app itself.
   check:
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
-      - name: Build
-        run: ./focus/build.sh --ci
       # The same quick checks as `focus/test.sh` on the Mac (zero warnings, menu, settings, history, shortcuts, search).
       # Reported, never blocking: a hosted Mac is not a real desktop, so a failure here is a prompt to look, not a verdict.
       - name: Quick tests
