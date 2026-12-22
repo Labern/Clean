@@ -1,4 +1,16 @@
 name: Focus (macOS build)
+# Every push that touches focus/ builds Focus and publishes it to the focus-latest release.
+# With the Developer ID secrets set, the same run also signs it with the Developer ID, packs it in a .dmg, has
+# Apple notarise and staple it, and publishes focus-v<VERSION> with Focus-<VERSION>.dmg and latest.json beside it.
+# That latest.json is the file paradoxica.co.uk/focus/download/ reads; the hub's "Focus release" workflow puts both
+# on the site. Without the secrets the run does what it always did (an unsigned Focus.zip) and says so.
+#
+# Secrets (Settings > Secrets and variables > Actions), all five or none:
+#   DEVELOPER_ID_P12           The "Developer ID Application" certificate and its key, exported as .p12, base64.
+#   DEVELOPER_ID_P12_PASSWORD  The password the .p12 was exported with.
+#   NOTARY_KEY_P8              An App Store Connect API key (.p8 file contents), role Developer.
+#   NOTARY_KEY_ID              That key's ID.
+#   NOTARY_ISSUER_ID           The issuer ID shown above the keys list.
 on:
   push:
     paths: ["focus/**", ".github/workflows/focus.yml"]
@@ -8,12 +20,46 @@ permissions:
 jobs:
   build:
     runs-on: macos-latest
+    env:
+      P12: ${{ secrets.DEVELOPER_ID_P12 }}
+      P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+      NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
+      NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+      NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Developer ID secrets present?
+        id: sign
+        run: |
+          if [ -n "$P12" ] && [ -n "$P12_PASSWORD" ] && [ -n "$NOTARY_KEY_P8" ] && [ -n "$NOTARY_KEY_ID" ] && [ -n "$NOTARY_ISSUER_ID" ]; then
+            echo "release=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::The Developer ID secrets are not set, so this build is not notarised and nothing goes to the download page."
+          fi
+
+      # The certificate goes into a keychain of its own that lives only for this run; build.sh finds it there.
+      - name: Install the Developer ID certificate
+        if: steps.sign.outputs.release == '1'
+        run: |
+          KC="$RUNNER_TEMP/focus-signing.keychain-db"; KC_PASS="$(openssl rand -hex 24)"
+          printf %s "$P12" | base64 --decode > "$RUNNER_TEMP/devid.p12"
+          security create-keychain -p "$KC_PASS" "$KC"
+          security set-keychain-settings -lut 3600 "$KC"
+          security unlock-keychain -p "$KC_PASS" "$KC"
+          security import "$RUNNER_TEMP/devid.p12" -k "$KC" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KC_PASS" "$KC" >/dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/devid.p12"
+          security find-identity -v -p codesigning "$KC" | grep -q "Developer ID Application" \
+            || { echo "::error::The .p12 holds no Developer ID Application identity."; exit 1; }
+
       - name: Build
         run: ./focus/build.sh --ci
+
       - name: Package
         run: cd focus && ditto -c -k --keepParent Focus.app Focus.zip
+
       - name: Publish to the focus-latest release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -21,3 +67,53 @@ jobs:
           gh release delete focus-latest --cleanup-tag -y || true
           gh release create focus-latest focus/Focus.zip --target "$GITHUB_SHA" --prerelease \
             --title "Focus (latest build)" --notes "Built from $GITHUB_SHA on $GITHUB_REF_NAME."
+
+      # Signed with the Developer ID, hardened runtime, then a .dmg that Apple notarises and we staple, so it opens
+      # straight away on any Mac, offline too. Gatekeeper's own check (spctl) must accept it before anything is published.
+      - name: Make, notarise and check the .dmg
+        if: steps.sign.outputs.release == '1'
+        run: |
+          set -euo pipefail
+          cd focus
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+          codesign --verify --strict --deep Focus.app
+          codesign -dv Focus.app 2>&1 | grep -q "Authority=Developer ID Application" \
+            || { echo "::error::Focus.app is not signed with the Developer ID."; exit 1; }
+          mkdir -p dist dmg-root && ditto Focus.app dmg-root/Focus.app && ln -s /Applications dmg-root/Applications
+          DMG="dist/Focus-$VERSION.dmg"
+          hdiutil create -volname "Focus" -srcfolder dmg-root -ov -format UDZO "$DMG"
+          DEV_ID="$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application:[^"]*\)".*/\1/p' | head -1)"
+          codesign --force --timestamp --sign "$DEV_ID" "$DMG"
+          printf %s "$NOTARY_KEY_P8" > "$RUNNER_TEMP/notary.p8"
+          xcrun notarytool submit "$DMG" --key "$RUNNER_TEMP/notary.p8" --key-id "$NOTARY_KEY_ID" \
+            --issuer "$NOTARY_ISSUER_ID" --wait --timeout 30m --output-format json | tee "$RUNNER_TEMP/notary.json"
+          rm -f "$RUNNER_TEMP/notary.p8"
+          grep -q '"status" *: *"Accepted"' "$RUNNER_TEMP/notary.json" || { echo "::error::Apple did not accept the .dmg."; exit 1; }
+          xcrun stapler staple "$DMG"
+          xcrun stapler validate "$DMG"
+          spctl -a -t open --context context:primary-signature -v "$DMG"
+          SIZE="$(stat -f %z "$DMG")"; SHA="$(shasum -a 256 "$DMG" | cut -d' ' -f1)"
+          MACOS="$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' Focus.app/Contents/Info.plist)"
+          # The download page's contract: file (a bare *.dmg name), version, size, sha256, macos.
+          printf '{"version":"%s","file":"%s","size":%s,"sha256":"%s","macos":"%s","notarised":true,"commit":"%s","date":"%s"}\n' \
+            "$VERSION" "Focus-$VERSION.dmg" "$SIZE" "$SHA" "$MACOS" "$GITHUB_SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > dist/latest.json
+          cat dist/latest.json
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      # One release per version, so the hub can fetch exactly the build Apple notarised. A version already
+      # published is left alone: bump focus/VERSION to release again.
+      - name: Publish focus-v<VERSION>
+        if: steps.sign.outputs.release == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "focus-v$VERSION" >/dev/null 2>&1; then
+            echo "::notice::focus-v$VERSION is already published; bump focus/VERSION to release this build."
+          else
+            gh release create "focus-v$VERSION" "focus/dist/Focus-$VERSION.dmg" focus/dist/latest.json \
+              --target "$GITHUB_SHA" --title "Focus $VERSION" --notes "Signed with the Developer ID and notarised by Apple. Built from $GITHUB_SHA on $GITHUB_REF_NAME."
+          fi
+
+      - name: Remove the signing keychain
+        if: always() && steps.sign.outputs.release == '1'
+        run: security delete-keychain "$RUNNER_TEMP/focus-signing.keychain-db" || true
