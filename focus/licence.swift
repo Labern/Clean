@@ -94,7 +94,8 @@ final class Account: ObservableObject {
     static let shared = Account()
     enum Step { case email, code }
     @Published var step = Step.email
-    @Published var emailText = "", codeText = ""
+    @Published var emailText = ""
+    @Published var codeText = ""
     @Published var busy = false
     @Published var problem: String?
     @Published private(set) var email: String?                     // signed in as; nil when signed out
