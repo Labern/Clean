@@ -46,6 +46,9 @@ fi
 echo "2. Menu, settings, history, shortcuts"
 collect < <("$BIN" --selftest-stress --only=4,9,16,18,23,24,26,27,28,29,32,33,34,35,36,38,39,40,41,42,43,45,46,48,51,53 2>&1 | tee "$WORK/quick.log")   # not a pipe: results must reach this shell
 
+echo "2a. Accounts and licences"
+collect < <("$BIN" --selftest-account 2>&1)
+
 echo "2b. Super Smart Search"
 collect < <("$BIN" --selftest-sss 2>&1)
 

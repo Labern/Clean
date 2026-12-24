@@ -14,7 +14,8 @@
 import AppKit
 import SwiftUI
 /// The options off-screen renders read (`--render-desktop FILE mode live …`): the command line, or what a test sets.
-var renderArgs: [String] = CommandLine.arguments
+/// A customer's copy reads none of them.
+var renderArgs: [String] = Licence.enforced ? Array(CommandLine.arguments.prefix(1)) : CommandLine.arguments
 import ServiceManagement
 import UniformTypeIdentifiers
 import Carbon.HIToolbox
@@ -258,6 +259,7 @@ final class DesktopModel: ObservableObject {
     /// Asks the release page which version it holds (it sends nothing about this Mac beyond an ordinary web request).
     func checkForUpdate() {
         let mine = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
+        if Licence.enforced { return checkSiteForUpdate(mine) }
         URLSession.shared.dataTask(with: Self.releaseAPI) { [weak self] data, resp, error in
             if let error { ferr(.updateCheckFailed, "the release page did not answer", ["error": error.localizedDescription]) }
             else if let h = resp as? HTTPURLResponse, !(200..<300).contains(h.statusCode) { ferr(.updateCheckFailed, "the release page answered \(h.statusCode)") }
@@ -268,11 +270,22 @@ final class DesktopModel: ObservableObject {
         }.resume()
     }
 
+    /// A customer's copy asks our own download page, and only ever offers the version Apple has notarised.
+    static let downloadPage = URL(string: "https://paradoxica.co.uk/focus/download/")!
+    func checkSiteForUpdate(_ mine: String) {
+        var r = URLRequest(url: Self.downloadPage.appendingPathComponent("latest.json")); r.cachePolicy = .reloadIgnoringLocalCacheData
+        URLSession.shared.dataTask(with: r) { [weak self] data, resp, error in
+            guard (resp as? HTTPURLResponse)?.statusCode == 200, let data, let j = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let latest = j["version"] as? String else { ferr(.updateCheckFailed, "the download page did not answer", ["error": error?.localizedDescription ?? ""]); return }
+            DispatchQueue.main.async { self?.update = Self.newer(latest, than: mine) ? (latest, Self.downloadPage) : nil }
+        }.resume()
+    }
+
     static let site = URL(string: "https://paradoxica.co.uk")!
     /// Where Buy Now goes: the Focus page's buy section, as the site's own Buy link does (#buy).
     static let buy = URL(string: "https://paradoxica.co.uk/focus#buy")!
     /// Whether this copy is on a trial. Licences aren't built yet, so it's shown for now to see the button in place.
-    static let trial = true
+    static var trial: Bool { Licence.enforced ? Licence.inTrial : true }
     /// Free's weekly sessions (PRICING.md: 10 a week; Pro and Max unlimited).
     static var freeWeekly: Int { Pricing.current?.free_sessions_per_week ?? 10 }   // from pricing.json
     /// The one free reset: a first-time user who runs out (usually from playing around) gets this many back, once.
@@ -325,9 +338,16 @@ final class DesktopModel: ObservableObject {
     enum Tier { case free, pro }                                   // Max is retired (2026-11-15): any Max licence is Pro
     /// Whether Pro parts lock right now: only while viewing as Free (View As). A real copy never locks anything
     /// until licences exist, so his own use is untouched.
-    static var gated: Bool { renderArgs.contains("viewas=free") || (UserDefaults.standard.string(forKey: "desktopViewAs") != nil && tier == .free) }
+    static var gated: Bool {
+        if Licence.enforced { return tier == .free && !Licence.inTrial }
+        return renderArgs.contains("viewas=free") || (UserDefaults.standard.string(forKey: "desktopViewAs") != nil && tier == .free)
+    }
+    /// View As and the Developer Panel: never in a customer's copy.
+    static var devTools: Bool { !Licence.enforced }
+    static var devPanelOn: Bool { devTools && UserDefaults.standard.object(forKey: "desktopDevPanel") as? Bool ?? true }
     static var tierKey: String { tier == .pro ? "pro" : "free" }
     static var tier: Tier {
+        if Licence.enforced { return Licence.pro ? .pro : .free }     // a customer's copy: the signed licence, nothing else
         if renderArgs.contains("licensed") || renderArgs.contains("tier=max") { return .pro }
         if renderArgs.contains("tier=free") { return .free }
         switch UserDefaults.standard.string(forKey: "desktopViewAs") {   // View ▸ View As: see the app as each user would
@@ -341,12 +361,14 @@ final class DesktopModel: ObservableObject {
         }
     }
     /// Days left in the Pro Preview (what the free trial of Focus Pro is called). Not counted yet (licences come later): the planned 14, to see the button as it will read.
-    static var trialDaysLeft: Int { Pricing.current?.trial_days ?? 14 }    // the Preview's length, from pricing.json
+    static var trialDaysLeft: Int { Licence.enforced ? Licence.trialDaysLeft : Pricing.current?.trial_days ?? 14 }    // the Preview's length, from pricing.json
 
     // — feedback, written here and sent straight to the developer —
     enum FeedbackState: Equatable { case writing, sending, sent, emailed }
     @Published var feedbackShown = false
     @Published var upgradeShown = false
+    @Published var accountShown = false                            // Sign In, or the account once signed in
+    func openAccount() { upgradeShown = false; outOfSessions = false; accountShown = true }
     func openUpgrade() {                                           // the plans, as a pop-up over the window; never for Pro
         guard !DesktopModel.licensed else { return }
         outOfSessions = false
@@ -1064,8 +1086,10 @@ struct PlanLines: View {
         let week = DesktopModel.week(m.f.sessions, now: Date())
         let left = m.countUp ?? (renderArgs.contains("out") ? 0 : renderArgs.contains("headsup") ? 2 : week.left), days = DesktopModel.trialDaysLeft
         let facts = VStack(alignment: .leading, spacing: 3) {          // the two facts, one above the other, always the same size
-            Text("\(left) \(left == 1 ? "Session" : "Sessions") left this week")
-                .font(Site.font(12.5)).foregroundColor(left <= 3 ? Site.head : Site.low)
+            if !Licence.enforced || DesktopModel.gated {               // during the free days of Pro, sessions aren't counted
+                Text("\(left) \(left == 1 ? "Session" : "Sessions") left this week")
+                    .font(Site.font(12.5)).foregroundColor(left <= 3 ? Site.head : Site.low)
+            }
             if DesktopModel.trial {
                 Text("\(days) \(days == 1 ? "Day" : "Days") of Pro left")
                     .font(Site.font(12.5)).foregroundColor(days <= 3 ? Site.head : Site.low)
@@ -1526,6 +1550,13 @@ struct UpgradePopup: View {
                         .font(Site.font(17)).foregroundColor(Site.low).fixedSize(horizontal: false, vertical: true).padding(.bottom, 14)
                 }
                 UpgradeCard(m: m)
+                if Account.shared.email == nil {
+                    HStack(spacing: 6) {
+                        Text("Already bought Pro?").font(Site.font(15)).foregroundColor(Site.muted)
+                        Button { m.openAccount() } label: { Text("Sign In").font(Site.font(15, .medium)).underline().foregroundColor(Site.head).contentShape(Rectangle()) }
+                            .buttonStyle(.plain).linkCursor()
+                    }.padding(.top, 16)
+                }
             }
             .padding(28).frame(width: 760).fixedSize(horizontal: false, vertical: true)
             .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Site.bg))
@@ -1860,6 +1891,8 @@ struct DesktopView: View {
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: m.lowNote)
         .overlay { if m.upgradeShown { UpgradePopup(m: m).transition(.opacity) } }
         .animation(.easeOut(duration: 0.15), value: m.upgradeShown)
+        .overlay { if m.accountShown || renderArgs.contains("signin") { AccountPopup(m: m).transition(.opacity) } }
+        .animation(.easeOut(duration: 0.15), value: m.accountShown)
         .overlay { if m.giftShown || renderArgs.contains("gift") || renderArgs.contains("welcome") { GiftCard(m: m).transition(.opacity) } }
         .animation(.easeOut(duration: 0.2), value: m.giftShown)
 
@@ -1944,7 +1977,7 @@ struct DesktopView: View {
                     }.padding(.horizontal, 10).fixedSize(horizontal: false, vertical: true)
                 }
             }
-            if !renderArgs.contains("clean"), UserDefaults.standard.object(forKey: "desktopDevPanel") as? Bool ?? true { ViewAsPanel(m: m) }   // renders: `clean` hides it
+            if !renderArgs.contains("clean"), DesktopModel.devPanelOn { ViewAsPanel(m: m) }   // renders: `clean` hides it
         }
     }
     @ViewBuilder var sidebarFoot: some View {
@@ -2752,6 +2785,9 @@ struct SettingsPage: View {
     var body: some View {
         let f = m.f
         PageFrame(title: "Settings", text: "The same settings as the menu. Changing one here changes it there.") {
+            SettingLine(title: "Account", note: Account.shared.email.map { "Signed in as \($0)." } ?? "Bought Pro? Sign in with the email you paid with.") {
+                Choice(options: [Account.shared.email == nil ? "Sign In" : "Manage"], selected: -1) { _ in m.openAccount() }
+            }
             SettingLine(title: "Sound", note: "A short chime when a session starts, and another when it ends.") {
                 Choice(options: ["Off", "On"], selected: Chime.on ? 1 : 0) { i in
                     m.act { UserDefaults.standard.set(i == 1, forKey: "focusSound") }
@@ -2951,6 +2987,7 @@ final class DesktopController: NSObject, NSWindowDelegate, NSApplicationDelegate
         menu("Focus") { m in
             item(m, "About Focus", #selector(about))
             item(m, "Upgrade to Pro…", #selector(upgrade))
+            item(m, "Sign In…", #selector(account))
             m.addItem(.separator())
             item(m, "Hide Desktop App", #selector(hideByH), "h")
             item(m, "Quit Desktop App", #selector(closeWindow), "q")             // back to the menu bar: Focus itself keeps running
@@ -2972,6 +3009,7 @@ final class DesktopController: NSObject, NSWindowDelegate, NSApplicationDelegate
             item(m, "Actual Size", #selector(actualText))
             let eq = m.addItem(withTitle: "Increase Font Size", action: #selector(biggerText), keyEquivalent: "="); eq.target = self   // ⌘= without Shift
             eq.isHidden = true; eq.allowsKeyEquivalentWhenHidden = true
+            guard DesktopModel.devTools else { return }
             m.addItem(.separator())
             // View As: the window as a Free, Pro or Max user sees it (badge, Buy button, weekly count, Pro tags).
             // Only the look changes: nothing is bought or unlocked. "Actual" goes back to this copy's own licence.
@@ -3020,7 +3058,7 @@ final class DesktopController: NSObject, NSWindowDelegate, NSApplicationDelegate
     /// Settings ▸ Appearance ▸ Width. Into or out of Minimal, the window narrows or widens by a sidebar's width,
     /// keeping its left edge where it is.
     static func defaultSize(modes: Int, screen: NSRect, minimal: Bool) -> NSSize {
-        let devPanel: CGFloat = (UserDefaults.standard.object(forKey: "desktopDevPanel") as? Bool ?? true) ? 90 : 0   // View As, when shown
+        let devPanel: CGFloat = DesktopModel.devPanelOn ? 90 : 0   // View As, when shown
         let sidebar = 600 + 36 * CGFloat(modes + 1) + 44 + devPanel
         return NSSize(width: max(600, min(1100, screen.width - 120) - (minimal ? DesktopView.minimalCut : 0)),
                       height: max(420, min(max(780, sidebar), screen.height - 60)))
@@ -3032,10 +3070,12 @@ final class DesktopController: NSObject, NSWindowDelegate, NSApplicationDelegate
         w.appearance = Site.look == 2 ? nil : NSAppearance(named: Site.light ? .aqua : .darkAqua)   // System: follow macOS
     }
     @objc func upgrade() { model?.openUpgrade() }
+    @objc func account() { model?.openAccount() }
     @objc func undoEndSession() { model?.f.undoEnd() }
     /// Pro says "Pro" only beside the name: the Upgrade item hides for it.
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         if item.action == #selector(upgrade) { item.isHidden = DesktopModel.licensed }
+        if item.action == #selector(account) { item.title = Account.shared.email == nil ? "Sign In…" : "Account…" }
         if item.action == #selector(undoEndSession) { return model?.f.canUndoEnd == true }
         return true
     }

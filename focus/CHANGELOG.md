@@ -4,6 +4,15 @@ Semantic versioning: MAJOR.MINOR.PATCH. New features bump MINOR, fixes bump PATC
 The version lives in `focus/VERSION`; `build.sh` stamps it into the app. Releases are tagged `focus-vX.Y.Z`.
 New features are built on `focus/feat-<name>` branches, cut from `focus/main`.
 
+## 0.33.0 — 2026-12-24
+Buying Focus now works from end to end.
+- **Sign In** (Focus menu, Settings, and under the plans): your email and a 6-digit code, no password. If you've bought
+  Pro it turns on by itself, on up to three Macs, and keeps working offline.
+- **Customers' copies count for real:** 14 days of Pro, then Basic, then Pro with a purchase. View As and the Developer
+  Panel are only in development copies, which behave as before.
+- Customers' copies look for updates on the download page, never the development build.
+- **Super Smart Search can read browser tabs in the signed copy.** The signature now asks for that permission.
+
 ## 0.32.0 — 2026-12-22
 A review of the whole app. Three things in it: work that had been left on an unmerged branch, fixes, and one new feature.
 

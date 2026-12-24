@@ -3217,6 +3217,7 @@ if let g = CommandLine.arguments.first(where: { $0.hasPrefix("--sss-go=") }), le
 }
 if CommandLine.arguments.contains("--sss-page") { sssPageWindow() }
 if CommandLine.arguments.contains("--selftest-sss-live") { exit(sssLiveTest()) }
+if CommandLine.arguments.contains("--selftest-account") { exit(accountSelfTest()) }
 if CommandLine.arguments.contains("--selftest-sss") { exit(sssSelfTest()) }
 /// `Focus --render-sss FILE [query=…] [look=light] [live]`: the Super Smart Search panel, drawn off-screen.
 if let i = CommandLine.arguments.firstIndex(of: "--render-sss"), CommandLine.arguments.count > i + 1 {
@@ -4368,7 +4369,9 @@ if CommandLine.arguments.contains("--selftest") {
     app.run()
 }
 ErrorLog.start()                                                 // error codes: how the last run ended, crash capture for this one
+if Licence.marketed && Licence.testRun { exit(2) }               // a customer's copy never runs on test options
 let focus = Focus()
+Account.shared.start()                                          // signed in: checks the licence, renews it daily
 Scheduler.shared.start(focus)                                   // Schedule: blocks and timed modes, window or not
 desktop.adopt()                                                  // reopening Focus from Finder, Spotlight or the Dock opens its window
 desktop.applyPresence()                                          // in the Dock and ⌘-Tab from launch (Settings can hide it)
