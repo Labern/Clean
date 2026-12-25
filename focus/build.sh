@@ -11,7 +11,10 @@ VERSION="$(tr -d '[:space:]' < VERSION)"                 # semantic version, sin
 OUT="${TMPDIR:-/tmp}/focus-build"; rm -rf "$OUT"; mkdir -p "$OUT"
 C="$OUT/Focus.app/Contents"
 mkdir -p "$C/MacOS"
-swiftc -O -swift-version 5 main.swift desktop.swift sss.swift errors.swift licence.swift -o "$C/MacOS/Focus"
+# One app for every Mac the download page promises: Apple Silicon and Intel, macOS 13 and later. Without -target, swiftc
+# builds for this Mac's processor and this Mac's macOS only, and the app would not open on anything older (found 24 Dec 2026).
+for A in arm64 x86_64; do swiftc -O -swift-version 5 -target "$A-apple-macos13.0" main.swift desktop.swift sss.swift errors.swift licence.swift -o "$OUT/Focus-$A"; done
+lipo -create "$OUT/Focus-arm64" "$OUT/Focus-x86_64" -output "$C/MacOS/Focus"; rm "$OUT/Focus-arm64" "$OUT/Focus-x86_64"
 mkdir -p "$C/Resources"                                  # app icon, drawn by the app's own glyph()
 cp pricing.json "$C/Resources/pricing.json"              # prices and tiers: a copy of paradoxica.uk/focus/pricing.json
 "$C/MacOS/Focus" --make-icon "$OUT/Focus.iconset" && iconutil -c icns "$OUT/Focus.iconset" -o "$C/Resources/Focus.icns"

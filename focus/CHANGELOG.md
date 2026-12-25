@@ -37,6 +37,8 @@ Fixed:
 - **A snapshot goes on the session it was taken for.** Start, end and start again inside two seconds, and the first
   session's picture landed on the second.
 - The log builds its timestamp format once instead of on every line.
+- **Focus opens on every Mac the download page names: Apple Silicon and Intel, macOS 13 and later.** The build made an app
+  for the Mac it was built on only (Apple Silicon, that Mac's macOS), so it would not have opened on anything older.
 
 New:
 - **Focus from anywhere: `Focus --do start | end | toggle | mode NAME`.** One line that Shortcuts, Raycast, a Stream
