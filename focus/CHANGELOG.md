@@ -4,6 +4,54 @@ Semantic versioning: MAJOR.MINOR.PATCH. New features bump MINOR, fixes bump PATC
 The version lives in `focus/VERSION`; `build.sh` stamps it into the app. Releases are tagged `focus-vX.Y.Z`.
 New features are built on `focus/feat-<name>` branches, cut from `focus/main`.
 
+## 0.33.0 — 2026-12-24
+Buying Focus now works from end to end.
+- **Sign In** (Focus menu, Settings, and under the plans): your email and a 6-digit code, no password. If you've bought
+  Pro it turns on by itself, on up to three Macs, and keeps working offline.
+- **Customers' copies count for real:** 14 days of Pro, then Basic, then Pro with a purchase. View As and the Developer
+  Panel are only in development copies, which behave as before.
+- Customers' copies look for updates on the download page, never the development build.
+- **Super Smart Search can read browser tabs in the signed copy.** The signature now asks for that permission.
+
+## 0.32.0 — 2026-12-22
+A review of the whole app. Three things in it: work that had been left on an unmerged branch, fixes, and one new feature.
+
+Brought back from `focus/public-updates-0.31.2` (built on the Mac on 2 and 3 December, never merged; it carried its
+own "0.31.0" and "0.31.1", which is why these numbers were skipped):
+- **Open Anything (experimental, off by default).** Turn it on in Super Smart Search's page. The bar then also finds
+  apps that aren't running, files you've opened, and System Settings panes, and searches the web when nothing else
+  fits. The bar says what Return will do: "Found" for something already open, "Open" for something it will open.
+  ⌘↩ shows a file in Finder.
+- **Focus no longer uses CPU while it sits there.** The Super Smart Search mark in the sidebar ran a
+  60-frames-a-second clock forever, and every frame re-laid out the whole window: about 20% of a core doing nothing.
+  It now moves only while it's in use. The window's 1.5-second refresh no longer redraws while the window is covered
+  or minimised.
+- Not brought back: reading updates from the public repo (PR #25, closed unmerged).
+
+Fixed:
+- **End Session while an app is still quitting no longer leaves that app closed.** An app takes a moment to quit
+  (Chrome, Xcode, Word: seconds). End the session inside that moment and Focus saw it as "open", left it alone, and
+  it then finished quitting and never came back. Focus now remembers what it has asked to quit; one that is still on
+  its way out is reopened as soon as it has gone, and one that stays (you cancelled its save prompt) is left as it
+  is. The same when a single app is brought back into a live session mid-quit. Session scenario 52.
+- **A snapshot goes on the session it was taken for.** Start, end and start again inside two seconds, and the first
+  session's picture landed on the second.
+- The log builds its timestamp format once instead of on every line.
+- **Focus opens on every Mac the download page names: Apple Silicon and Intel, macOS 13 and later.** The build made an app
+  for the Mac it was built on only (Apple Silicon, that Mac's macOS), so it would not have opened on anything older.
+
+New:
+- **Focus from anywhere: `Focus --do start | end | toggle | mode NAME`.** One line that Shortcuts, Raycast, a Stream
+  Deck or a script can run, so a session can start when a macOS Focus turns on, at a time of day, or from a key on
+  another device. It asks the running Focus and takes the same paths the keys take. `docs/AUTOMATION.md`.
+  Self-test 53.
+
+Building:
+- GitHub runs the quick tests and scenario 52 on each build and keeps the build with the run. Branches named
+  `focus/review…` build and test but never replace the public `focus-latest` build.
+- Check 36 still gave a mode the digit 0, which ⌘⇧ has refused since 0.31.0, so it had been failing since then unseen.
+  `test.sh` now prints why a check failed.
+
 ## 0.31.1 — 2026-12-22
 - **Mode shortcuts are ⌘⇧1, ⌘⇧2, ⌘⇧3 and ⌘⇧4** (were 1, 2, 6, 9). A mode on ⌘⇧6 or ⌘⇧9 moves to the first free one.
 - ⌘⇧3 and ⌘⇧4 are also macOS's screenshot keys, and macOS acts on them before any app. Focus reads that setting

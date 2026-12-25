@@ -42,6 +42,7 @@ enum FocusError: String, CaseIterable {
     // F7 network
     case updateCheckFailed = "F701"
     case feedbackFailed = "F702"          // the feedback post failed; the email fallback opened instead
+    case accountFailed = "F704"           // the account server did not answer, or its licence did not check out
     case pricingFetchFailed = "F703"
     // F8 sound
     case chimeFailed = "F801"

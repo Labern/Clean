@@ -11,7 +11,10 @@ VERSION="$(tr -d '[:space:]' < VERSION)"                 # semantic version, sin
 OUT="${TMPDIR:-/tmp}/focus-build"; rm -rf "$OUT"; mkdir -p "$OUT"
 C="$OUT/Focus.app/Contents"
 mkdir -p "$C/MacOS"
-swiftc -O -swift-version 5 main.swift desktop.swift sss.swift errors.swift -o "$C/MacOS/Focus"
+# One app for every Mac the download page promises: Apple Silicon and Intel, macOS 13 and later. Without -target, swiftc
+# builds for this Mac's processor and this Mac's macOS only, and the app would not open on anything older (found 24 Dec 2026).
+for A in arm64 x86_64; do swiftc -O -swift-version 5 -target "$A-apple-macos13.0" main.swift desktop.swift sss.swift errors.swift licence.swift -o "$OUT/Focus-$A"; done
+lipo -create "$OUT/Focus-arm64" "$OUT/Focus-x86_64" -output "$C/MacOS/Focus"; rm "$OUT/Focus-arm64" "$OUT/Focus-x86_64"
 mkdir -p "$C/Resources"                                  # app icon, drawn by the app's own glyph()
 cp pricing.json "$C/Resources/pricing.json"              # prices and tiers: a copy of paradoxica.uk/focus/pricing.json
 "$C/MacOS/Focus" --make-icon "$OUT/Focus.iconset" && iconutil -c icns "$OUT/Focus.iconset" -o "$C/Resources/Focus.icns"
@@ -31,13 +34,15 @@ cat > "$C/Info.plist" <<EOF
   <key>NSAppleEventsUsageDescription</key><string>Focus reads the names of your open browser tabs so Super Smart Search can find one and switch to it.</string>
 </dict></plist>
 EOF
+# FOCUS_RELEASE=1: a customer's copy. Basic, the free days and Pro are real, and the developer tools are gone.
+if [ -n "${FOCUS_RELEASE:-}" ]; then /usr/libexec/PlistBuddy -c "Add :FocusRelease bool true" "$C/Info.plist"; fi
 APP="$OUT/Focus.app"; BUNDLE_ID=com.labern.focus; IDENTITY="${IDENTITY:-Focus Local Signing}"
 DEV_ID="$(security find-identity -v -p codesigning 2>/dev/null | sed -n 's/.*"\(Developer ID Application:[^"]*\)".*/\1/p' | head -1)"
 # Apple Development: not for distribution, but a stable identity — macOS keeps Focus's permissions across rebuilds.
 APPLE_DEV="$(security find-identity -v -p codesigning 2>/dev/null | sed -n 's/.*"\(Apple Development:[^"]*\)".*/\1/p' | head -1)"
 
 if [ -n "$DEV_ID" ]; then
-  codesign --force --options runtime --timestamp --sign "$DEV_ID" --identifier "$BUNDLE_ID" "$APP"
+  codesign --force --options runtime --entitlements Focus.entitlements --timestamp --sign "$DEV_ID" --identifier "$BUNDLE_ID" "$APP"
   echo "› signed with Apple Developer ID ($DEV_ID) — trusted, notarizable"
 elif [ -n "$APPLE_DEV" ] && codesign --force --sign "$APPLE_DEV" --identifier "$BUNDLE_ID" "$APP" 2>/dev/null; then
   echo "› signed with Apple Development (stable on this Mac; Developer ID needed to share it)"

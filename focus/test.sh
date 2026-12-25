@@ -18,7 +18,7 @@ REPORT="docs/TEST-REPORT.md"
 RESULTS=()                                   # "PASS|FAIL<TAB>name<TAB>detail"
 started=$(date +%s)
 
-record() { RESULTS+=("$1	$2	$3"); printf '  %s  %s\n' "$1" "$2"; }
+record() { RESULTS+=("$1	$2	$3"); printf '  %s  %s\n' "$1" "$2"; [ "$1" = PASS ] || printf '        %s\n' "$3"; }   # a failure says why
 quiet_mic() { [ -x "$HOME/.claude/scripts/micbusy" ] && "$HOME/.claude/scripts/micbusy" --wait 4; return 0; }
 
 # Lines from the in-app harness: "stress: PASS  N. name — detail"
@@ -33,14 +33,21 @@ collect() {
 }
 
 echo "Focus tests — $MODE"
+if [ -n "${FOCUS_PREBUILT:-}" ] && [ -x "$BIN" ]; then       # GitHub: the step before has just built it
+    echo "1. Build — skipped, using the Focus.app that is here"
+else
 echo "1. Build"
 build_log=$(./build.sh --ci 2>&1)
 warnings=$(grep -c "warning:" <<< "$build_log"); errors=$(grep -c "error:" <<< "$build_log")
 if [ "$errors" = 0 ] && [ "$warnings" = 0 ] && [ -x "$BIN" ]; then record PASS "Builds with zero errors and zero warnings" ""
 else record FAIL "Builds with zero errors and zero warnings" "$errors errors, $warnings warnings"; fi
+fi
 
 echo "2. Menu, settings, history, shortcuts"
-collect < <("$BIN" --selftest-stress --only=4,9,16,18,23,24,26,27,28,29,32,33,34,35,36,38,39,40,41,42,43,45,46,48,51 2>&1)   # not a pipe: results must reach this shell
+collect < <("$BIN" --selftest-stress --only=4,9,16,18,23,24,26,27,28,29,32,33,34,35,36,38,39,40,41,42,43,45,46,48,51,53 2>&1 | tee "$WORK/quick.log")   # not a pipe: results must reach this shell
+
+echo "2a. Accounts and licences"
+collect < <("$BIN" --selftest-account 2>&1)
 
 echo "2b. Super Smart Search"
 collect < <("$BIN" --selftest-sss 2>&1)
@@ -60,7 +67,7 @@ if [ "$MODE" = "full" ]; then
     open -g -j "$WORK/SlowQuit.app"; open -g -j "$WORK/Relauncher.app"
     ( for _ in $(seq 1 420); do pgrep -x Relauncher >/dev/null || open -g -j "$WORK/Relauncher.app"; sleep 1; done ) & WATCH=$!
     sleep 2
-    collect < <("$BIN" --selftest-stress 2>&1 | grep -v -E "stress: (PASS|FAIL)  (4|9|16|18|23|24|26|27|28|29|32|33|34|35|36|38|39|40|41|42|43|45|46|48|51)\.")
+    collect < <("$BIN" --selftest-stress 2>&1 | grep -v -E "stress: (PASS|FAIL)  (4|9|16|18|23|24|26|27|28|29|32|33|34|35|36|38|39|40|41|42|43|45|46|48|51|53)\.")
     kill "$WATCH" 2>/dev/null; pkill -x Relauncher; pkill -x SlowQuit
 
     echo "5. Snapshot and a full session on TextEdit"

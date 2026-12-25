@@ -14,7 +14,8 @@
 import AppKit
 import SwiftUI
 /// The options off-screen renders read (`--render-desktop FILE mode live …`): the command line, or what a test sets.
-var renderArgs: [String] = CommandLine.arguments
+/// A customer's copy reads none of them.
+var renderArgs: [String] = Licence.enforced ? Array(CommandLine.arguments.prefix(1)) : CommandLine.arguments
 import ServiceManagement
 import UniformTypeIdentifiers
 import Carbon.HIToolbox
@@ -258,6 +259,7 @@ final class DesktopModel: ObservableObject {
     /// Asks the release page which version it holds (it sends nothing about this Mac beyond an ordinary web request).
     func checkForUpdate() {
         let mine = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
+        if Licence.enforced { return checkSiteForUpdate(mine) }
         URLSession.shared.dataTask(with: Self.releaseAPI) { [weak self] data, resp, error in
             if let error { ferr(.updateCheckFailed, "the release page did not answer", ["error": error.localizedDescription]) }
             else if let h = resp as? HTTPURLResponse, !(200..<300).contains(h.statusCode) { ferr(.updateCheckFailed, "the release page answered \(h.statusCode)") }
@@ -268,11 +270,22 @@ final class DesktopModel: ObservableObject {
         }.resume()
     }
 
+    /// A customer's copy asks our own download page, and only ever offers the version Apple has notarised.
+    static let downloadPage = URL(string: "https://paradoxica.co.uk/focus/download/")!
+    func checkSiteForUpdate(_ mine: String) {
+        var r = URLRequest(url: Self.downloadPage.appendingPathComponent("latest.json")); r.cachePolicy = .reloadIgnoringLocalCacheData
+        URLSession.shared.dataTask(with: r) { [weak self] data, resp, error in
+            guard (resp as? HTTPURLResponse)?.statusCode == 200, let data, let j = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let latest = j["version"] as? String else { ferr(.updateCheckFailed, "the download page did not answer", ["error": error?.localizedDescription ?? ""]); return }
+            DispatchQueue.main.async { self?.update = Self.newer(latest, than: mine) ? (latest, Self.downloadPage) : nil }
+        }.resume()
+    }
+
     static let site = URL(string: "https://paradoxica.co.uk")!
     /// Where Buy Now goes: the Focus page's buy section, as the site's own Buy link does (#buy).
     static let buy = URL(string: "https://paradoxica.co.uk/focus#buy")!
     /// Whether this copy is on a trial. Licences aren't built yet, so it's shown for now to see the button in place.
-    static let trial = true
+    static var trial: Bool { Licence.enforced ? Licence.inTrial : true }
     /// Free's weekly sessions (PRICING.md: 10 a week; Pro and Max unlimited).
     static var freeWeekly: Int { Pricing.current?.free_sessions_per_week ?? 10 }   // from pricing.json
     /// The one free reset: a first-time user who runs out (usually from playing around) gets this many back, once.
@@ -325,9 +338,16 @@ final class DesktopModel: ObservableObject {
     enum Tier { case free, pro }                                   // Max is retired (2026-11-15): any Max licence is Pro
     /// Whether Pro parts lock right now: only while viewing as Free (View As). A real copy never locks anything
     /// until licences exist, so his own use is untouched.
-    static var gated: Bool { renderArgs.contains("viewas=free") || (UserDefaults.standard.string(forKey: "desktopViewAs") != nil && tier == .free) }
+    static var gated: Bool {
+        if Licence.enforced { return tier == .free && !Licence.inTrial }
+        return renderArgs.contains("viewas=free") || (UserDefaults.standard.string(forKey: "desktopViewAs") != nil && tier == .free)
+    }
+    /// View As and the Developer Panel: never in a customer's copy.
+    static var devTools: Bool { !Licence.enforced }
+    static var devPanelOn: Bool { devTools && UserDefaults.standard.object(forKey: "desktopDevPanel") as? Bool ?? true }
     static var tierKey: String { tier == .pro ? "pro" : "free" }
     static var tier: Tier {
+        if Licence.enforced { return Licence.pro ? .pro : .free }     // a customer's copy: the signed licence, nothing else
         if renderArgs.contains("licensed") || renderArgs.contains("tier=max") { return .pro }
         if renderArgs.contains("tier=free") { return .free }
         switch UserDefaults.standard.string(forKey: "desktopViewAs") {   // View ▸ View As: see the app as each user would
@@ -341,12 +361,14 @@ final class DesktopModel: ObservableObject {
         }
     }
     /// Days left in the Pro Preview (what the free trial of Focus Pro is called). Not counted yet (licences come later): the planned 14, to see the button as it will read.
-    static var trialDaysLeft: Int { Pricing.current?.trial_days ?? 14 }    // the Preview's length, from pricing.json
+    static var trialDaysLeft: Int { Licence.enforced ? Licence.trialDaysLeft : Pricing.current?.trial_days ?? 14 }    // the Preview's length, from pricing.json
 
     // — feedback, written here and sent straight to the developer —
     enum FeedbackState: Equatable { case writing, sending, sent, emailed }
     @Published var feedbackShown = false
     @Published var upgradeShown = false
+    @Published var accountShown = false                            // Sign In, or the account once signed in
+    func openAccount() { upgradeShown = false; outOfSessions = false; accountShown = true }
     func openUpgrade() {                                           // the plans, as a pop-up over the window; never for Pro
         guard !DesktopModel.licensed else { return }
         outOfSessions = false
@@ -457,7 +479,13 @@ final class DesktopModel: ObservableObject {
     func stop() { timer?.invalidate(); timer = nil; lineTimer?.invalidate(); lineTimer = nil }
     private var lineTimer: Timer?
     private var lastCaption = ""
-    func refresh() { f.mem = memoryByPid(); f.adoptOpened(); if Site.look == 2, let w = desktop.window { DesktopController.applyLook(to: w) }; tick &+= 1 }
+    /// Every 1.5 s while the window is open. Out of sight (covered, minimised, another Space) it keeps the session's
+    /// bookkeeping but draws nothing: no memory read, no redraw (2026-12-03, the idle-CPU fix).
+    func refresh() {
+        f.adoptOpened()
+        guard desktop.window.map({ $0.occlusionState.contains(.visible) }) ?? true else { return }
+        f.mem = memoryByPid(); if Site.look == 2, let w = desktop.window { DesktopController.applyLook(to: w) }; tick &+= 1
+    }
     /// Do something to the engine, then show it.
     func act(_ change: () -> Void) { change(); tick &+= 1 }
     /// A Pro action: viewing as Basic it opens Upgrade instead; otherwise it does the change.
@@ -1058,8 +1086,10 @@ struct PlanLines: View {
         let week = DesktopModel.week(m.f.sessions, now: Date())
         let left = m.countUp ?? (renderArgs.contains("out") ? 0 : renderArgs.contains("headsup") ? 2 : week.left), days = DesktopModel.trialDaysLeft
         let facts = VStack(alignment: .leading, spacing: 3) {          // the two facts, one above the other, always the same size
-            Text("\(left) \(left == 1 ? "Session" : "Sessions") left this week")
-                .font(Site.font(12.5)).foregroundColor(left <= 3 ? Site.head : Site.low)
+            if !Licence.enforced || DesktopModel.gated {               // during the free days of Pro, sessions aren't counted
+                Text("\(left) \(left == 1 ? "Session" : "Sessions") left this week")
+                    .font(Site.font(12.5)).foregroundColor(left <= 3 ? Site.head : Site.low)
+            }
             if DesktopModel.trial {
                 Text("\(days) \(days == 1 ? "Day" : "Days") of Pro left")
                     .font(Site.font(12.5)).foregroundColor(days <= 3 ? Site.head : Site.low)
@@ -1199,11 +1229,37 @@ struct PressStyle: ButtonStyle {
 
 /// A slow white pulse: a session is running.
 struct PulseDot: View {
-    @State private var on = false
     var body: some View {
-        Circle().fill(Site.ink).frame(width: 8, height: 8).opacity(on ? 1 : 0.35)
-            .onAppear { withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) { on = true } }
+        if WorkingMark.still { Circle().fill(Site.ink).frame(width: 8, height: 8) }
+        else { PulseDotLayer(ink: NSColor(Site.ink)).frame(width: 8, height: 8) }
     }
+}
+
+/// The pulse in Core Animation: a SwiftUI repeatForever re-renders the window every frame (2026-12-03).
+struct PulseDotLayer: NSViewRepresentable {
+    let ink: NSColor
+    final class V: NSView {
+        let dot = CAShapeLayer(); var ink: NSColor = .white { didSet { needsLayout = true } }
+        override init(frame: NSRect) { super.init(frame: frame); wantsLayer = true; layer?.addSublayer(dot) }
+        required init?(coder: NSCoder) { fatalError() }
+        override func layout() {
+            super.layout()
+            CATransaction.begin(); CATransaction.setDisableActions(true)
+            dot.frame = bounds; dot.path = CGPath(ellipseIn: bounds, transform: nil)
+            effectiveAppearance.performAsCurrentDrawingAppearance { dot.fillColor = ink.cgColor }
+            CATransaction.commit()
+        }
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard window != nil, dot.animation(forKey: "pulse") == nil else { return }
+            let a = CABasicAnimation(keyPath: "opacity")
+            a.fromValue = 0.35; a.toValue = 1; a.duration = 1.1; a.autoreverses = true; a.repeatCount = .infinity
+            a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            dot.add(a, forKey: "pulse")
+        }
+    }
+    func makeNSView(context: Context) -> V { let v = V(); v.ink = ink; return v }
+    func updateNSView(_ v: V, context: Context) { v.ink = ink }
 }
 
 /// A plain text box in the window's own face. (SwiftUI's TextEditor fell back to the system font for typed text.)
@@ -1494,6 +1550,13 @@ struct UpgradePopup: View {
                         .font(Site.font(17)).foregroundColor(Site.low).fixedSize(horizontal: false, vertical: true).padding(.bottom, 14)
                 }
                 UpgradeCard(m: m)
+                if Account.shared.email == nil {
+                    HStack(spacing: 6) {
+                        Text("Already bought Pro?").font(Site.font(15)).foregroundColor(Site.muted)
+                        Button { m.openAccount() } label: { Text("Sign In").font(Site.font(15, .medium)).underline().foregroundColor(Site.head).contentShape(Rectangle()) }
+                            .buttonStyle(.plain).linkCursor()
+                    }.padding(.top, 16)
+                }
             }
             .padding(28).frame(width: 760).fixedSize(horizontal: false, vertical: true)
             .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Site.bg))
@@ -1507,19 +1570,67 @@ struct UpgradePopup: View {
 /// the session button while a session runs.
 struct WorkingMark: View {
     let ink: Color
+    /// Renders (ImageRenderer can't draw AppKit views) and Reduce Motion: the SwiftUI drawing, still, at one angle.
+    static var still: Bool { renderArgs.contains(where: { $0.hasPrefix("--render") || $0.hasPrefix("--selftest") }) || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 60, paused: renderArgs.contains("--render-desktop"))) { tl in
-            let turn = renderArgs.contains("--render-desktop") ? 0.6 : tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.6) / 1.6   // renders: one fixed angle
+        if Self.still {
             GeometryReader { g in
                 let d = min(g.size.width, g.size.height)
                 ZStack {
                     Circle().trim(from: 0, to: 0.72).stroke(ink, style: StrokeStyle(lineWidth: d * 0.12, lineCap: .round))
-                        .rotationEffect(.degrees(turn * 360))
+                        .rotationEffect(.degrees(0.6 * 360))
                     Circle().fill(ink).frame(width: d * 0.36, height: d * 0.36)
                 }.frame(width: d, height: d)
             }
+        } else {
+            WorkingMarkLayer(ink: NSColor(ink))
         }
     }
+}
+
+/// The working mark live: the ring turns in Core Animation, in the window server, so Focus does no work per frame.
+/// (A SwiftUI clock re-laid out the whole window 60 times a second: ~10% CPU for as long as a session ran, 2026-12-03.)
+struct WorkingMarkLayer: NSViewRepresentable {
+    let ink: NSColor
+    final class V: NSView {
+        let ring = CAShapeLayer(), dot = CAShapeLayer()
+        var ink: NSColor = .white { didSet { needsLayout = true } }
+        override init(frame: NSRect) {
+            super.init(frame: frame); wantsLayer = true
+            ring.fillColor = nil; ring.lineCap = .round
+            layer?.addSublayer(ring); layer?.addSublayer(dot)
+            let spin = CABasicAnimation(keyPath: "transform.rotation.z")
+            spin.fromValue = 0; spin.toValue = 2 * Double.pi; spin.duration = 1.6; spin.repeatCount = .infinity
+            ring.add(spin, forKey: "turn")
+        }
+        required init?(coder: NSCoder) { fatalError() }
+        override var isFlipped: Bool { true }
+        override func layout() {
+            super.layout()
+            let d = min(bounds.width, bounds.height), lw = d * 0.12
+            let box = CGRect(x: (bounds.width - d) / 2, y: (bounds.height - d) / 2, width: d, height: d)
+            CATransaction.begin(); CATransaction.setDisableActions(true)
+            ring.bounds = CGRect(origin: .zero, size: box.size); ring.position = CGPoint(x: box.midX, y: box.midY)
+            ring.path = CGPath(ellipseIn: CGRect(origin: .zero, size: box.size).insetBy(dx: lw / 2, dy: lw / 2), transform: nil)
+            ring.strokeEnd = 0.72; ring.lineWidth = lw
+            let r = d * 0.18
+            dot.path = CGPath(ellipseIn: CGRect(x: box.midX - r, y: box.midY - r, width: r * 2, height: r * 2), transform: nil)
+            effectiveAppearance.performAsCurrentDrawingAppearance {
+                ring.strokeColor = ink.cgColor; dot.fillColor = ink.cgColor
+            }
+            CATransaction.commit()
+        }
+        override func viewDidMoveToWindow() {                       // a layer leaving the window drops its animation
+            super.viewDidMoveToWindow()
+            if window != nil, ring.animation(forKey: "turn") == nil {
+                let spin = CABasicAnimation(keyPath: "transform.rotation.z")
+                spin.fromValue = 0; spin.toValue = 2 * Double.pi; spin.duration = 1.6; spin.repeatCount = .infinity
+                ring.add(spin, forKey: "turn")
+            }
+        }
+    }
+    func makeNSView(context: Context) -> V { let v = V(); v.ink = ink; return v }
+    func updateNSView(_ v: V, context: Context) { v.ink = ink }
 }
 
 /// The free reset: a gift, not a gate. Ten tokens in a ring; on Add they fly one by one into the middle, the number
@@ -1780,6 +1891,8 @@ struct DesktopView: View {
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: m.lowNote)
         .overlay { if m.upgradeShown { UpgradePopup(m: m).transition(.opacity) } }
         .animation(.easeOut(duration: 0.15), value: m.upgradeShown)
+        .overlay { if m.accountShown || renderArgs.contains("signin") { AccountPopup(m: m).transition(.opacity) } }
+        .animation(.easeOut(duration: 0.15), value: m.accountShown)
         .overlay { if m.giftShown || renderArgs.contains("gift") || renderArgs.contains("welcome") { GiftCard(m: m).transition(.opacity) } }
         .animation(.easeOut(duration: 0.2), value: m.giftShown)
 
@@ -1832,7 +1945,7 @@ struct DesktopView: View {
             VStack(spacing: 2) {
                 SideRow(title: "Session Editor", trailing: "", live: m.f.focused && !m.modes.contains { $0.live }, selected: m.selection == nil, icons: [], symbol: "circle.grid.2x2",
                         action: { m.selection = nil }, state: m.f.focused)
-                SideRow(title: "Super Smart Search", trailing: "", live: false, selected: m.selection == Page.sss, icons: [], symbol: nil, action: { m.selection = Page.sss }, pro: true, fits: true, mark: AnyView(SSSLens(level: 0, height: 15, ink: nil)))   // the living mark: its rim turns here too
+                SideRow(title: "Super Smart Search", trailing: "", live: false, selected: m.selection == Page.sss, icons: [], symbol: nil, action: { m.selection = Page.sss }, pro: true, fits: true, mark: AnyView(SSSLensHover(height: 15)))   // the living mark: its rim turns while the pointer is on it, never at rest
                 SideRow(title: "Shortcuts", trailing: "", live: false, selected: m.selection == Page.shortcuts, icons: [], symbol: "keyboard", action: { m.selection = Page.shortcuts }, pro: true)
                 SideRow(title: "Schedule", trailing: "", live: false, selected: m.selection == Page.schedule, icons: [], symbol: "calendar.badge.clock", action: { m.selection = Page.schedule }, pro: true)
                 SideRow(title: "Tools", trailing: "", live: false, selected: m.selection == Page.tools, icons: [], symbol: "wrench.and.screwdriver", action: { m.selection = Page.tools }, pro: true)
@@ -1864,7 +1977,7 @@ struct DesktopView: View {
                     }.padding(.horizontal, 10).fixedSize(horizontal: false, vertical: true)
                 }
             }
-            if !renderArgs.contains("clean"), UserDefaults.standard.object(forKey: "desktopDevPanel") as? Bool ?? true { ViewAsPanel(m: m) }   // renders: `clean` hides it
+            if !renderArgs.contains("clean"), DesktopModel.devPanelOn { ViewAsPanel(m: m) }   // renders: `clean` hides it
         }
     }
     @ViewBuilder var sidebarFoot: some View {
@@ -2672,6 +2785,9 @@ struct SettingsPage: View {
     var body: some View {
         let f = m.f
         PageFrame(title: "Settings", text: "The same settings as the menu. Changing one here changes it there.") {
+            SettingLine(title: "Account", note: Account.shared.email.map { "Signed in as \($0)." } ?? "Bought Pro? Sign in with the email you paid with.") {
+                Choice(options: [Account.shared.email == nil ? "Sign In" : "Manage"], selected: -1) { _ in m.openAccount() }
+            }
             SettingLine(title: "Sound", note: "A short chime when a session starts, and another when it ends.") {
                 Choice(options: ["Off", "On"], selected: Chime.on ? 1 : 0) { i in
                     m.act { UserDefaults.standard.set(i == 1, forKey: "focusSound") }
@@ -2871,6 +2987,7 @@ final class DesktopController: NSObject, NSWindowDelegate, NSApplicationDelegate
         menu("Focus") { m in
             item(m, "About Focus", #selector(about))
             item(m, "Upgrade to Pro…", #selector(upgrade))
+            item(m, "Sign In…", #selector(account))
             m.addItem(.separator())
             item(m, "Hide Desktop App", #selector(hideByH), "h")
             item(m, "Quit Desktop App", #selector(closeWindow), "q")             // back to the menu bar: Focus itself keeps running
@@ -2892,6 +3009,7 @@ final class DesktopController: NSObject, NSWindowDelegate, NSApplicationDelegate
             item(m, "Actual Size", #selector(actualText))
             let eq = m.addItem(withTitle: "Increase Font Size", action: #selector(biggerText), keyEquivalent: "="); eq.target = self   // ⌘= without Shift
             eq.isHidden = true; eq.allowsKeyEquivalentWhenHidden = true
+            guard DesktopModel.devTools else { return }
             m.addItem(.separator())
             // View As: the window as a Free, Pro or Max user sees it (badge, Buy button, weekly count, Pro tags).
             // Only the look changes: nothing is bought or unlocked. "Actual" goes back to this copy's own licence.
@@ -2940,7 +3058,7 @@ final class DesktopController: NSObject, NSWindowDelegate, NSApplicationDelegate
     /// Settings ▸ Appearance ▸ Width. Into or out of Minimal, the window narrows or widens by a sidebar's width,
     /// keeping its left edge where it is.
     static func defaultSize(modes: Int, screen: NSRect, minimal: Bool) -> NSSize {
-        let devPanel: CGFloat = (UserDefaults.standard.object(forKey: "desktopDevPanel") as? Bool ?? true) ? 90 : 0   // View As, when shown
+        let devPanel: CGFloat = DesktopModel.devPanelOn ? 90 : 0   // View As, when shown
         let sidebar = 600 + 36 * CGFloat(modes + 1) + 44 + devPanel
         return NSSize(width: max(600, min(1100, screen.width - 120) - (minimal ? DesktopView.minimalCut : 0)),
                       height: max(420, min(max(780, sidebar), screen.height - 60)))
@@ -2952,10 +3070,12 @@ final class DesktopController: NSObject, NSWindowDelegate, NSApplicationDelegate
         w.appearance = Site.look == 2 ? nil : NSAppearance(named: Site.light ? .aqua : .darkAqua)   // System: follow macOS
     }
     @objc func upgrade() { model?.openUpgrade() }
+    @objc func account() { model?.openAccount() }
     @objc func undoEndSession() { model?.f.undoEnd() }
     /// Pro says "Pro" only beside the name: the Upgrade item hides for it.
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         if item.action == #selector(upgrade) { item.isHidden = DesktopModel.licensed }
+        if item.action == #selector(account) { item.title = Account.shared.email == nil ? "Sign In…" : "Account…" }
         if item.action == #selector(undoEndSession) { return model?.f.canUndoEnd == true }
         return true
     }
@@ -3025,6 +3145,7 @@ func renderDesktop(to file: String, mode: Bool) {
         f.store.set(true, forKey: "focused")
     }
     SSSIndex.fixture = sssFixture(); defer { SSSIndex.fixture = nil }   // the Super Smart Search page never shows (or reads) what is really open
+    if renderArgs.contains("anything") { SSSPlaces.fixtureOn = true; SSSPlaces.fixture = sssPlacesFixture() }   // Open Anything, on, without touching the setting
     for p in [Page.schedule, Page.settings, Page.appearance, Page.shortcuts, Page.tools, Page.history, Page.manual, Page.sss] where renderArgs.contains(String(p.dropFirst())) { m.selection = p }
     if !renderArgs.contains("live") { f.sessions = [["date": Date().addingTimeInterval(-3600), "kept": have(["com.apple.Safari"]), "apps": [["path": "/System/Applications/Notes.app"]]]] }
     if renderArgs.contains("hover") { SessionButton.still = (true, 0, false) }

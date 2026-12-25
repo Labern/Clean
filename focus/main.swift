@@ -35,12 +35,14 @@ func flog(_ line: String) {
     let url = testSettingsName == nil ? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Focus.log")
                                       : ErrorLog.dir.appendingPathComponent("Focus.log")
     try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-    let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd HH:mm:ss"
     ErrorLog.breadcrumb(line)                                    // kept briefly: an error record shows what led up to it
-    let data = Data((f.string(from: Date()) + "  " + line + "\n").utf8)
+    let data = Data((FlogStamp.format.string(from: Date()) + "  " + line + "\n").utf8)
     if let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size]) as? Int, size > 200_000 { try? FileManager.default.removeItem(at: url) }
     if let h = try? FileHandle(forWritingTo: url) { h.seekToEndOfFile(); h.write(data); try? h.close() } else { try? data.write(to: url) }
 }
+
+/// The log's timestamp format, made once (a DateFormatter is costly to build, and flog runs on every event).
+enum FlogStamp { static let format: DateFormatter = { let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd HH:mm:ss"; return f }() }
 
 /// A global shortcut via Carbon (needs no Accessibility permission). nil = macOS refused it: another app has it.
 func hotkey(_ id: UInt32, _ key: Int, _ mods: Int) -> EventHotKeyRef? {
@@ -62,7 +64,7 @@ let modifierChoices: [KeyChoice] = [
 ]
 /// Opening the menu: a modifier + E. ⌥⇧E by default, since ⌘⇧E opens the desktop app.
 let menuModifierChoices: [KeyChoice] = [
-    KeyChoice(label: "⌥⇧", mods: optionKey | shiftKey, clash: "types Ï in text, which few people need"),
+    KeyChoice(label: "⌥⇧", mods: optionKey | shiftKey, clash: "types ´ in text, which few people need"),
     KeyChoice(label: "⌃⌥", mods: controlKey | optionKey, clash: "free, except while VoiceOver is on"),
     KeyChoice(label: "⌃⇧", mods: controlKey | shiftKey, clash: "rarely used on a Mac"),
     KeyChoice(label: "⌃⌥⌘", mods: controlKey | optionKey | cmdKey, clash: "free — three keys, nothing else uses it"),
@@ -1635,6 +1637,11 @@ final class Focus: NSObject, NSMenuDelegate {
                 DistributedNotificationCenter.default().postNotificationName(.init("com.labern.focus.ack"), object: nil, userInfo: nil, deliverImmediately: true)   // "I'm alive"
                 self?.openDesktop()
             }
+            // `Focus --do start | end | toggle | mode NAME` from Shortcuts, Raycast, a Stream Deck or a script (docs/AUTOMATION.md).
+            DistributedNotificationCenter.default().addObserver(forName: .init("com.labern.focus.command"), object: nil, queue: .main) { [weak self] note in
+                DistributedNotificationCenter.default().postNotificationName(.init("com.labern.focus.ack"), object: nil, userInfo: nil, deliverImmediately: true)
+                if let line = note.object as? String { self?.command(line) }
+            }
         }
         if store == .standard, !store.bool(forKey: "iconDefaultIsSite") {
             store.set(true, forKey: "iconDefaultIsSite")
@@ -1657,6 +1664,32 @@ final class Focus: NSObject, NSMenuDelegate {
         setIcon(glyph(focused: focused))
         pruneSnapshots()
         if store == .standard && logoCustom { DispatchQueue.main.async { self.applyLogo() } }
+    }
+
+    /// A command from outside (`Focus --do …`): "<id>␟<verb>␟<argument>". It takes the same paths the keys take, so
+    /// every rule holds: nothing during Quit All, Basic's weekly sessions, nothing forced. The sender repeats itself
+    /// until it's answered, so a command with the id of the last one is ignored. False = not understood, or a repeat.
+    var lastCommandID = ""
+    @discardableResult
+    func command(_ line: String) -> Bool {
+        let p = line.components(separatedBy: "\u{1F}")
+        guard p.count >= 2, !p[0].isEmpty, p[0] != lastCommandID else { return false }
+        lastCommandID = p[0]
+        let verb = p[1], arg = p.count > 2 ? p[2] : ""
+        flog("command: \(verb)\(arg.isEmpty ? "" : " " + arg)")
+        switch verb {
+        case "toggle": toggle()
+        case "start": if !focused { toggle() }
+        case "end": if focused { toggle() }
+        case "mode":
+            guard let id = modes.first(where: { ($0["name"] as? String)?.caseInsensitiveCompare(arg) == .orderedSame })?["id"] as? String else {
+                flog("command: there is no mode called \(arg)"); return false
+            }
+            let live = focused && (sessions.first?["modeID"] as? String) == id
+            if !live { startOrSwitch(id) }                      // already in that mode: it stays in it
+        default: return false
+        }
+        return true
     }
 
     /// System apps (Finder & co. live in CoreServices), Focus itself, and the user's Never close list.
@@ -1689,6 +1722,7 @@ final class Focus: NSObject, NSMenuDelegate {
         }
         guard !out.isEmpty else { return }
         generation += 1; let gen = generation
+        askedToQuit = [:]
         modeKeep = keep
         let name = mode?["name"] as? String
         // Instant: the pill plays the moment the key goes down. The snapshot is grabbed in the background in the
@@ -1720,8 +1754,15 @@ final class Focus: NSObject, NSMenuDelegate {
             quitNext()
         }
         guard snapshots, CGPreflightScreenCaptureAccess() else { return go() }   // no permission: skip silently, never prompt
+        let began = record["date"] as? Date ?? Date()
         snapshot { [self] shot in
-            if let shot { sessions = sessions.enumerated().map { $0.offset == 0 ? $0.element.merging(["shot": shot]) { $1 } : $0.element } }
+            // On the session it was taken for: a session ended and another begun inside those 2 s must not get this picture.
+            if let shot {
+                sessions = sessions.map { s -> Session in
+                    guard let d = s["date"] as? Date, abs(d.timeIntervalSince(began)) < 0.001 else { return s }
+                    return s.merging(["shot": shot]) { $1 }
+                }
+            }
             pruneSnapshots(); go()
         }
     }
@@ -1734,6 +1775,7 @@ final class Focus: NSObject, NSMenuDelegate {
         let kept = modeKeep ?? Set(excluded)                     // a mode decides what stays; otherwise the ticks do
         if protected(a) || (!clearing && kept.contains(a.bundleIdentifier ?? "")) { queue.removeFirst(); return quitNext() }   // marked keep / critical since it began
         status = "Saving and quitting \(a.localizedName ?? "app") · \(total - queue.count + 1) of \(total)"
+        askedToQuit[a.processIdentifier] = Date()
         if !a.terminate() { ferr(.quitRefused, "macOS would not ask \(a.localizedName ?? "an app") to quit", ["id": a.bundleIdentifier ?? "?"]) }
         let started = Date()
         func check() {
@@ -1791,6 +1833,10 @@ final class Focus: NSObject, NSMenuDelegate {
         queue.removeAll { $0.bundleIdentifier == id }; waiting.removeAll { $0.bundleIdentifier == id }
         if let a = ws.runningApplications.first(where: { $0.bundleIdentifier == id && !$0.isTerminated }) {
             a.unhide(); a.activate(options: [.activateAllWindows])
+            // Already asked to quit: it may still go. If it does, it's opened again.
+            if askedToQuit[a.processIdentifier] != nil, let e = entry ?? path(id).map({ ["path": $0, "id": id] as [String: Any] }) {
+                reopenWhenGone(a, e.merging(["hidden": false]) { $1 }, generation, since: Date())
+            }
         } else if let e = entry ?? path(id).map({ ["path": $0, "id": id] as [String: Any] }) {
             relaunch(ArraySlice([e.merging(["hidden": false]) { $1 }]), generation)
         }
@@ -1876,7 +1922,7 @@ final class Focus: NSObject, NSMenuDelegate {
     func quitAllAtOnce(_ apps: [NSRunningApplication]) {
         queue = apps; total = apps.count
         status = "Quitting \(self.apps(apps.count)) at once"
-        apps.forEach { $0.terminate() }
+        for a in apps { askedToQuit[a.processIdentifier] = Date(); a.terminate() }
         let started = Date(), gen = generation
         func check() {
             guard gen == generation, focused || clearing else { return }   // ended meanwhile
@@ -2042,18 +2088,14 @@ final class Focus: NSObject, NSMenuDelegate {
         // An app deleted or moved since it was parked (or on an ejected drive) is skipped quietly: asking macOS to
         // open a missing app puts up a "can't be found" dialog.
         if let path = e["path"] as? String, FileManager.default.fileExists(atPath: path) {
-            let hidden = e["hidden"] as? Bool ?? false
-            if let a = ws.runningApplications.first(where: matches([e])) {
+            let hidden = e["hidden"] as? Bool ?? false, mine = matches([e])
+            if let a = ws.runningApplications.first(where: { !$0.isTerminated && mine($0) }) {
                 if !hidden { a.unhide() }
+                // Asked to quit and still on its way out (saving its state, or on a save prompt): it looks open now
+                // and will be gone in a moment. It's reopened once it has gone (0.32.0: it used to stay closed).
+                if askedToQuit[a.processIdentifier] != nil { reopenWhenGone(a, e, gen, since: Date()) }
             } else {
-                let cfg = NSWorkspace.OpenConfiguration(); cfg.activates = false; cfg.hides = hidden
-                // Tabs back even though Chrome's own setting is "New Tab page" — but nothing plays until you click:
-                // a restored YouTube tab must not start blaring (user's rule).
-                if Bundle(path: path)?.bundleIdentifier == chrome { cfg.arguments = ["--restore-last-session", "--autoplay-policy=user-gesture-required"] }
-                ws.openApplication(at: URL(fileURLWithPath: path), configuration: cfg) { _, err in
-                    if let err { ferr(.restoreLaunchFailed, "an app could not be reopened after the session", ["path": path, "error": err.localizedDescription]) }
-                }
-                launched = true
+                reopenApp(at: path, hidden: hidden); launched = true
             }
         } else if let path = e["path"] as? String {
             ferr(.restoreAppMissing, "an app from the session is no longer where it was", ["path": path])
@@ -2061,6 +2103,38 @@ final class Focus: NSObject, NSMenuDelegate {
         // Space out real launches; an app that was already open costs no wait.
         let gap = fastSwitching ? 0 : (launched ? 0.7 : 0.05)     // fast: everything opens at once
         DispatchQueue.main.asyncAfter(deadline: .now() + gap) { self.relaunch(rest.dropFirst(), gen) }
+    }
+
+    /// Opens one of a session's apps again, in the background (hidden, if it was hidden when the session began).
+    func reopenApp(at path: String, hidden: Bool) {
+        let cfg = NSWorkspace.OpenConfiguration(); cfg.activates = false; cfg.hides = hidden
+        // Tabs back even though Chrome's own setting is "New Tab page" — but nothing plays until you click:
+        // a restored YouTube tab must not start blaring (user's rule).
+        if Bundle(path: path)?.bundleIdentifier == chrome { cfg.arguments = ["--restore-last-session", "--autoplay-policy=user-gesture-required"] }
+        ws.openApplication(at: URL(fileURLWithPath: path), configuration: cfg) { _, err in
+            if let err { ferr(.restoreLaunchFailed, "an app could not be reopened after the session", ["path": path, "error": err.localizedDescription]) }
+        }
+    }
+    /// The processes Focus has asked to quit in this session, and when. End Session reads it: an app that was asked
+    /// and hasn't gone yet is on its way out, not open.
+    var askedToQuit: [pid_t: Date] = [:]
+    static let reopenPatience: TimeInterval = 90                // long enough to answer a save prompt
+    /// The session ended while this app was still quitting. Watch it: once it has gone, open it again. If it stays
+    /// (you cancelled its save prompt), it's open already and nothing more happens. A new session stops the watch.
+    /// The same when one app is brought back into a live session while it's still quitting.
+    func reopenWhenGone(_ a: NSRunningApplication, _ e: [String: Any], _ gen: Int, since: Date) {
+        let id = e["id"] as? String ?? ""
+        guard gen == generation, !(focused && !id.isEmpty && isParked(id)) else { return }   // a new session, or parked again
+        if a.isTerminated {
+            askedToQuit[a.processIdentifier] = nil
+            let mine = matches([e])
+            guard let path = e["path"] as? String, FileManager.default.fileExists(atPath: path),
+                  !ws.runningApplications.contains(where: { !$0.isTerminated && mine($0) }) else { return }
+            flog("\(a.localizedName ?? path) finished quitting after the session ended: reopened")
+            return reopenApp(at: path, hidden: e["hidden"] as? Bool ?? false)
+        }
+        guard Date().timeIntervalSince(since) < Self.reopenPatience else { askedToQuit[a.processIdentifier] = nil; return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { self.reopenWhenGone(a, e, gen, since: since) }
     }
 
     /// Is this running app one of a session's entries? By bundle id — paths have several spellings (/var vs
@@ -3143,6 +3217,7 @@ if let g = CommandLine.arguments.first(where: { $0.hasPrefix("--sss-go=") }), le
 }
 if CommandLine.arguments.contains("--sss-page") { sssPageWindow() }
 if CommandLine.arguments.contains("--selftest-sss-live") { exit(sssLiveTest()) }
+if CommandLine.arguments.contains("--selftest-account") { exit(accountSelfTest()) }
 if CommandLine.arguments.contains("--selftest-sss") { exit(sssSelfTest()) }
 /// `Focus --render-sss FILE [query=…] [look=light] [live]`: the Super Smart Search panel, drawn off-screen.
 if let i = CommandLine.arguments.firstIndex(of: "--render-sss"), CommandLine.arguments.count > i + 1 {
@@ -3299,6 +3374,32 @@ if CommandLine.arguments.contains("--pill-demo") {          // watch the start a
     DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { p.play(start: false, icons: icons, target: target, label: "Back") }
     DispatchQueue.main.asyncAfter(deadline: .now() + 4.4) { exit(0) }
     app.run()
+}
+/// `Focus --do start | end | toggle | mode NAME`: asks the running Focus to do it, then exits (no second Focus).
+/// For Shortcuts, Raycast, a Stream Deck or a script: see docs/AUTOMATION.md. Exit status: 0 Focus answered,
+/// 1 it isn't running or didn't answer, 2 the command wasn't understood.
+if let i = CommandLine.arguments.firstIndex(of: "--do") {
+    let words = Array(CommandLine.arguments.dropFirst(i + 1))
+    let verb = words.first ?? "", arg = words.dropFirst().joined(separator: " ")
+    if !["start", "end", "toggle", "mode"].contains(verb) || (verb == "mode" && arg.isEmpty) {
+        print("usage: Focus --do start | end | toggle | mode NAME"); exit(2)
+    }
+    let me = NSRunningApplication.current
+    if !NSRunningApplication.runningApplications(withBundleIdentifier: "com.labern.focus").contains(where: { $0 != me && !$0.isTerminated }) {
+        print("Focus isn't running"); exit(1)
+    }
+    var answered = false
+    let dnc = DistributedNotificationCenter.default()
+    let ack = dnc.addObserver(forName: .init("com.labern.focus.ack"), object: nil, queue: .main) { _ in answered = true }
+    let line = [UUID().uuidString, verb, arg].joined(separator: "\u{1F}")       // one id: asked three times, done once
+    for wait in [0.5, 1.0, 2.0] where !answered {
+        dnc.postNotificationName(.init("com.labern.focus.command"), object: line, userInfo: nil, deliverImmediately: true)
+        let until = Date().addingTimeInterval(wait)
+        while !answered && Date() < until { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+    }
+    dnc.removeObserver(ack)
+    print(answered ? "Focus: \(verb)\(arg.isEmpty ? "" : " " + arg)" : "Focus didn't answer")
+    exit(answered ? 0 : 1)
 }
 let testing = CommandLine.arguments.contains(where: { $0.hasPrefix("--selftest") })
 /// `Focus --render-colourpanel FILE`: the Mac's own colour panel (colour wheel), drawn off-screen, for marketing shots.
@@ -3715,8 +3816,8 @@ if CommandLine.arguments.contains(where: { $0.hasPrefix("--selftest-stress") || 
         t.modes = []
         let a = t.createMode("Web", apps: [calc]), b = t.createMode("Games", apps: [edit])
         let noneYet = t.mode(a)?["key"] as? Int == 1 && t.mode(b)?["key"] as? Int == 2     // given in order as they're made
-        t.setModeKey(a, 1); t.setModeKey(b, 0)
-        let set = t.modeForKey(1)?["id"] as? String == a && t.modeForKey(0)?["id"] as? String == b
+        t.setModeKey(a, 1); t.setModeKey(b, 4)                          // 4, not 0: ⌘⇧ has only 1–4 since 0.31.0
+        let set = t.modeForKey(1)?["id"] as? String == a && t.modeForKey(4)?["id"] as? String == b
         t.setModeKey(b, 1)                                              // take Web's digit
         let moved = t.modeForKey(1)?["id"] as? String == b && t.mode(a)?["key"] == nil
         let m = NSMenu(); t.menuNeedsUpdate(m)
@@ -4130,6 +4231,27 @@ if CommandLine.arguments.contains(where: { $0.hasPrefix("--selftest-stress") || 
         done(ms < 250, "\(ms) ms per menu open")
     }))
 
+    steps.append(("52. End Session while an app is still quitting: it's reopened once it has gone, not left closed", { done in
+        launch(slow) {
+            guard let old = running(slow).first else { return done(false, "SlowQuit stand-in not running") }
+            guard scope([slow]) else { return done(false, "scope") }
+            let pid = old.processIdentifier
+            t.park(quit: true)
+            waitUntil(6, { t.askedToQuit[pid] != nil }) { asked in
+                t.toggle()                                        // End: SlowQuit has been asked, and takes 12 s to go
+                waitUntil(30, { running(slow).contains { $0.processIdentifier != pid } }) { back in
+                    done(asked && back && !t.focused, "asked to quit \(asked), reopened as a new process \(back), in session \(t.focused)")
+                }
+            }
+        }
+    }))
+    steps.append(("53. commands from outside (Focus --do): understood, a repeat runs once, an unknown mode or verb does nothing", { done in
+        let wasFocused = t.focused
+        let noMode = t.command("a\u{1F}mode\u{1F}No Such Mode 53"), noVerb = t.command("b\u{1F}dance"), noID = t.command("\u{1F}end")
+        let end = t.command("c\u{1F}end"), again = t.command("c\u{1F}end")           // not in a session: "end" is understood and changes nothing
+        done(!wasFocused && !noMode && !noVerb && !noID && end && !again && !t.focused,
+             "unknown mode \(noMode), unknown verb \(noVerb), no id \(noID), end \(end), the repeat \(again), in session \(t.focused)")
+    }))
     if let only = CommandLine.arguments.first(where: { $0.hasPrefix("--only=") })?.dropFirst(7) {   // e.g. --only=5,8
         let keep = only.split(separator: ",").map { String($0) + "." }
         steps = steps.filter { st in keep.contains { st.0.hasPrefix($0) } }
@@ -4247,7 +4369,9 @@ if CommandLine.arguments.contains("--selftest") {
     app.run()
 }
 ErrorLog.start()                                                 // error codes: how the last run ended, crash capture for this one
+if Licence.marketed && Licence.testRun { exit(2) }               // a customer's copy never runs on test options
 let focus = Focus()
+Account.shared.start()                                          // signed in: checks the licence, renews it daily
 Scheduler.shared.start(focus)                                   // Schedule: blocks and timed modes, window or not
 desktop.adopt()                                                  // reopening Focus from Finder, Spotlight or the Dock opens its window
 desktop.applyPresence()                                          // in the Dock and ⌘-Tab from launch (Settings can hide it)

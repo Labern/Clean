@@ -40,6 +40,7 @@ The same line also goes into `~/Library/Logs/Focus.log` as `ERROR Fxxx name — 
 | F701 | updateCheckFailed | network | The release page did not answer, or answered with an error. | Offline, or GitHub rate limits. |
 | F702 | feedbackFailed | network | The feedback post failed; the email fallback opened instead, so nothing was lost. | `ctx.status`, `ctx.error`; check `/api/feedback`. |
 | F703 | pricingFetchFailed | network | The live prices could not be read; the shipped or cached ones are used. | Offline, or `pricing.json` on the site. |
+| F704 | accountFailed | network | The account server did not answer, or the licence it sent did not check out. Pro already on this Mac keeps working. | Offline, or `/api/account` on the site. |
 | F801 | chimeFailed | sound | A session sound would not play. | Output device; `--chime-check`. |
 | F901 | uncaughtException | focus | An Objective-C exception reached the top. | `ctx.stack`. |
 | F902 | crashed | focus | Focus stopped on a fatal signal; the stack is kept. | `ctx.stack`; also the macOS crash report. |
