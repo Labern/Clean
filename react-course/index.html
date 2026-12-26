@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>React()</title>
+<meta name="claude:search" content="A hands-on React course on one page. Thirteen short lessons explain an idea and show a small program with a note on each line; you type it into an editor, run it live and get it checked. Black background, white text, code in GitHub Dark colours. Also known as an interactive React tutorial, code-along or typing course.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside>
+  <a class="brand" href="#start">React<i>()</i></a>
+  <nav id="nav" aria-label="Lessons"></nav>
+  <p id="saved" aria-live="polite"></p>
+</aside>
+<main id="main" tabindex="-1">
+  <section id="start-view">
+    <h1 class="hero">React<i>()</i></h1>
+    <p class="lede">You write functions that describe the screen. When the data changes, React calls them again and changes only what is different.</p>
+    <div class="demo">
+      <div class="data">
+        <h2>Data</h2>
+        <label for="lives">lives</label><output id="lives-out" for="lives">9</output>
+        <input type="range" id="lives" min="0" max="9" value="9">
+        <label for="cat">name</label>
+        <input id="cat" value="Black cat" maxlength="18" autocomplete="off">
+      </div>
+      <div><h2>Function</h2><pre id="demo-code" class="code"></pre></div>
+      <div><h2>Screen</h2><div id="demo-screen" class="screen"></div><p id="touched" aria-live="polite">Move the slider. This line will say what React changed.</p></div>
+    </div>
+    <h2 class="rule">Where it’s used</h2>
+    <dl class="uses">
+      <div><dt>The web</dt><dd>What it was made for. The data is clicks, typing and answers from a server.</dd></div>
+      <div><dt>Apps</dt><dd>The Claude app is <a href="https://dbreunig.com/2026/02/21/why-is-claude-an-electron-app.html">built on Electron</a>, a browser packed as an app, and React’s code is inside it. <a href="https://reactnative.dev/">React Native</a> uses the same ideas for iPhone and Android.</dd></div>
+      <div><dt>Animation</dt><dd><a href="https://www.remotion.dev/docs/the-fundamentals">Remotion</a> makes the data a frame number. Your fn. film is a React program. You build a small one in lesson 12.</dd></div>
+      <div><dt>Games</dt><dd><a href="https://r3f.docs.pmnd.rs/getting-started/introduction">React Three Fiber</a> describes 3D scenes in React. It also suits menus and scores. You build a small game in lesson 13.</dd></div>
+    </dl>
+    <h2 class="rule">How this works</h2>
+    <p>Read the idea, then type the code yourself. Each line has a note saying what it is for. Press Run and your code runs here, in real React, and gets checked by using it: clicking, typing, waiting.</p>
+    <p>Your names and your way of doing it are fine. The checks look at what happens on screen.</p>
+    <p id="reads">Your code is kept in this browser.</p>
+    <a class="go" id="begin" href="#component">Start</a>
+  </section>
+
+  <section id="step-view" hidden>
+    <div class="learn">
+      <header><h1 id="title"></h1><div id="idea"></div></header>
+      <div class="listing"><h2>Type this</h2><div class="code" id="listing"></div></div>
+      <div class="notes"><h2>Line by line</h2><ol id="notes"></ol></div>
+      <div class="after"><h2>Then try this</h2><p id="try"></p><p><a id="read">Read more on react.dev</a></p></div>
+      <div id="own"></div>
+    </div>
+    <div class="work">
+      <div class="editor code">
+        <pre id="paint" aria-hidden="true"></pre>
+        <textarea id="code" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" wrap="off" aria-label="Your code" aria-describedby="keys"></textarea>
+      </div>
+      <div class="bar">
+        <button id="run" class="go">Run</button><span id="keys">⌘ Return runs. Esc, then Tab, leaves the editor.</span>
+        <button id="again" class="quiet">Start over</button>
+      </div>
+      <div id="screen-box"><h2>Screen</h2><div id="screen" class="screen"></div></div>
+      <pre id="says" role="log" aria-label="Messages"></pre>
+      <ul id="checks"></ul>
+      <p id="verdict" aria-live="polite"></p>
+      <a id="next" class="go" hidden></a>
+    </div>
+  </section>
+</main>
+<script src="react.js"></script>
+<script src="babel.js"></script>
+<script src="steps.js"></script>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
