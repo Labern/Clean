@@ -67,7 +67,7 @@ async function connect() {
 function menu() {
   $('nav').innerHTML = all.map((s, i) => `<a href="#${s.id}" class="${work[s.id]?.passed ? 'done' : ''}" ${now === s ? 'aria-current="page"' : ''} aria-label="${i + 1}. ${esc(s.title)}${work[s.id]?.passed ? ', done' : ''}"><i>${work[s.id]?.passed ? '✓' : i + 1}</i><span>${esc(s.title)}</span></a>`).join('');
   const on = $('nav').querySelector('[aria-current]'); if (on) $('nav').scrollLeft = on.offsetLeft - $('nav').clientWidth / 2;
-  const next = STEPS.find(s => !work[s.id]?.passed) || own; $('begin').href = '#' + next.id; $('begin').textContent = Object.values(work).some(w => w.at) ? 'Carry on' : 'Start';
+  const next = STEPS.find(s => !work[s.id]?.passed) || own; $('begin').href = '#' + next.id; $('begin').textContent = Object.values(work).some(w => w.code || w.passed) ? 'Carry on' : 'Start';
 }
 
 // ---- a lesson ----
