@@ -99,11 +99,6 @@ no build step, no dependencies.
   stats, live-location sharing. OEM Tesla look (Universal Sans/Inter, Tesla
   neutrals, one blue). ES modules, no build; `node Raven/tests/run.mjs`.
   Live at `labern.github.io/Clean/Raven/`. See `Raven/CLAUDE.md`.
-- `pica/` — PICA: screenplay editor that imports Final Draft PDFs and reproduces
-  them identically, with the full Tab/Enter typing grammar. Single-file web app,
-  live at `labern.github.io/Clean/pica/`. See `pica/CLAUDE.md` — its fidelity
-  test (`node pica/tests/run.mjs`) must stay at 100% on every engine change.
-
 - `gt7/` — GT7 Endgame: Gran Turismo 7 companion (next-move engine, 25 track
   guides on real OSM geometry, garage + credit engine, academy, wheel lab,
   heritage). ES modules, no build; `node gt7/tests/run.mjs`. Deployed via the

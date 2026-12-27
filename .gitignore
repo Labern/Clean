@@ -17,11 +17,8 @@ Legacy/
 # OS cruft
 .DS_Store
 
-# pica test fixtures (downloaded copyrighted PDF + derived extraction) + test deps
-pica/tests/fixtures/
-pica/tests/node_modules/
-pica/tests/package.json
-pica/tests/package-lock.json
+# INT./EXT. (first named PICA) → github.com/PARADOXICALtd/intext (private — the company's)
+pica/
 # political → github.com/Labern/political
 political/
 # ignition → github.com/Labern/ignition (private)
