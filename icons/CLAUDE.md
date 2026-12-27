@@ -20,7 +20,7 @@ its own copy.
   made, then "New". Tap to wear; hold to Share the 1024px PNG or Delete. The ring
   follows `IconShelf.wearing`, never a copy held in the view.
 - **Designer** (`IconDesigner.swift` + `Resources/IconDesigner/`): `designer.html`
-  runs in a `WKWebView` with `logos.js`, a copy of `logo-experiments/logos.js`
+  runs in a `WKWebView` with `logos.js`, a copy of `logo-experiments/logos.js` in `PARADOXICALtd/logo-designer`
   (generated: never edit it, re-copy it). SwiftUI draws the controls and calls
   `window.D`; the page answers on the `designer` message handler. Everything is a
   fraction of the board's side, so the 1024px save is exactly what was on screen.
